@@ -1,0 +1,616 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import axios from 'axios'
+import {
+  CheckCircle2,
+  ChevronDown,
+  Minus,
+  Radio,
+  TrendingDown,
+  TrendingUp,
+  Trophy,
+} from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Avatar } from '@/componentes/Avatar'
+import { Podio } from '@/componentes/Podio'
+import { ComCampanhaEmFoco } from '@/componentes/SeletorCampanha'
+import { Alerta, Botao, Carregando, Cartao, Selecao } from '@/componentes/ui'
+import { api, mensagemDeErro } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
+import { useAreas, useSetores } from '@/lib/consultas'
+import { useMinhaJornada } from '@/paginas/MinhaJornada'
+import { formatarPontos } from '@/lib/formato'
+import { escutarRanking } from '@/lib/tempoReal'
+import type {
+  AreaComparada,
+  GrupoComparado,
+  LinhaDoRanking,
+  RankingSaida,
+} from '@/lib/tipos'
+
+const TAMANHO_PAGINA = 20
+
+/** 'area' é a área do ranking (Administrativo, Fábrica…), que agrupa setores. */
+type Escopo = 'geral' | 'setor' | 'area' | 'comparar'
+type EscopoDePessoas = 'geral' | 'setor' | 'area'
+
+const ESCOPOS: { codigo: Escopo; rotulo: string }[] = [
+  { codigo: 'geral', rotulo: 'Geral' },
+  { codigo: 'setor', rotulo: 'Meu setor' },
+  { codigo: 'area', rotulo: 'Minha área' },
+]
+
+/** A gestão escolhe qualquer setor ou área e compara as áreas. */
+const ESCOPOS_GESTAO: { codigo: Escopo; rotulo: string }[] = [
+  { codigo: 'geral', rotulo: 'Geral' },
+  { codigo: 'setor', rotulo: 'Por setor' },
+  { codigo: 'area', rotulo: 'Por área' },
+  { codigo: 'comparar', rotulo: 'Comparar áreas' },
+]
+
+export default function Ranking() {
+  const { participa } = useAuth()
+
+  // Gestão consulta o ranking de qualquer campanha, sem aparecer nele.
+  if (!participa) {
+    return (
+      <ComCampanhaEmFoco titulo="Ranking da Qualidade">
+        {(campanhaId) => <PainelRanking key={campanhaId} campanhaId={campanhaId} gestao />}
+      </ComCampanhaEmFoco>
+    )
+  }
+  return <RankingDoParticipante />
+}
+
+function RankingDoParticipante() {
+  const jornada = useMinhaJornada()
+
+  if (jornada.isPending) return <Carregando texto="Carregando ranking…" />
+
+  if (jornada.isError) {
+    const semCampanha =
+      axios.isAxiosError(jornada.error) && jornada.error.response?.status === 404
+    return <Alerta tipo={semCampanha ? 'info' : 'erro'}>{mensagemDeErro(jornada.error)}</Alerta>
+  }
+
+  return <PainelRanking campanhaId={jornada.data.campanha.id} />
+}
+
+function PainelRanking({ campanhaId, gestao = false }: { campanhaId: number; gestao?: boolean }) {
+  const clienteQuery = useQueryClient()
+
+  const [escopo, setEscopo] = useState<Escopo>('geral')
+  // Setor ou área escolhido pela gestão; o participante usa o próprio.
+  const [grupoId, setGrupoId] = useState('')
+  const [pagina, setPagina] = useState(1)
+  const [aoVivo, setAoVivo] = useState(false)
+
+  // Atualização em tempo real: o servidor avisa quando o ledger muda.
+  useEffect(() => {
+    const parar = escutarRanking(campanhaId, () => {
+      setAoVivo(true)
+      void clienteQuery.invalidateQueries({ queryKey: ['ranking', campanhaId] })
+      void clienteQuery.invalidateQueries({ queryKey: ['ranking-areas', campanhaId] })
+    })
+    return () => {
+      parar()
+      setAoVivo(false)
+    }
+  }, [campanhaId, clienteQuery])
+
+  function escolherEscopo(novo: Escopo) {
+    setEscopo(novo)
+    setGrupoId('')
+    setPagina(1)
+  }
+
+  const escolheGrupo = gestao && (escopo === 'setor' || escopo === 'area')
+
+  function verGrupo(tipo: 'setor' | 'area', id: number) {
+    setEscopo(tipo)
+    setGrupoId(String(id))
+    setPagina(1)
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-azul-900">Ranking da Qualidade</h1>
+        {aoVivo && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+            <Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden />
+            Ao vivo
+          </span>
+        )}
+      </div>
+
+      {/* Escopos ------------------------------------------------------ */}
+      {/*
+        Botões de alternância, e não `role="tab"`: o padrão ARIA de abas exige
+        navegação por setas e tabindex móvel, que não temos aqui.
+      */}
+      <div role="group" aria-label="Escopo do ranking" className="flex flex-wrap gap-2">
+        {(gestao ? ESCOPOS_GESTAO : ESCOPOS).map((item) => (
+          <button
+            key={item.codigo}
+            type="button"
+            aria-pressed={escopo === item.codigo}
+            onClick={() => escolherEscopo(item.codigo)}
+            className={`min-h-11 rounded-xl px-4 text-sm font-semibold transition-colors ${
+              escopo === item.codigo
+                ? 'bg-azul-900 text-white'
+                : 'bg-white text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {item.rotulo}
+          </button>
+        ))}
+      </div>
+
+      {escolheGrupo && (
+        <EscolhaDoGrupo
+          tipo={escopo as 'setor' | 'area'}
+          valor={grupoId}
+          aoEscolher={(id) => {
+            setGrupoId(id)
+            setPagina(1)
+          }}
+        />
+      )}
+
+      {escopo === 'comparar' ? (
+        <ComparacaoDeAreas campanhaId={campanhaId} aoVer={verGrupo} />
+      ) : escolheGrupo && !grupoId ? (
+        <Cartao>
+          <p className="py-6 text-center text-sm text-slate-500">
+            Escolha {escopo === 'setor' ? 'o setor' : 'a área'} para ver a classificação.
+          </p>
+        </Cartao>
+      ) : (
+        <Classificacao
+          campanhaId={campanhaId}
+          gestao={gestao}
+          escopo={escopo as EscopoDePessoas}
+          grupoId={escolheGrupo ? grupoId : ''}
+          pagina={pagina}
+          aoMudarPagina={setPagina}
+        />
+      )}
+    </div>
+  )
+}
+
+function EscolhaDoGrupo({
+  tipo,
+  valor,
+  aoEscolher,
+}: {
+  tipo: 'setor' | 'area'
+  valor: string
+  aoEscolher: (id: string) => void
+}) {
+  const setores = useSetores()
+  const areas = useAreas()
+  const opcoes = (tipo === 'setor' ? setores.data : areas.data) ?? []
+
+  return (
+    <div className="max-w-sm">
+      {tipo === 'area' && areas.data?.length === 0 && (
+        <p className="mb-2 text-sm text-slate-600">
+          Nenhuma área criada ainda. O Superadmin cria em Administração › Áreas e Setores.
+        </p>
+      )}
+      <Selecao
+        rotulo={tipo === 'setor' ? 'Setor' : 'Área'}
+        value={valor}
+        onChange={(evento) => aoEscolher(evento.target.value)}
+      >
+        <option value="">Escolha…</option>
+        {opcoes.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.nome}
+          </option>
+        ))}
+      </Selecao>
+    </div>
+  )
+}
+
+function Classificacao({
+  campanhaId,
+  gestao,
+  escopo,
+  grupoId,
+  pagina,
+  aoMudarPagina,
+}: {
+  campanhaId: number
+  gestao: boolean
+  escopo: EscopoDePessoas
+  grupoId: string
+  pagina: number
+  aoMudarPagina: (pagina: number) => void
+}) {
+  const ranking = useQuery({
+    queryKey: ['ranking', campanhaId, escopo, grupoId, pagina],
+    queryFn: async () =>
+      (
+        await api.get<RankingSaida>(`/api/v1/campanhas/${campanhaId}/ranking`, {
+          params: {
+            escopo,
+            pagina,
+            tamanho: TAMANHO_PAGINA,
+            setor_id: escopo === 'setor' && grupoId ? grupoId : undefined,
+            area_id: escopo === 'area' && grupoId ? grupoId : undefined,
+          },
+        })
+      ).data,
+  })
+
+  if (ranking.isError) return <Alerta tipo="erro">{mensagemDeErro(ranking.error)}</Alerta>
+  if (!ranking.data) return <Carregando texto="Carregando ranking…" />
+
+  const dados = ranking.data
+  const totalPaginas = Math.max(1, Math.ceil(dados.total_participantes / TAMANHO_PAGINA))
+  const minhaForaDaPagina =
+    dados.minha_colocacao !== null && !dados.itens.some((linha) => linha.eu)
+
+  return (
+    <>
+      {gestao && escopo === 'geral' && (
+        <Alerta tipo="info" titulo="Visão da gestão">
+          Só participantes aparecem na classificação — Superadmin e gestores, não. O pódio
+          mostra as {dados.posicoes_podio} primeiras colocações; o número é configurado em
+          Dados da campanha.
+        </Alerta>
+      )}
+
+      {!dados.homologado && (
+        <Alerta tipo="info">
+          Classificação <strong>provisória</strong>: ela muda conforme novas respostas e
+          avaliações são confirmadas.
+        </Alerta>
+      )}
+
+      {dados.homologado && (
+        <Alerta tipo="sucesso" titulo="Ranking homologado">
+          Esta é a classificação final da campanha.
+        </Alerta>
+      )}
+
+      {/* Pódio ------------------------------------------------------- */}
+      {dados.podio.length > 0 && (
+        <Cartao>
+          <h2 className="mb-6 text-center text-lg font-bold text-azul-900">
+            Pódio · {dados.posicoes_podio} {dados.posicoes_podio === 1 ? 'posição' : 'posições'}
+          </h2>
+          <Podio linhas={dados.podio} />
+        </Cartao>
+      )}
+
+      {/* Minha colocação --------------------------------------------- */}
+      {dados.minha_colocacao && (
+        <Cartao className="border-laranja-300 bg-laranja-50/50">
+          <div className="flex flex-wrap items-center gap-4">
+            <Trophy className="h-8 w-8 shrink-0 text-laranja-500" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm text-slate-600">Minha posição</p>
+              <p className="text-2xl font-bold text-azul-900">
+                {dados.minha_colocacao.posicao}º lugar
+                <span className="ml-2 text-base font-semibold text-slate-600">
+                  · {formatarPontos(dados.minha_colocacao.pontos)} pontos
+                </span>
+              </p>
+              {dados.minha_colocacao.pontos_para_subir !== null ? (
+                <p className="mt-1 text-sm text-slate-700">
+                  Faltam{' '}
+                  <strong>{formatarPontos(dados.minha_colocacao.pontos_para_subir)}</strong>{' '}
+                  pontos para alcançar o {dados.minha_colocacao.posicao_acima}º lugar.
+                </p>
+              ) : (
+                <p className="mt-1 text-sm font-semibold text-emerald-700">
+                  Você está na liderança.
+                </p>
+              )}
+            </div>
+          </div>
+        </Cartao>
+      )}
+
+      {/* Lista -------------------------------------------------------- */}
+      <Cartao>
+        {ranking.isFetching && dados.itens.length === 0 ? (
+          <Carregando texto="Carregando posições…" />
+        ) : dados.itens.length === 0 ? (
+          <p className="py-10 text-center text-sm text-slate-500">
+            Ainda não há participantes nesta visão.
+          </p>
+        ) : (
+          <ol className="divide-y divide-slate-200">
+            {dados.itens.map((linha) => (
+              <LinhaRanking key={linha.participante.id} linha={linha} />
+            ))}
+          </ol>
+        )}
+
+        {minhaForaDaPagina && dados.minha_colocacao && (
+          <p className="mt-4 rounded-xl bg-azul-50 px-4 py-3 text-sm text-azul-900">
+            Você está em {dados.minha_colocacao.posicao}º lugar, fora desta página.
+          </p>
+        )}
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p className="text-slate-500">
+            {dados.total_participantes} participante
+            {dados.total_participantes === 1 ? '' : 's'}
+          </p>
+          <div className="flex items-center gap-2">
+            <Botao
+              variante="contorno"
+              disabled={pagina <= 1}
+              onClick={() => aoMudarPagina(pagina - 1)}
+            >
+              Anterior
+            </Botao>
+            <span className="text-slate-600">
+              {pagina} / {totalPaginas}
+            </span>
+            <Botao
+              variante="contorno"
+              disabled={pagina >= totalPaginas}
+              onClick={() => aoMudarPagina(pagina + 1)}
+            >
+              Próxima
+            </Botao>
+          </div>
+        </div>
+      </Cartao>
+    </>
+  )
+}
+
+// --------------------------------------------------------------------------
+/**
+ * Comparação de áreas (só gestão): as áreas pela participação — quem iniciou
+ * dividido pelos colaboradores, contando a Base do RH, ou seja, também quem
+ * ainda nem criou a conta. Cada área abre os setores dela, comparados entre
+ * si. Setores sem área ficam num grupo à parte, no fim.
+ */
+function ComparacaoDeAreas({
+  campanhaId,
+  aoVer,
+}: {
+  campanhaId: number
+  aoVer: (tipo: 'setor' | 'area', id: number) => void
+}) {
+  const [aberta, setAberta] = useState<string | null>(null)
+  const areas = useQuery({
+    queryKey: ['ranking-areas', campanhaId],
+    queryFn: async () =>
+      (await api.get<AreaComparada[]>(`/api/v1/campanhas/${campanhaId}/ranking-areas`)).data,
+  })
+
+  if (areas.isError) return <Alerta tipo="erro">{mensagemDeErro(areas.error)}</Alerta>
+  if (!areas.data) return <Carregando texto="Carregando áreas…" />
+
+  const comparadas = areas.data.filter((area) => area.posicao !== null)
+
+  return (
+    <>
+      <Alerta tipo="info" titulo="Como as áreas são ordenadas">
+        Pela <strong>participação</strong>: quantos iniciaram dividido pelos colaboradores, contando
+        a Base do RH e quem tem cadastro — quem ainda não criou a conta também conta. Empate: vale
+        a conclusão. Abra uma área para comparar os setores dela.
+      </Alerta>
+
+      {comparadas.length === 0 && (
+        <Alerta tipo="info">
+          Nenhum setor foi ligado a uma área ainda. O Superadmin faz isso em Administração ›
+          Áreas e Setores.
+        </Alerta>
+      )}
+
+      <Cartao className="!p-0">
+        {areas.data.length === 0 ? (
+          <p className="px-5 py-10 text-center text-sm text-slate-500">
+            Ainda não há colaboradores nesta campanha.
+          </p>
+        ) : (
+          <ol className="divide-y divide-slate-200">
+            {areas.data.map((area) => {
+              const chave = area.id === null ? 'sem-area' : `area-${area.id}`
+              const expandida = aberta === chave
+              return (
+                <li key={chave}>
+                  <LinhaComparada
+                    grupo={area}
+                    destaque
+                    rotuloSemPosicao="—"
+                    aoVer={area.id !== null ? () => aoVer('area', area.id as number) : undefined}
+                    aberta={expandida}
+                    aoAlternar={() => setAberta(expandida ? null : chave)}
+                    detalheExtra={`${area.setores.length} setor${area.setores.length === 1 ? '' : 'es'}`}
+                  />
+                  {expandida && (
+                    <div className="border-t border-slate-100 bg-slate-50 px-2 pb-2 sm:pl-12">
+                      {area.posicao === null && (
+                        <p className="px-3 pt-3 text-xs text-slate-500">
+                          Estes setores ainda não têm área e ficam fora da comparação. Ligue-os em
+                          Administração › Áreas e Setores.
+                        </p>
+                      )}
+                      <ol className="divide-y divide-slate-200">
+                        {area.setores.map((setor) => (
+                          <li key={setor.nome}>
+                            <LinhaComparada
+                              grupo={setor}
+                              rotuloSemPosicao="—"
+                              aoVer={
+                                setor.id !== null
+                                  ? () => aoVer('setor', setor.id as number)
+                                  : undefined
+                              }
+                            />
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
+        )}
+      </Cartao>
+    </>
+  )
+}
+
+function LinhaComparada({
+  grupo,
+  destaque = false,
+  rotuloSemPosicao,
+  aoVer,
+  aberta,
+  aoAlternar,
+  detalheExtra,
+}: {
+  grupo: GrupoComparado
+  destaque?: boolean
+  rotuloSemPosicao: string
+  aoVer?: () => void
+  aberta?: boolean
+  aoAlternar?: () => void
+  detalheExtra?: string
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5">
+      <span
+        className={`w-10 shrink-0 text-center font-bold text-azul-900 ${destaque ? 'text-lg' : 'text-base'}`}
+      >
+        {grupo.posicao === null ? rotuloSemPosicao : `${grupo.posicao}º`}
+      </span>
+      <div className="min-w-[12rem] flex-1">
+        {aoAlternar ? (
+          <button
+            type="button"
+            onClick={aoAlternar}
+            aria-expanded={aberta}
+            className="inline-flex items-center gap-1.5 text-left font-semibold text-slate-900 hover:text-azul-700"
+          >
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 transition-transform ${aberta ? 'rotate-180' : ''}`}
+              aria-hidden
+            />
+            {grupo.nome}
+          </button>
+        ) : (
+          <p className="font-medium text-slate-800">{grupo.nome}</p>
+        )}
+        <div
+          className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-200/70"
+          role="img"
+          aria-label={`${grupo.percentual_participacao}% iniciaram`}
+        >
+          <div
+            className="h-full rounded-full bg-amarelo-400"
+            style={{ width: `${grupo.percentual_participacao}%` }}
+          />
+        </div>
+        <p className="mt-1.5 text-xs text-slate-500">
+          {grupo.iniciaram} de {grupo.colaboradores} iniciaram · {grupo.concluiram} concluíram (
+          {grupo.percentual_conclusao}%) · {grupo.cadastrados} com cadastro
+          {detalheExtra ? ` · ${detalheExtra}` : ''}
+        </p>
+      </div>
+      <div className="w-24 shrink-0 text-right">
+        <p className={`font-titulo font-bold text-azul-900 ${destaque ? 'text-xl' : 'text-lg'}`}>
+          {grupo.percentual_participacao}%
+        </p>
+        <p className="text-[11px] text-slate-500">participação</p>
+      </div>
+      <div className="w-24 shrink-0 text-right">
+        <p className="font-bold text-slate-800">{formatarPontos(grupo.media_pontos)}</p>
+        <p className="text-[11px] text-slate-500">pontos/pessoa</p>
+      </div>
+      {aoVer && (
+        <Botao variante="sutil" onClick={aoVer}>
+          Ver pessoas
+        </Botao>
+      )}
+    </div>
+  )
+}
+
+// --------------------------------------------------------------------------
+function LinhaRanking({ linha }: { linha: LinhaDoRanking }) {
+  const variacao = linha.variacao
+
+  return (
+    <li
+      className={`flex flex-wrap items-center gap-3 py-3 ${
+        linha.eu ? 'rounded-xl bg-laranja-50 px-3' : ''
+      }`}
+    >
+      <span
+        className={`w-10 shrink-0 text-center text-lg font-bold ${
+          linha.eu ? 'text-laranja-700' : 'text-azul-900'
+        }`}
+      >
+        {linha.posicao}º
+      </span>
+
+      <Avatar
+        nome={linha.participante.nome_completo}
+        fotoUrl={linha.participante.foto_url}
+        tamanho="p"
+      />
+
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold text-slate-800">
+          {linha.participante.nome_completo}
+          {linha.eu && (
+            <span className="ml-2 rounded-full bg-laranja-500 px-2 py-0.5 text-[10px] font-bold uppercase text-azul-950">
+              Você
+            </span>
+          )}
+        </p>
+        {linha.participante.setor && (
+          <p className="truncate text-xs text-slate-500">{linha.participante.setor}</p>
+        )}
+      </div>
+
+      {linha.concluiu_jornada && (
+        <CheckCircle2
+          className="h-4 w-4 shrink-0 text-emerald-600"
+          aria-label="Jornada concluída"
+        />
+      )}
+
+      {variacao !== null && variacao !== 0 && (
+        <span
+          className={`inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold ${
+            variacao > 0 ? 'text-emerald-700' : 'text-red-600'
+          }`}
+        >
+          {variacao > 0 ? (
+            <TrendingUp className="h-3.5 w-3.5" aria-hidden />
+          ) : (
+            <TrendingDown className="h-3.5 w-3.5" aria-hidden />
+          )}
+          {Math.abs(variacao)}
+          <span className="sr-only">
+            {variacao > 0 ? 'posições acima' : 'posições abaixo'} da última conferência
+          </span>
+        </span>
+      )}
+
+      {variacao === 0 && (
+        <Minus className="h-3.5 w-3.5 shrink-0 text-slate-300" aria-label="Sem mudança" />
+      )}
+
+      <span className="w-20 shrink-0 text-right font-bold text-azul-900">
+        {formatarPontos(linha.pontos)}
+      </span>
+    </li>
+  )
+}

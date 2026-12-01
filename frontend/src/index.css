@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Fundo e tinta das estações SDQ26 (--bg #EEF1F6 e --ink #14213A). */
+  body {
+    @apply bg-slate-100 text-slate-900 antialiased;
+    /* Evita rolagem horizontal indevida no celular (secao 23.1). */
+    overflow-x: hidden;
+    /* Com viewport-fit=cover, o conteúdo não pode ir para baixo do entalhe do
+       iPhone deitado. Em telas sem entalhe os valores são zero. */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  /* Títulos na fonte da campanha SDQ26 (dossiê, seção 8). */
+  h1,
+  h2,
+  h3 {
+    @apply font-titulo tracking-tight;
+  }
+
+  /* Foco visivel para navegacao por teclado (secao 23.1). */
+  :focus-visible {
+    @apply outline-none ring-2 ring-laranja-500 ring-offset-2 ring-offset-white;
+  }
+
+  /* Campos de formulário: o anel com respiro ficava por fora da borda do
+     campo, e apareciam duas linhas. Aqui a própria borda vira laranja e o
+     anel encosta nela, translúcido — uma linha só, ainda bem visível. */
+  input:not([type='checkbox']):not([type='radio']):focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    /* `!`: a borda cinza de cada campo é utilitário e venceria esta regra. */
+    @apply !border-laranja-500 ring-[3px] ring-laranja-500/25 ring-offset-0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .cartao {
+    @apply rounded-xl2 border border-slate-200 bg-white shadow-cartao;
+  }
+
+  .rotulo {
+    @apply mb-1.5 block text-sm font-medium text-slate-700;
+  }
+
+  /*
+   * Barra inferior em "vidro" (estilo Liquid Glass do iOS): translúcida, com
+   * desfoque do conteúdo de trás, cantos de 28px, contorno claro e sombra
+   * suave. Sem suporte a backdrop-filter, ou com "reduzir transparência"
+   * ligado no sistema, o fundo fica quase opaco para o texto seguir legível.
+   */
+  .barra-vidro {
+    border-radius: 28px;
+    border: 1px solid rgb(255 255 255 / 0.75);
+    background-color: rgb(255 255 255 / 0.94);
+    box-shadow:
+      0 0 0 1px rgb(8 47 92 / 0.06),
+      0 12px 32px -10px rgb(8 47 92 / 0.32),
+      0 2px 6px rgb(8 47 92 / 0.08),
+      inset 0 1px 0 rgb(255 255 255 / 0.85);
+  }
+
+  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .barra-vidro {
+      background-color: rgb(255 255 255 / 0.6);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      backdrop-filter: blur(20px) saturate(180%);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .barra-vidro {
+      background-color: rgb(255 255 255 / 0.97);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+}

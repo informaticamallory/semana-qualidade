@@ -1,0 +1,182 @@
+"""Schemas de ranking, conquistas, notificações e telão."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.models.enums import CriterioConquista, TipoNotificacao
+from app.schemas.comum import SchemaBase
+
+
+class ParticipanteNoRanking(BaseModel):
+    """Identificação pública no ranking.
+
+    Sem matrícula: o ranking é visto por toda a campanha e por projeção em
+    telão, onde dado de cadastro não tem por que aparecer (seções 14.2 e 16).
+    """
+
+    id: int
+    nome_completo: str
+    foto_url: str | None = None
+    setor: str | None = None
+    turno: str | None = None
+
+
+class LinhaDoRanking(BaseModel):
+    posicao: int
+    participante: ParticipanteNoRanking
+    pontos: Decimal
+    pontos_objetivos: Decimal
+    pontos_sugestoes: Decimal
+    concluiu_jornada: bool
+    # Critérios de desempate do dossiê, para a posição ser explicável.
+    estacoes_concluidas: int = 0
+    notas_maximas: int = 0
+    itens_afetados: Decimal | None = None
+    desempate_por_sorteio: bool = False
+    posicao_anterior: int | None = None
+    variacao: int | None = None
+    eu: bool = False
+
+
+class MinhaColocacao(BaseModel):
+    posicao: int
+    pontos: Decimal
+    posicao_acima: int | None = None
+    pontos_para_subir: Decimal | None = None
+
+
+class RankingSaida(BaseModel):
+    campanha: str
+    escopo: str
+    total_participantes: int
+    homologado: bool
+    atualizado_em: datetime
+    posicoes_podio: int = 3
+    podio: list[LinhaDoRanking]
+    itens: list[LinhaDoRanking]
+    pagina: int
+    tamanho: int
+    minha_colocacao: MinhaColocacao | None = None
+
+
+# --------------------------------------------------------------------------
+# Minha gamificação (seção 14.1)
+# --------------------------------------------------------------------------
+class ConquistaSaida(SchemaBase):
+    id: int
+    codigo: str
+    nome: str
+    descricao: str | None = None
+    icone: str
+    cor: str
+    criterio: CriterioConquista
+    pontos_extras: Decimal
+    conquistada: bool = False
+    conquistado_em: datetime | None = None
+
+
+class MinhaGamificacao(BaseModel):
+    campanha: str
+    pontos_confirmados: Decimal
+    pontos_pendentes: Decimal
+    itens_pendentes: int
+    pontos_perdidos_atraso: Decimal
+    pontos_hoje: Decimal
+    posicao: int | None = None
+    posicao_anterior: int | None = None
+    variacao: int | None = None
+    total_participantes: int
+    posicao_acima: int | None = None
+    pontos_para_subir: Decimal | None = None
+    estacoes_concluidas: int
+    total_estacoes: int
+    medalhas: int
+    total_medalhas: int
+    conquistas: list[ConquistaSaida] = Field(default_factory=list)
+
+
+# --------------------------------------------------------------------------
+# Notificações (seção 22)
+# --------------------------------------------------------------------------
+class NotificacaoSaida(SchemaBase):
+    id: int
+    tipo: TipoNotificacao
+    titulo: str
+    mensagem: str
+    link: str | None = None
+    lida_em: datetime | None = None
+    criado_em: datetime
+
+
+class ResumoNotificacoes(BaseModel):
+    nao_lidas: int
+    itens: list[NotificacaoSaida]
+
+
+# --------------------------------------------------------------------------
+# Telão (seção 16)
+# --------------------------------------------------------------------------
+class TelaoSaida(BaseModel):
+    """Dados da projeção.
+
+    Sem matrícula, sem informação administrativa e sem observação interna.
+    """
+
+    campanha: str
+    tema: str | None = None
+    subtitulo: str | None = None
+    hashtag: str | None = None
+    cor_primaria: str
+    cor_secundaria: str
+    homologado: bool
+    atualizado_em: datetime
+    total_participantes: int
+    posicoes_podio: int = 3
+    podio: list[LinhaDoRanking]
+    demais: list[LinhaDoRanking]
+
+
+# --------------------------------------------------------------------------
+# Homologação (seção 15.2)
+# --------------------------------------------------------------------------
+class EmpateNoPodioSaida(BaseModel):
+    """Colocação do pódio dividida, que o sorteio do encerramento decide."""
+
+    posicao: int
+    pontos: Decimal
+    participantes: list[ParticipanteNoRanking]
+
+
+class ProntidaoHomologacao(BaseModel):
+    pronta: bool
+    pendencias: list[str]
+    total_participantes: int
+    respostas_pendentes: int
+    sugestoes_pendentes: int
+    # Não impedem a homologação: o resultado do sorteio é informado junto.
+    empates_no_podio: list[EmpateNoPodioSaida] = []
+
+
+class SorteioDesempate(BaseModel):
+    """Resultado do sorteio de uma colocação empatada, na ordem sorteada."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    posicao: int = Field(ge=1)
+    ordem: list[int] = Field(min_length=2)
+
+
+class HomologacaoEntrada(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sorteios: list[SorteioDesempate] = []
+
+
+class ResultadoHomologacao(BaseModel):
+    homologado_em: datetime
+    posicoes_congeladas: int
+    mensagem: str

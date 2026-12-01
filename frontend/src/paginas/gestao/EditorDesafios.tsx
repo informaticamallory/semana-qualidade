@@ -1,0 +1,261 @@
+import { useQuery } from '@tanstack/react-query'
+import { CalendarClock, FlaskConical, ListOrdered, Pencil, Plus, X } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { TesteComoColaborador } from '@/componentes/TesteComoColaborador'
+import { Alerta, Botao, Carregando, Cartao } from '@/componentes/ui'
+import { api, mensagemDeErro } from '@/lib/api'
+import { formatarDataHora, formatarPontos } from '@/lib/formato'
+import {
+  ROTULO_ATITUDE,
+  ROTULO_STATUS_CONTEUDO,
+  ROTULO_TIPO_QUESTAO,
+  TOM_STATUS_CONTEUDO,
+} from '@/lib/rotulos'
+import type { Estacao, QuestaoResumo } from '@/lib/tipos'
+
+/**
+ * Editor de Desafios: o desafio de cada estação visto como um todo.
+ *
+ * O Banco de Questões trata pergunta a pergunta; aqui o gestor vê o que cada
+ * estação vai apresentar, em que ordem, quanto vale e quando abre — e testa a
+ * estação inteira em sequência, como o participante vai percorrê-la.
+ */
+/** As perguntas de cada estação e o teste da estação inteira (tela Estações). */
+export function DesafiosDaCampanha({ campanhaId }: { campanhaId: number }) {
+  const [testando, setTestando] = useState<number | null>(null)
+
+  const estacoes = useQuery({
+    queryKey: ['campanha', campanhaId, 'estacoes'],
+    queryFn: async () =>
+      (await api.get<Estacao[]>(`/api/v1/campanhas/${campanhaId}/estacoes`)).data,
+  })
+
+  // Uma consulta só, agrupada por estação aqui: rascunhos e publicadas.
+  const questoes = useQuery({
+    queryKey: ['campanha', campanhaId, 'questoes', 'editor-desafios'],
+    queryFn: async () =>
+      (await api.get<QuestaoResumo[]>(`/api/v1/campanhas/${campanhaId}/questoes`)).data,
+  })
+
+  if (estacoes.isPending || questoes.isPending) {
+    return <Carregando texto="Montando os desafios…" />
+  }
+  if (estacoes.isError) return <Alerta tipo="erro">{mensagemDeErro(estacoes.error)}</Alerta>
+  if (questoes.isError) return <Alerta tipo="erro">{mensagemDeErro(questoes.error)}</Alerta>
+
+  if (estacoes.data.length === 0) {
+    return (
+      <div className="space-y-6">
+        <h2 className="text-lg font-semibold text-azul-900">Perguntas de cada estação</h2>
+        <Alerta tipo="info" titulo="Esta campanha ainda não tem estações">
+          Crie as estações da jornada para montar os desafios.
+          <div className="mt-3">
+            <Link to={`/gestao/campanhas/${campanhaId}`}>
+              <Botao variante="contorno">Criar estações</Botao>
+            </Link>
+          </div>
+        </Alerta>
+      </div>
+    )
+  }
+
+  const porEstacao = (estacaoId: number) =>
+    questoes.data
+      .filter((item) => item.estacao_id === estacaoId)
+      .sort((a, b) => a.ordem - b.ordem || a.id - b.id)
+
+  const estacaoEmTeste = estacoes.data.find((item) => item.id === testando)
+
+  return (
+    <div className="space-y-6">
+      <h2 className="text-lg font-semibold text-azul-900">Perguntas de cada estação</h2>
+
+      {estacaoEmTeste && (
+        <TesteDaEstacao
+          campanhaId={campanhaId}
+          estacao={estacaoEmTeste}
+          questoes={porEstacao(estacaoEmTeste.id)}
+          aoFechar={() => setTestando(null)}
+        />
+      )}
+
+      {estacoes.data.map((estacao) => {
+        const lista = porEstacao(estacao.id)
+        const publicadas = lista.filter((item) => item.status === 'PUBLICADA')
+        const soma = publicadas.reduce((total, item) => total + Number(item.pontuacao_maxima), 0)
+        const desafio = estacao.desafio
+
+        return (
+          <Cartao key={estacao.id}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-laranja-700">
+                  Dia {desafio?.dia ?? estacao.ordem} · {ROTULO_ATITUDE[estacao.atitude]}
+                </p>
+                <h2 className="text-lg font-bold text-azul-900">
+                  {estacao.ordem}. {estacao.nome}
+                </h2>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                  <CalendarClock className="h-3.5 w-3.5" aria-hidden />
+                  {desafio
+                    ? `Libera em ${formatarDataHora(desafio.liberar_em)}${
+                        desafio.encerrar_em
+                          ? ` · encerra em ${formatarDataHora(desafio.encerrar_em)}`
+                          : ''
+                      } · ${
+                        desafio.aceita_resposta_atrasada
+                          ? 'aceita resposta atrasada'
+                          : 'não aceita resposta atrasada'
+                      }`
+                    : 'Sem data de liberação — programe no Calendário de Desafios.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Botao
+                  variante="contorno"
+                  disabled={lista.length === 0}
+                  onClick={() => setTestando(estacao.id)}
+                  iconeEsquerda={<FlaskConical className="h-4 w-4" aria-hidden />}
+                >
+                  Testar a estação
+                </Botao>
+                <Link to={`/gestao/campanhas/${campanhaId}/questoes/nova?estacao=${estacao.id}`}>
+                  <Botao
+                    variante="secundario"
+                    iconeEsquerda={<Plus className="h-4 w-4" aria-hidden />}
+                  >
+                    {lista.length === 0 ? 'Criar primeira pergunta' : 'Adicionar pergunta'}
+                  </Botao>
+                </Link>
+              </div>
+            </div>
+
+            <p className="mt-4 text-sm text-slate-600">
+              {publicadas.length} publicada(s) de {lista.length} ·{' '}
+              <strong className="font-semibold text-azul-900">
+                {formatarPontos(soma)} pontos
+              </strong>{' '}
+              em perguntas publicadas · {publicadas.filter((item) => item.obrigatoria).length}{' '}
+              obrigatória(s)
+            </p>
+
+            {lista.length === 0 ? (
+              <p className="mt-4 rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+                Nenhuma pergunta nesta estação ainda.
+              </p>
+            ) : (
+              <ol className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                {lista.map((questao, indice) => (
+                  <li key={questao.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-azul-50 text-xs font-bold text-azul-900">
+                      {indice + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-800">
+                        {questao.titulo}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {ROTULO_TIPO_QUESTAO[questao.tipo]} · {questao.pontuacao_maxima} pontos
+                        {questao.obrigatoria ? ' · obrigatória' : ' · opcional'}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        TOM_STATUS_CONTEUDO[questao.status]
+                      }`}
+                    >
+                      {ROTULO_STATUS_CONTEUDO[questao.status]}
+                    </span>
+                    <Link
+                      to={`/gestao/campanhas/${campanhaId}/questoes/${questao.id}`}
+                      aria-label={`Editar ${questao.titulo}`}
+                    >
+                      <Botao
+                        variante="sutil"
+                        iconeEsquerda={<Pencil className="h-4 w-4" aria-hidden />}
+                      >
+                        <span className="sr-only sm:not-sr-only">Editar</span>
+                      </Botao>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            {lista.length > 1 && (
+              <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
+                <ListOrdered className="h-3.5 w-3.5" aria-hidden />
+                Para mudar a ordem, filtre esta estação no{' '}
+                <Link
+                  to={`/gestao/campanhas/${campanhaId}/questoes`}
+                  className="font-semibold text-azul-900 underline"
+                >
+                  Banco de Questões
+                </Link>
+                .
+              </p>
+            )}
+          </Cartao>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * A estação inteira, em sequência, no modo de teste: nada é gravado.
+ *
+ * Inclui rascunhos para o gestor poder testar antes de publicar, mas os marca
+ * — o participante só vê as publicadas.
+ */
+function TesteDaEstacao({
+  campanhaId,
+  estacao,
+  questoes,
+  aoFechar,
+}: {
+  campanhaId: number
+  estacao: Estacao
+  questoes: QuestaoResumo[]
+  aoFechar: () => void
+}) {
+  const rascunhos = questoes.filter((item) => item.status !== 'PUBLICADA').length
+
+  return (
+    <section
+      aria-label={`Teste da estação ${estacao.nome}`}
+      className="space-y-4 rounded-2xl bg-laranja-50/60 p-4 sm:p-6"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-azul-900">
+            Testando: {estacao.ordem}. {estacao.nome}
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            As perguntas na ordem em que o participante vai respondê-las. Nada é gravado.
+            {rascunhos > 0 &&
+              ` ${rascunhos} pergunta(s) em rascunho aparecem aqui para teste, mas o participante só verá as publicadas.`}
+          </p>
+        </div>
+        <Botao
+          variante="sutil"
+          onClick={aoFechar}
+          iconeEsquerda={<X className="h-4 w-4" aria-hidden />}
+        >
+          Fechar teste
+        </Botao>
+      </div>
+
+      {questoes.map((questao, indice) => (
+        <TesteComoColaborador
+          key={questao.id}
+          campanhaId={campanhaId}
+          questaoId={questao.id}
+          numero={indice + 1}
+          total={questoes.length}
+        />
+      ))}
+    </section>
+  )
+}

@@ -1,0 +1,50 @@
+[project]
+name = "jornada-qualidade-api"
+version = "0.1.0"
+description = "API da Jornada da Qualidade Mallory 2026"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.32,<1.0",
+    "sqlalchemy>=2.0.36,<3.0",
+    "alembic>=1.14,<2.0",
+    "pydantic>=2.9,<3.0",
+    "pydantic-settings>=2.6,<3.0",
+    "psycopg[binary]>=3.2,<4.0",
+    "argon2-cffi>=23.1,<26.0",
+    "pyjwt>=2.10,<3.0",
+    "python-multipart>=0.0.19,<1.0",
+    "pillow>=11.0,<12.0",
+    "openpyxl>=3.1,<4.0",
+    "typer>=0.15,<1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3,<9.0",
+    "pytest-cov>=6.0,<8.0",
+    "httpx>=0.28,<1.0",
+    "ruff>=0.8,<1.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+# Migracoes sao geradas pelo Alembic; nao reformatamos a mao.
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008"]

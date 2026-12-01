@@ -1,0 +1,307 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, Flag, PartyPopper, Play, Sparkles } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { FormularioSugestao } from '@/componentes/FormularioSugestao'
+import { useJogoDaEstacao, type Visivel } from '@/componentes/jogos/controle'
+import { JogoDaEstacao, TIPOS_DE_JOGO } from '@/componentes/jogos/JogoDaEstacao'
+import { QuizDaEstacao } from '@/componentes/QuizDaEstacao'
+import { Alerta, Botao, Carregando, Cartao } from '@/componentes/ui'
+import { api, mensagemDeErro } from '@/lib/api'
+import { formatarDataHora, formatarPontos } from '@/lib/formato'
+import { ROTULO_ATITUDE } from '@/lib/rotulos'
+import type { DesafioDoDia, JogadaSaida, PartidaSaida } from '@/lib/tipos'
+
+interface ConclusaoDaJornada {
+  mensagem_final: string | null
+}
+
+export default function Desafio() {
+  const { estacaoId } = useParams<{ estacaoId: string }>()
+  const clienteQuery = useQueryClient()
+  const [erro, setErro] = useState<string | null>(null)
+  const [conclusao, setConclusao] = useState<ConclusaoDaJornada | null>(null)
+
+  const desafio = useQuery({
+    queryKey: ['desafio', estacaoId],
+    queryFn: async () =>
+      (await api.get<DesafioDoDia>(`/api/v1/jornada/estacoes/${estacaoId}`)).data,
+  })
+
+  const comecar = useMutation({
+    mutationFn: async () =>
+      (await api.post<PartidaSaida>(`/api/v1/jornada/estacoes/${estacaoId}/comecar`)).data,
+    onSuccess: () => {
+      setErro(null)
+      recarregar()
+    },
+    onError: (falha) => setErro(mensagemDeErro(falha)),
+  })
+
+  function recarregar() {
+    void clienteQuery.invalidateQueries({ queryKey: ['desafio', estacaoId] })
+    void clienteQuery.invalidateQueries({ queryKey: ['minha-jornada'] })
+    void clienteQuery.invalidateQueries({ queryKey: ['passaporte'] })
+  }
+
+  if (desafio.isPending) return <Carregando texto="Carregando a estação…" />
+  if (desafio.isError) return <Alerta tipo="erro">{mensagemDeErro(desafio.error)}</Alerta>
+
+  const dados = desafio.data
+  const algumaRespondida = dados.itens.some((item) => item.respondida)
+  // Estação-jogo: a pergunta é o jogo, jogado no servidor jogada a jogada.
+  const itemJogo = dados.itens.find((item) => TIPOS_DE_JOGO.has(item.questao.tipo))
+  const jogoAberto = dados.partida?.jogo ?? null
+  // Melhoria em Cadeia: duas partes, cada uma com seu começo; as duas são
+  // obrigatórias para concluir a estação.
+  const duasPartes = dados.exige_sugestao && itemJogo !== undefined
+  // Partida única: sem partida e sem nada respondido, a estação mostra as
+  // regras e o botão "Começar". Começar já conta como estação iniciada.
+  const naoComecou = itemJogo
+    ? jogoAberto === null && !duasPartes
+    : dados.partida === null && !algumaRespondida && !dados.sugestao_enviada
+
+  function aoTerminarJogo(resultado: JogadaSaida) {
+    setErro(null)
+    recarregar()
+    if (resultado.jornada_concluida) setConclusao({ mensagem_final: resultado.mensagem_final })
+  }
+
+  return (
+    <div className="space-y-6">
+      <Link
+        to="/jornada"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-azul-900 hover:underline"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        Minha Jornada
+      </Link>
+
+      {erro && <Alerta tipo="erro">{erro}</Alerta>}
+
+      <Cartao>
+        <p className="text-xs font-bold uppercase tracking-wide text-laranja-700">
+          Estação {String(dados.ordem).padStart(2, '0')} · {ROTULO_ATITUDE[dados.atitude]}
+        </p>
+        <h1 className="mt-1 text-2xl font-bold text-azul-900">{dados.nome}</h1>
+
+        {dados.mensagem_apresentacao && (
+          <p className="mt-3 text-sm leading-relaxed text-slate-700">
+            {dados.mensagem_apresentacao}
+          </p>
+        )}
+
+        {dados.estado.atrasado && Number(dados.estado.percentual_disponivel) < 100 && (
+          <div className="mt-4">
+            <Alerta tipo="info" titulo={`${dados.estado.dias_atraso} dia(s) de atraso`}>
+              Este desafio foi liberado em {formatarDataHora(dados.estado.liberado_em)}. Você
+              ainda pode responder e receberá{' '}
+              <strong>{dados.estado.percentual_disponivel}%</strong> dos pontos conquistados.
+            </Alerta>
+          </div>
+        )}
+
+        {!dados.estado.aceita_resposta && (
+          <div className="mt-4">
+            <Alerta tipo="info" titulo="Prazo encerrado">
+              Este desafio não aceita mais respostas. Você pode consultar o conteúdo e as
+              explicações.
+            </Alerta>
+          </div>
+        )}
+
+        {naoComecou && dados.estado.aceita_resposta && (
+          <div className="mt-5 rounded-2xl bg-azul-900 p-5 text-white">
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div>
+                <p className="font-titulo text-2xl font-bold text-amarelo-400">
+                  {dados.itens.length || '—'}
+                </p>
+                <p className="text-xs text-slate-300">
+                  {dados.itens.length === 1 ? 'desafio' : 'desafios'}
+                </p>
+              </div>
+              <div>
+                <p className="font-titulo text-2xl font-bold text-amarelo-400">
+                  {formatarPontos(dados.pontuacao_maxima)}
+                </p>
+                <p className="text-xs text-slate-300">pontos possíveis</p>
+              </div>
+              <div>
+                <p className="font-titulo text-2xl font-bold text-amarelo-400">1</p>
+                <p className="text-xs text-slate-300">partida</p>
+              </div>
+            </div>
+            <p className="mt-4 flex items-start gap-2 text-sm text-slate-300">
+              <Flag className="mt-0.5 h-4 w-4 shrink-0 text-laranja-400" aria-hidden />
+              Vale só a primeira partida. Ao começar, a estação já conta para os brindes do dia;
+              se a página fechar, você volta de onde parou.
+            </p>
+            <div className="mt-4">
+              <Botao
+                variante="secundario"
+                carregando={comecar.isPending}
+                onClick={() => comecar.mutate()}
+                iconeEsquerda={<Play className="h-4 w-4" aria-hidden />}
+              >
+                Começar
+              </Botao>
+            </div>
+          </div>
+        )}
+      </Cartao>
+
+      {duasPartes && (
+        <>
+          <Cartao>
+            {/* As etiquetas das duas partes no original (.ptag): marinho com
+                amarelo na parte 1, amarela na parte 2. */}
+            <span className="inline-flex rounded-full bg-azul-900 px-2.5 py-1 text-xs font-bold text-amarelo-400">
+              Parte 1 · Obrigatória · Vale pontos
+            </span>
+            {jogoAberto ? (
+              <div className="mt-4">
+                <PartidaDeJogo
+                  key={dados.estacao_id}
+                  estacaoId={dados.estacao_id}
+                  inicial={jogoAberto}
+                  aoTerminar={aoTerminarJogo}
+                />
+              </div>
+            ) : (
+              <>
+                <h2 className="mt-3 text-xl font-bold text-azul-900">Por quê, por quê?</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Um problema se repete. Pergunte “por quê?” até achar a causa e escolha a
+                  melhoria certa. Até 100 pontos; uma tentativa só, cerca de 3 minutos.
+                </p>
+                <div className="mt-4">
+                  <Botao
+                    variante="secundario"
+                    carregando={comecar.isPending}
+                    disabled={!dados.estado.aceita_resposta}
+                    onClick={() => comecar.mutate()}
+                    iconeEsquerda={<Play className="h-4 w-4" aria-hidden />}
+                  >
+                    Começar
+                  </Botao>
+                </div>
+              </>
+            )}
+          </Cartao>
+          {dados.estado.aceita_resposta && (
+            <FormularioSugestao
+              parte={2}
+              pontuacaoMaxima={dados.pontuacao_maxima_sugestao}
+              jaEnviou={dados.sugestao_enviada}
+              aoEnviar={() => {
+                setErro(null)
+                recarregar()
+              }}
+            />
+          )}
+        </>
+      )}
+
+      {itemJogo && !duasPartes && jogoAberto && (
+        <Cartao>
+          <PartidaDeJogo
+            key={dados.estacao_id}
+            estacaoId={dados.estacao_id}
+            inicial={jogoAberto}
+            aoTerminar={aoTerminarJogo}
+          />
+        </Cartao>
+      )}
+
+      {!itemJogo && !naoComecou && (
+        <>
+          {/* Na estação MELHORAR a atividade também é a sugestão (seção 12). */}
+          {dados.exige_sugestao && (
+            <FormularioSugestao
+              pontuacaoMaxima={dados.pontuacao_maxima_sugestao}
+              jaEnviou={dados.sugestao_enviada}
+              aoEnviar={() => {
+                setErro(null)
+                recarregar()
+              }}
+            />
+          )}
+
+          <QuizDaEstacao
+            key={dados.estacao_id}
+            dados={dados}
+            podeResponder={dados.estado.aceita_resposta}
+            aoResponder={(resultado) => {
+              setErro(null)
+              recarregar()
+              if (resultado.jornada_concluida) {
+                setConclusao({ mensagem_final: resultado.mensagem_final })
+              }
+            }}
+            aoFalhar={setErro}
+          />
+        </>
+      )}
+
+      {dados.progresso.concluido_em && dados.itens.length === 0 && (
+        <Cartao className="border-amarelo-400 bg-amarelo-400/10">
+          <div className="flex items-start gap-3">
+            <Sparkles className="mt-0.5 h-6 w-6 shrink-0 text-laranja-700" aria-hidden />
+            <div>
+              <h2 className="text-lg font-bold text-azul-900">Estação concluída</h2>
+              {dados.mensagem_educativa && (
+                <p className="mt-2 text-sm leading-relaxed text-slate-700">
+                  {dados.mensagem_educativa}
+                </p>
+              )}
+              <div className="mt-4">
+                <Link to="/jornada">
+                  <Botao variante="secundario">Voltar para a jornada</Botao>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </Cartao>
+      )}
+
+      {conclusao !== null && (
+        <Cartao className="border-amarelo-400 bg-amarelo-400/20">
+          <div className="flex items-start gap-3">
+            <PartyPopper className="mt-0.5 h-7 w-7 shrink-0 text-laranja-700" aria-hidden />
+            <div>
+              <h2 className="text-xl font-bold text-azul-900">Jornada concluída!</h2>
+              {conclusao.mensagem_final && (
+                <p className="mt-2 text-sm leading-relaxed text-slate-700">
+                  {conclusao.mensagem_final}
+                </p>
+              )}
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Link to="/passaporte">
+                  <Botao variante="secundario">Ver meu passaporte</Botao>
+                </Link>
+                <Link to="/jornada">
+                  <Botao variante="contorno">Minha jornada</Botao>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </Cartao>
+      )}
+    </div>
+  )
+}
+
+/** A partida da estação-jogo: o estado visível vem do servidor a cada jogada. */
+function PartidaDeJogo({
+  estacaoId,
+  inicial,
+  aoTerminar,
+}: {
+  estacaoId: number
+  inicial: Visivel
+  aoTerminar: (resultado: JogadaSaida) => void
+}) {
+  const controle = useJogoDaEstacao(estacaoId, inicial, aoTerminar)
+  return <JogoDaEstacao controle={controle} />
+}

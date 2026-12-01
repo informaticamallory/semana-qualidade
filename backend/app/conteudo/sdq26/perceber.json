@@ -1,0 +1,188 @@
+{
+  "origem": "Pacote SDQ26, 03_Estacoes/1_Perceber_Olhar_de_Qualidade/index.html (ERR, CLICKS, TOL)",
+  "atitude": "PERCEBER",
+  "mensagem_apresentacao": "Encontre os erros: cada cena tem 7 situações que comprometem a Qualidade. Você tem 8 cliques e não há tempo. Escolha Fábrica ou Escritório.",
+  "feedback_educativo": "Perceber é o primeiro passo para melhorar. Quando você vê algo fora do padrão no seu dia a dia, não ignore: avise e ajude a corrigir.",
+  "largura": 760,
+  "altura": 520,
+  "cliques": 8,
+  "tolerancia": 6,
+  "cenas": [
+    {
+      "codigo": "fabrica",
+      "nome": "Fábrica",
+      "descricao": "Linha de produção, bancada e estoque",
+      "erros": [
+        {
+          "retangulo": [
+            430,
+            220,
+            50,
+            50
+          ],
+          "titulo": "Copo trincado seguindo na linha",
+          "explicacao": "Produto com defeito deve ser parado, separado e identificado como não conforme."
+        },
+        {
+          "retangulo": [
+            624,
+            348,
+            64,
+            68
+          ],
+          "titulo": "Caixa reprovada no palete de aprovados",
+          "explicacao": "Produto reprovado vai para a área de não conformes, nunca junto com o aprovado."
+        },
+        {
+          "retangulo": [
+            56,
+            258,
+            176,
+            42
+          ],
+          "titulo": "Paquímetro com calibração vencida",
+          "explicacao": "Instrumento vencido não garante a medida: retirar de uso e enviar para calibração."
+        },
+        {
+          "retangulo": [
+            246,
+            104,
+            88,
+            112
+          ],
+          "titulo": "Instrução de trabalho rasgada e manchada",
+          "explicacao": "A instrução precisa estar legível, protegida e na versão vigente."
+        },
+        {
+          "retangulo": [
+            30,
+            420,
+            180,
+            50
+          ],
+          "titulo": "Ferramentas e peças no chão",
+          "explicacao": "Cada item no seu lugar (5S): evita perdas, quedas e acidentes."
+        },
+        {
+          "retangulo": [
+            556,
+            296,
+            68,
+            150
+          ],
+          "titulo": "Caixa molhada no estoque",
+          "explicacao": "Goteira sobre o estoque: avaliar o produto, corrigir a goteira e proteger o material."
+        },
+        {
+          "retangulo": [
+            340,
+            14,
+            240,
+            140
+          ],
+          "titulo": "Política da Qualidade incorreta",
+          "explicacao": "O texto exposto está errado (“baixo custo”, “alguns requisitos”, “satisfação da diretoria”, “manutenção”). Deve estar sempre a versão oficial."
+        }
+      ]
+    },
+    {
+      "codigo": "escritorio",
+      "nome": "Escritório",
+      "descricao": "Mesa, documentos, quadros e arquivo",
+      "erros": [
+        {
+          "retangulo": [
+            126,
+            230,
+            72,
+            82
+          ],
+          "titulo": "Duas revisões do mesmo procedimento em uso",
+          "explicacao": "Rev. 03 e Rev. 05 juntas: a obsoleta deve ser recolhida e só a vigente usada."
+        },
+        {
+          "retangulo": [
+            276,
+            20,
+            158,
+            158
+          ],
+          "titulo": "Indicador parado em janeiro",
+          "explicacao": "Já é dezembro: indicador precisa ser atualizado e analisado na frequência definida."
+        },
+        {
+          "retangulo": [
+            198,
+            182,
+            228,
+            112
+          ],
+          "titulo": "Documento controlado salvo em pasta pessoal",
+          "explicacao": "DOC-005 copiado para Documentos\\Pessoais: consulte sempre a pasta oficial, a cópia fica desatualizada."
+        },
+        {
+          "retangulo": [
+            446,
+            36,
+            168,
+            158
+          ],
+          "titulo": "Ação corretiva com prazo vencido",
+          "explicacao": "Prazo de 10/09 vencido: acompanhar os prazos e escalar os atrasos."
+        },
+        {
+          "retangulo": [
+            511,
+            204,
+            78,
+            92
+          ],
+          "titulo": "Documento sem tarja de cópia controlada",
+          "explicacao": "A IT-035 não tem a tarja, ao contrário da IT-034: só usar cópias controladas."
+        },
+        {
+          "retangulo": [
+            16,
+            20,
+            248,
+            148
+          ],
+          "titulo": "Política da Qualidade incorreta",
+          "explicacao": "O texto exposto está errado (“baixo custo”, “alguns requisitos”, “satisfação da diretoria”, “manutenção”). Deve estar sempre a versão oficial."
+        },
+        {
+          "retangulo": [
+            506,
+            380,
+            180,
+            128
+          ],
+          "titulo": "Materiais desorganizados no chão",
+          "explicacao": "Pastas e papéis amontoados: organizar e guardar em local definido (5S)."
+        }
+      ]
+    }
+  ],
+  "faixas": [
+    {
+      "minimo": 7,
+      "titulo": "Olhar de Qualidade!",
+      "texto": "Você encontrou todas as situações. Nada passa despercebido por você."
+    },
+    {
+      "minimo": 5,
+      "titulo": "Muito atento",
+      "texto": "Você percebeu a maioria das situações. Veja abaixo as que passaram."
+    },
+    {
+      "minimo": 3,
+      "titulo": "Bom começo",
+      "texto": "Algumas situações passaram despercebidas. Veja quais foram."
+    },
+    {
+      "minimo": 0,
+      "titulo": "Olhe de novo",
+      "texto": "Muita coisa passou. No dia a dia, vale olhar com mais atenção ao redor."
+    }
+  ]
+}

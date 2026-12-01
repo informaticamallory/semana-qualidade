@@ -1,0 +1,48 @@
+{
+  "origem": "Pacote SDQ26, 03_Estacoes/6_Melhorar_Melhoria_em_Cadeia_simples/index.html (PROB, WHYS, FIX, STEP)",
+  "versao": "simples",
+  "atitude": "MELHORAR",
+  "mensagem_apresentacao": "Duas partes, as duas obrigatórias para concluir a estação. Por quê, por quê? vale até 100 pontos (uma tentativa só). Na Ideia que Vale, a organização avalia e dá a nota, que soma no ranking; a melhor ideia ainda ganha um prêmio.",
+  "feedback_educativo": "Quando um problema se repete, pergunte “por quê?” até achar a causa. Melhoria de verdade muda o jeito de fazer, e não depende de “prestar mais atenção”.",
+  "problema": "Usaram o material errado de novo, e foi preciso refazer o trabalho.",
+  "pontos_por_nivel": 20,
+  "niveis": [
+    {
+      "pergunta": "Por que usaram o material errado?",
+      "opcoes": [
+        {"texto": "A pessoa estava distraída.", "feedback": "Qualquer um poderia ter trocado. O que levou ao erro?"},
+        {"texto": "Os dois materiais são parecidos e ficam juntos.", "correta": true},
+        {"texto": "Foi azar.", "feedback": "Se acontece de novo, não é azar. Tem um motivo."}
+      ]
+    },
+    {
+      "pergunta": "Por que os materiais ficam juntos?",
+      "opcoes": [
+        {"texto": "Não tem lugar certo nem etiqueta para cada um.", "correta": true},
+        {"texto": "Ninguém liga.", "feedback": "Isso é opinião. O que no local deixa os dois juntos?"},
+        {"texto": "O fornecedor mandou errado.", "feedback": "O material chegou certo. O problema está em como ele é guardado."}
+      ]
+    },
+    {
+      "pergunta": "Por que não tem lugar certo nem etiqueta?",
+      "opcoes": [
+        {"texto": "Sempre foi assim.", "feedback": "“Sempre foi assim” não explica. O que acontece quando chega algo novo?"},
+        {"texto": "Quando chega um material novo, ninguém define onde guardar.", "correta": true},
+        {"texto": "O pessoal não gosta de organizar.", "feedback": "Culpar pessoas não resolve. Falta um passo combinado."}
+      ]
+    }
+  ],
+  "melhoria": {
+    "pergunta": "Você achou a causa! Qual melhoria resolve de verdade?",
+    "opcoes": [
+      {"texto": "Pedir para todos prestarem mais atenção.", "pontos": 0, "tipo": "no", "explicacao": "Isso não muda nada no local. O erro volta."},
+      {"texto": "Colocar um aviso de cuidado.", "pontos": 15, "tipo": "part", "explicacao": "Ajuda um pouco, mas com o tempo ninguém mais repara no aviso."},
+      {"texto": "Definir lugar e etiqueta para cada material, sempre que chegar um novo.", "pontos": 40, "tipo": "ok", "explicacao": "Isso acaba com a causa: ninguém mais precisa adivinhar."}
+    ]
+  },
+  "faixas": [
+    {"minimo": 85, "titulo": "Caçador de causas", "texto": "Você foi até a raiz e escolheu a melhoria que resolve de vez."},
+    {"minimo": 55, "titulo": "Bom investigador", "texto": "Você chegou perto da causa. Lembre: a melhor melhoria muda o processo."},
+    {"minimo": 0, "titulo": "Vá mais fundo", "texto": "Antes de corrigir, pergunte “por quê?” até achar o que realmente causa o problema."}
+  ]
+}

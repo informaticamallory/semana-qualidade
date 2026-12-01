@@ -1,0 +1,43 @@
+{
+  "origem": "Pacote SDQ26, 03_Estacoes/5_Avaliar_Fato_ou_Achismo_simples/index.html (P1, P2, OPTS)",
+  "versao": "simples",
+  "atitude": "AVALIAR",
+  "mensagem_apresentacao": "Duas fases, 100 pontos. Fase 1: 10 frases, Fato ou Achismo? (5 pontos por acerto). Fase 2: 5 ações com o antes e o depois — funcionou? (10 pontos por acerto).",
+  "feedback_educativo": "Para levar para a rotina: antes de dizer que algo melhorou, pergunte: quanto era, quanto é agora, por quanto tempo e qual é a meta? Uma ação só funcionou de verdade quando atinge a meta e se mantém.",
+  "feedback_correto": "Acertou!",
+  "feedback_incorreto": "Não foi dessa vez.",
+  "fase1": {
+    "titulo": "Fato ou Achismo?",
+    "pergunta": "Esta frase é fato ou achismo?",
+    "pontos": 5,
+    "frases": [
+      {"texto": "Hoje 5 peças saíram com defeito.", "fato": true, "explicacao": "Tem número e dia: alguém contou."},
+      {"texto": "Ontem a linha parou 2 vezes.", "fato": true, "explicacao": "Dá para conferir: 2 paradas, ontem."},
+      {"texto": "Na inspeção, 3 de 50 peças estavam riscadas.", "fato": true, "explicacao": "Foi medido na inspeção, com quantidade."},
+      {"texto": "O paquímetro está com a calibração vencida desde março.", "fato": true, "explicacao": "Está escrito na etiqueta: dá para comprovar."},
+      {"texto": "Esta semana, 4 caixas chegaram amassadas.", "fato": true, "explicacao": "Contado e com período definido."},
+      {"texto": "Acho que hoje teve menos defeito.", "fato": false, "explicacao": "“Acho” não é medida. Quantos defeitos teve?"},
+      {"texto": "Essa máquina vive dando problema.", "fato": false, "explicacao": "Quantas vezes? Em quanto tempo? Sem número, é impressão."},
+      {"texto": "Parece que a peça nova é melhor.", "fato": false, "explicacao": "“Parece” precisa ser confirmado com dados."},
+      {"texto": "Com certeza foi o pessoal do outro turno.", "fato": false, "explicacao": "Culpar sem verificar não é fato. A causa se descobre olhando os dados."},
+      {"texto": "Todo mundo sabe que esse fornecedor é ruim.", "fato": false, "explicacao": "Opinião de muita gente continua sendo opinião."}
+    ]
+  },
+  "fase2": {
+    "titulo": "Funcionou?",
+    "pergunta": "A ação funcionou?",
+    "pontos": 10,
+    "opcoes": [
+      "Funcionou — atingiu a meta e se manteve",
+      "Não funcionou — não atingiu ou não se manteve",
+      "Ainda não dá para saber — pouco tempo ou poucos dados"
+    ],
+    "acoes": [
+      {"acao": "Colocaram um gabarito na bancada para posicionar a peça.", "indicador": "Peças com defeito", "antes": "10", "antes_detalhe": "por dia", "depois": "1", "depois_detalhe": "por dia, há 1 mês", "meta": "até 2 por dia", "correta": 0, "explicacao": "Caiu bastante, ficou dentro da meta e se manteve por 1 mês. Funcionou."},
+      {"acao": "Trocaram a ferramenta da máquina.", "indicador": "Paradas da máquina", "antes": "6", "antes_detalhe": "por semana", "depois": "1 → 6 → 7", "depois_detalhe": "nas 3 semanas seguintes", "meta": "até 2 por semana", "correta": 1, "explicacao": "Melhorou só na primeira semana e voltou a piorar. Não funcionou."},
+      {"acao": "Mudaram a regulagem da máquina hoje de manhã.", "indicador": "Peças com rebarba", "antes": "8", "antes_detalhe": "por dia", "depois": "0", "depois_detalhe": "na primeira hora depois da mudança", "meta": "até 1 por dia", "correta": 2, "explicacao": "Uma hora só é pouco tempo. O começo é bom, mas é preciso acompanhar mais alguns dias."},
+      {"acao": "Fizeram um treinamento sobre o aperto dos parafusos.", "indicador": "Parafusos soltos", "antes": "12", "antes_detalhe": "por semana", "depois": "7", "depois_detalhe": "por semana, há 1 mês", "meta": "até 3 por semana", "correta": 1, "explicacao": "Melhorou, mas continua longe da meta. Só funciona de verdade quando atinge a meta."},
+      {"acao": "Organizaram a bancada com o 5S.", "indicador": "Tempo para achar uma ferramenta", "antes": "10 min", "antes_detalhe": "em média", "depois": "2 min", "depois_detalhe": "em média, há 2 meses", "meta": "até 3 min", "correta": 0, "explicacao": "Caiu, ficou dentro da meta e se manteve por 2 meses. Funcionou."}
+    ]
+  }
+}

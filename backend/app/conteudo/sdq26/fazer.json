@@ -1,0 +1,130 @@
+{
+  "origem": "Pacote SDQ26, 03_Estacoes/2_Fazer_Jeito_Certo/index.html (QS)",
+  "atitude": "FAZER",
+  "mensagem_apresentacao": "Você vai receber 10 situações do dia a dia da Mallory. Em cada uma, escolha a atitude correta. 10 pontos por acerto; vale só a primeira partida.",
+  "feedback_educativo": "Seguir o padrão é o que garante o mesmo resultado, todas as vezes.",
+  "feedback_correto": "Jeito certo!",
+  "feedback_incorreto": "Não é bem assim.",
+  "perguntas": [
+    {
+      "titulo": "Documentos",
+      "situacao": "Você precisa consultar um procedimento ou uma instrução de trabalho.",
+      "pergunta": "Onde encontrar a versão válida?",
+      "alternativas": [
+        "Na pasta oficial do SGQ (N:\\ISO9000\\01 - EM USO) ou na cópia controlada do posto.",
+        "Na cópia que eu salvei no meu computador há alguns meses.",
+        "Pedindo para um colega mandar a foto pelo WhatsApp."
+      ],
+      "correta": 0,
+      "explicacao": "Só a pasta oficial e as cópias controladas garantem que você está usando a revisão vigente. Cópias pessoais ficam desatualizadas sem ninguém perceber, seja no posto de trabalho ou no computador."
+    },
+    {
+      "titulo": "Divergência",
+      "situacao": "Você identificou uma divergência durante uma atividade: uma peça diferente do padrão, um dado que não bate, um documento com informação errada.",
+      "pergunta": "O que fazer antes de continuar?",
+      "alternativas": [
+        "Continuar e anotar para resolver depois.",
+        "Ajustar do meu jeito para não atrasar o trabalho.",
+        "Parar, comunicar o líder ou a área responsável e aguardar orientação."
+      ],
+      "correta": 2,
+      "explicacao": "Seguir em frente com uma divergência espalha o problema para as próximas etapas. Parar e comunicar permite tratar a causa antes que mais produtos, pedidos ou registros sejam afetados."
+    },
+    {
+      "titulo": "Mudanças",
+      "situacao": "Você recebeu uma orientação para alterar a forma de fazer uma atividade.",
+      "pergunta": "Como garantir que está usando a orientação atualizada?",
+      "alternativas": [
+        "Confirmar que a alteração foi formalizada (documento revisado ou comunicado oficial) e que você foi treinado nela.",
+        "Seguir o que foi falado no corredor.",
+        "Continuar do jeito antigo até alguém cobrar."
+      ],
+      "correta": 0,
+      "explicacao": "Uma mudança só vale quando está registrada e comunicada. Assim todos os turnos e áreas fazem igual, e é possível rastrear quando ela começou."
+    },
+    {
+      "titulo": "Treinamento",
+      "situacao": "Um colaborador novo chegou à sua área e pergunta como fazer uma atividade.",
+      "pergunta": "Qual a melhor orientação?",
+      "alternativas": [
+        "“Faz do jeito que eu faço.”",
+        "Mostrar a instrução de trabalho ou o procedimento e garantir que ele foi treinado antes de executar.",
+        "“Aprende olhando, é fácil.”"
+      ],
+      "correta": 1,
+      "explicacao": "O padrão está no documento, não na memória de cada pessoa. Treinar pelo procedimento evita que atalhos e vícios passem adiante, na linha ou no escritório."
+    },
+    {
+      "titulo": "Melhoria do padrão",
+      "situacao": "A instrução de trabalho ou o procedimento que você usa está difícil de entender.",
+      "pergunta": "Qual atitude ajuda a Qualidade?",
+      "alternativas": [
+        "Riscar e corrigir à caneta no próprio documento.",
+        "Ignorar, todo mundo já sabe fazer.",
+        "Comunicar a área responsável para que o documento seja revisado."
+      ],
+      "correta": 2,
+      "explicacao": "Quem executa é quem melhor enxerga onde o padrão pode melhorar. A revisão oficial garante que a melhoria chegue a todos, e não só a você."
+    },
+    {
+      "titulo": "Melhoria contínua",
+      "situacao": "Você percebe que o mesmo retrabalho se repete toda semana na sua atividade.",
+      "pergunta": "O que fazer?",
+      "alternativas": [
+        "Registrar como oportunidade de melhoria e levar ao responsável pelo processo.",
+        "Resolver toda semana, já virou rotina.",
+        "Reclamar com os colegas no café."
+      ],
+      "correta": 0,
+      "explicacao": "Retrabalho recorrente tem causa. Registrar e tratar a causa elimina o problema de vez, em vez de corrigir o efeito todas as semanas."
+    },
+    {
+      "titulo": "Registros",
+      "situacao": "Você precisa registrar o resultado de uma atividade (uma inspeção, uma conferência, um atendimento), mas o formulário não está à mão.",
+      "pergunta": "O que fazer?",
+      "alternativas": [
+        "Anotar num papel qualquer e passar a limpo depois.",
+        "Usar o formulário ou sistema oficial e registrar na hora, de forma completa e legível.",
+        "Deixar sem registro: o importante é que a atividade foi feita."
+      ],
+      "correta": 1,
+      "explicacao": "Se não está registrado, para a auditoria e para o cliente não aconteceu. O registro no formulário correto e no momento certo é a evidência de que fizemos do jeito certo."
+    },
+    {
+      "titulo": "Prazo × padrão",
+      "situacao": "O prazo está apertado e alguém sugere pular uma etapa de verificação “só desta vez”.",
+      "pergunta": "Qual é a atitude correta?",
+      "alternativas": [
+        "Pular a etapa: entregar no prazo é o mais importante.",
+        "Pular e torcer para não dar problema.",
+        "Seguir o padrão e, se o prazo estiver em risco, comunicar o líder para decidirem juntos."
+      ],
+      "correta": 2,
+      "explicacao": "Atalhos “só desta vez” são a origem de muitas falhas. O padrão vale também sob pressão; se ele não cabe no prazo, a decisão deve ser tomada e registrada por quem é responsável."
+    },
+    {
+      "titulo": "Política da Qualidade",
+      "situacao": "Durante uma auditoria interna, o auditor pergunta a você: “Você conhece a Política da Qualidade da Mallory?”",
+      "pergunta": "A Política é comunicada na integração de novos colaboradores, nos crachás, no site oficial da Mallory e nos murais internos. Qual seria a melhor atitude?",
+      "alternativas": [
+        "Dizer que não sabe explicar o conteúdo.",
+        "Demonstrar que conhece a Política e explicar seu entendimento com suas próprias palavras.",
+        "Pedir ao auditor que procure a Política nos murais, pois essa responsabilidade é do SGQ."
+      ],
+      "correta": 1,
+      "explicacao": "Não é preciso decorar o texto: o importante é entender o que a Política significa e como o seu trabalho contribui para ela, como qualidade reconhecida, atender todos os requisitos, satisfação dos clientes e melhoria contínua. Ela está sempre à mão no crachá, no site e nos murais."
+    },
+    {
+      "titulo": "Política da Qualidade",
+      "situacao": "A Política fala de uma equipe comprometida com a total satisfação dos clientes.",
+      "pergunta": "Quem é responsável por colocá-la em prática?",
+      "alternativas": [
+        "Só a equipe da Qualidade.",
+        "Só a diretoria e os gestores.",
+        "Todos os colaboradores, fazendo cada atividade do jeito certo, na fábrica e no escritório."
+      ],
+      "correta": 2,
+      "explicacao": "A Qualidade é construída em cada tarefa: uma peça montada conforme o padrão, um pedido lançado corretamente, um registro feito na hora. Cada um de nós faz parte da equipe que a Política descreve."
+    }
+  ]
+}

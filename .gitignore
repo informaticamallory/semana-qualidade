@@ -1,0 +1,43 @@
+# Ambiente
+.env
+.env.local
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+*.sqlite3
+*.db
+
+# Node
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+
+# Uploads e dados persistentes
+backend/storage/
+storage/
+
+# Build do TypeScript
+*.tsbuildinfo
+
+# Configuração local de ferramentas
+.claude/
+
+# Editores
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
