@@ -186,8 +186,10 @@ function TelaDados({
           rotulo="Matrícula"
           value={matricula}
           onChange={(evento) => setMatricula(evento.target.value)}
+          // Teclado numérico no celular. Continua campo de texto (não
+          // type="number") para não perder os zeros à esquerda do crachá.
+          inputMode="numeric"
           autoComplete="username"
-          autoCapitalize="characters"
           required
           autoFocus
           className={CAMPO_GRANDE}
