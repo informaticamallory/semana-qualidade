@@ -72,6 +72,23 @@ class PainelGestor(BaseModel):
     por_setor: list[ContagemGrupo]
     por_turno: list[ContagemGrupo]
     por_area: list[ContagemGrupo] = Field(default_factory=list)
+    # Adesão ao sistema (independe da campanha): contas de colaborador ativas
+    # e pessoas da base do RH que ainda não criaram a conta.
+    contas_criadas: int = 0
+    sem_conta: int = 0
+
+
+class ContaSaida(BaseModel):
+    """Uma pessoa na lista de contas criadas ou ainda sem conta."""
+
+    model_config = CONFIG
+
+    nome_completo: str
+    matricula: str
+    setor: str | None
+    turno: str | None
+    criado_em: datetime | None = None
+    ultimo_acesso_em: datetime | None = None
 
 
 # --------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Query
@@ -19,6 +19,7 @@ from app.schemas.relatorio import (
     AcompanhamentoSaida,
     AreaComparadaSaida,
     BrindeDoDiaSaida,
+    ContaSaida,
     ElegivelDoDiaSaida,
     ElegivelSaida,
     EstacaoAcompanhadaSaida,
@@ -111,6 +112,24 @@ def acompanhamento(
             for item in relatorios.acompanhamento(db, campanha)
         ],
     )
+
+
+@router.get("/relatorios/contas", response_model=list[ContaSaida])
+def relatorio_contas(
+    campanha_id: int,
+    db: SessaoDB,
+    autor: UsuarioGestao,
+    situacao: Annotated[
+        Literal["COM_CONTA", "SEM_CONTA"], Query(description="Com conta ou ainda sem conta")
+    ] = "COM_CONTA",
+) -> list[ContaSaida]:
+    """Quem já criou a conta e quem da base do RH ainda não criou.
+
+    A lista é a mesma em qualquer campanha (é a adesão ao sistema); a rota fica
+    aqui para seguir a mesma permissão do painel que a mostra.
+    """
+    servico_campanhas.obter_para_gestao(db, campanha_id, autor)
+    return [ContaSaida.model_validate(linha) for linha in relatorios.contas(db, situacao)]
 
 
 # --------------------------------------------------------------------------

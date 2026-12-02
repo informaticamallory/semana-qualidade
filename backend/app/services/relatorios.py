@@ -26,6 +26,7 @@ from app.models.base_rh import BaseColaborador
 from app.models.campanha import Campanha, DesafioDiario, Estacao, Passaporte
 from app.models.enums import (
     OrigemPonto,
+    PerfilUsuario,
     PoliticaAtraso,
     StatusConteudo,
     StatusSugestao,
@@ -80,6 +81,10 @@ class IndicadoresDashboard:
     por_setor: list[ContagemPorGrupo] = field(default_factory=list)
     por_turno: list[ContagemPorGrupo] = field(default_factory=list)
     por_area: list[ContagemPorGrupo] = field(default_factory=list)
+    # Adesão ao sistema, não à campanha: vale também com a campanha em
+    # rascunho, quando ainda não há inscritos (ver ``contas``).
+    contas_criadas: int = 0
+    sem_conta: int = 0
 
 
 def _contar(db: Session, consulta: Select) -> int:
@@ -182,7 +187,73 @@ def dashboard(db: Session, campanha: Campanha) -> IndicadoresDashboard:
         por_setor=_agrupar(linhas, "setor", "Sem setor"),
         por_turno=_agrupar(linhas, "turno", "Sem turno"),
         por_area=_agrupar(linhas, "area", "Sem área"),
+        contas_criadas=_contar(db, select(func.count(Usuario.id)).where(*_DA_CONTA)),
+        sem_conta=_contar(db, select(func.count(BaseColaborador.id)).where(*_SEM_CONTA)),
     )
+
+
+# --------------------------------------------------------------------------
+# Contas criadas: quem já fez o primeiro acesso e quem ainda falta
+# --------------------------------------------------------------------------
+COM_CONTA = "COM_CONTA"
+SEM_CONTA = "SEM_CONTA"
+
+# Conta de colaborador ativa. Gestão e contas desativadas ficam de fora, como
+# no resto do painel.
+_DA_CONTA = (Usuario.perfil == PerfilUsuario.COLABORADOR, Usuario.ativo.is_(True))
+# Na base do RH (ativa) e sem nenhuma conta com a matrícula — de qualquer
+# perfil: quem virou gestor ou foi desativado já passou pelo primeiro acesso.
+_SEM_CONTA = (
+    BaseColaborador.ativo.is_(True),
+    BaseColaborador.matricula.not_in(select(Usuario.matricula)),
+)
+
+
+@dataclass(slots=True)
+class LinhaConta:
+    nome_completo: str
+    matricula: str
+    setor: str | None
+    turno: str | None
+    # Só para quem tem conta.
+    criado_em: datetime | None = None
+    ultimo_acesso_em: datetime | None = None
+
+
+def contas(db: Session, situacao: str) -> list[LinhaConta]:
+    """Colaboradores com conta (``COM_CONTA``) ou da base do RH sem conta (``SEM_CONTA``).
+
+    É a adesão ao sistema, a mesma para todas as campanhas: a inscrição numa
+    campanha só acontece quando ela é publicada. Nada aqui é dado sensível —
+    nome, RE, setor e turno são o que o relatório de participação já mostra.
+    """
+    if situacao == COM_CONTA:
+        usuarios = db.scalars(
+            select(Usuario).where(*_DA_CONTA).order_by(Usuario.nome_completo)
+        ).all()
+        return [
+            LinhaConta(
+                nome_completo=usuario.nome_completo,
+                matricula=usuario.matricula,
+                setor=usuario.setor.nome if usuario.setor else None,
+                turno=usuario.turno.nome if usuario.turno else None,
+                criado_em=usuario.criado_em,
+                ultimo_acesso_em=usuario.ultimo_acesso_em,
+            )
+            for usuario in usuarios
+        ]
+    pessoas = db.scalars(
+        select(BaseColaborador).where(*_SEM_CONTA).order_by(BaseColaborador.nome_completo)
+    ).all()
+    return [
+        LinhaConta(
+            nome_completo=pessoa.nome_completo,
+            matricula=pessoa.matricula,
+            setor=pessoa.setor.nome if pessoa.setor else None,
+            turno=pessoa.turno.nome if pessoa.turno else None,
+        )
+        for pessoa in pessoas
+    ]
 
 
 # --------------------------------------------------------------------------

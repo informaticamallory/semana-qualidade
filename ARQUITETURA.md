@@ -962,6 +962,20 @@ escolha, checkbox, V/F e decisão situacional; `posicao_correta` para ordenaçã
 
 ## 5. O que as etapas entregaram
 
+### Cartão "Contas criadas" na Visão geral
+
+Pedido do cliente: acompanhar quantos já se cadastraram antes de publicar —
+com a campanha em rascunho, "Inscritos" fica em 0, porque a inscrição só
+acontece na publicação. O cartão mostra a adesão ao sistema, a mesma em
+qualquer campanha: contas de colaborador ativas (`PainelGestor.contas_criadas`)
+e quem está na base do RH ativa sem nenhuma conta com a matrícula
+(`sem_conta`). Gestão e contas desativadas ficam de fora. Ao tocar, abre a
+lista "Com conta" (RE, setor, turno, data da conta e último acesso) ou "Ainda
+sem conta" (RE, setor e turno da base), por
+`GET /campanhas/{id}/relatorios/contas?situacao=COM_CONTA|SEM_CONTA`, só
+gestão. Verificado: 3 testes (`tests/test_contas_criadas.py`) e, no navegador
+(dev), 6 contas e 455 sem conta, iguais à contagem direta no banco.
+
 ### Ambiente de teste da campanha
 
 Pedido do cliente: ensaiar a campanha antes de liberar, "como o Ambiente de

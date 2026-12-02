@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Sparkles,
   Trophy,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react'
@@ -19,12 +20,14 @@ import { Barras, Indicador, Progresso } from '@/componentes/Graficos'
 import { EstacoesAcompanhadas } from '@/paginas/gestao/AcompanhamentoJornada'
 import { Alerta, Carregando, Cartao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
-import { formatarPontos } from '@/lib/formato'
+import { formatarDataHora, formatarPontos } from '@/lib/formato'
 import type {
   BrindeDoDiaSaida,
   ContagemGrupo,
+  LinhaConta,
   LinhaParticipacao,
   PainelGestor,
+  SituacaoConta,
 } from '@/lib/tipos'
 
 /**
@@ -50,7 +53,7 @@ const DESCRICAO_LISTA: Record<ListaIndicador, string> = {
 }
 
 export function PainelDaCampanha({ campanhaId }: { campanhaId: number }) {
-  const [lista, setLista] = useState<ListaIndicador | null>(null)
+  const [lista, setLista] = useState<ListaIndicador | 'CONTAS' | null>(null)
 
   const painel = useQuery({
     queryKey: ['campanha', campanhaId, 'painel'],
@@ -88,7 +91,21 @@ export function PainelDaCampanha({ campanhaId }: { campanhaId: number }) {
               um cartão para ver as pessoas.
             </p>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {/* Adesão ao sistema: já conta com a campanha em rascunho, antes
+                  de haver qualquer inscrito. */}
+              <CartaoIndicador
+                rotulo="Contas criadas"
+                valor={painel.data.contas_criadas}
+                detalhe={
+                  painel.data.sem_conta > 0
+                    ? `${painel.data.sem_conta} da base do RH ainda sem conta`
+                    : 'colaboradores com conta no sistema'
+                }
+                icone={<UserCheck className="h-5 w-5" aria-hidden />}
+                ativo={lista === 'CONTAS'}
+                aoClicar={() => setLista(lista === 'CONTAS' ? null : 'CONTAS')}
+              />
               <CartaoIndicador
                 rotulo="Inscritos"
                 valor={painel.data.total_inscritos}
@@ -115,7 +132,14 @@ export function PainelDaCampanha({ campanhaId }: { campanhaId: number }) {
               />
             </div>
 
-            {lista && (
+            {lista === 'CONTAS' && (
+              <ListaDeContas
+                campanhaId={campanhaId}
+                semConta={painel.data.sem_conta}
+                aoFechar={() => setLista(null)}
+              />
+            )}
+            {lista && lista !== 'CONTAS' && (
               <ListaDoIndicador
                 campanhaId={campanhaId}
                 lista={lista}
@@ -472,6 +496,127 @@ function ListaDoIndicador({
                   <td className="px-2 py-2 text-right font-semibold text-azul-900">
                     {formatarPontos(linha.pontos)}
                   </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Cartao>
+  )
+}
+
+/**
+ * Quem já criou a conta e quem da base do RH ainda falta. É a adesão ao
+ * sistema: a mesma lista em qualquer campanha, útil antes da publicação.
+ */
+function ListaDeContas({
+  campanhaId,
+  semConta,
+  aoFechar,
+}: {
+  campanhaId: number
+  semConta: number
+  aoFechar: () => void
+}) {
+  const [situacao, setSituacao] = useState<SituacaoConta>('COM_CONTA')
+
+  const consulta = useQuery({
+    queryKey: ['campanha', campanhaId, 'contas', situacao],
+    queryFn: async () =>
+      (
+        await api.get<LinhaConta[]>(`/api/v1/campanhas/${campanhaId}/relatorios/contas`, {
+          params: { situacao },
+        })
+      ).data,
+  })
+
+  const comConta = situacao === 'COM_CONTA'
+
+  return (
+    <Cartao className="space-y-4" aria-live="polite">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-semibold text-azul-900">
+            {comConta ? 'Contas criadas' : 'Ainda sem conta'}
+            {consulta.data && ` (${consulta.data.length})`}
+          </h3>
+          <p className="text-xs text-slate-500">
+            {comConta
+              ? 'Colaboradores que já fizeram o primeiro acesso. Ao publicar a campanha, todos são inscritos.'
+              : 'Estão na base do RH e ainda não fizeram o primeiro acesso.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={aoFechar}
+          className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-azul-900 hover:bg-azul-50"
+        >
+          <X className="h-4 w-4" aria-hidden />
+          Fechar
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Quais pessoas mostrar">
+        {(['COM_CONTA', 'SEM_CONTA'] as const).map((opcao) => (
+          <button
+            key={opcao}
+            type="button"
+            aria-pressed={situacao === opcao}
+            onClick={() => setSituacao(opcao)}
+            className={`min-h-11 rounded-xl px-4 text-sm font-semibold transition-colors ${
+              situacao === opcao
+                ? 'bg-azul-900 text-white'
+                : 'border border-slate-300 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {opcao === 'COM_CONTA' ? 'Com conta' : `Ainda sem conta (${semConta})`}
+          </button>
+        ))}
+      </div>
+
+      {consulta.isPending ? (
+        <Carregando texto="Carregando a lista…" />
+      ) : consulta.isError ? (
+        <Alerta tipo="erro">{mensagemDeErro(consulta.error)}</Alerta>
+      ) : consulta.data.length === 0 ? (
+        <p className="text-sm text-slate-500">
+          {comConta
+            ? 'Ninguém criou a conta ainda.'
+            : 'Todos da base do RH já criaram a conta (ou a base não foi importada).'}
+        </p>
+      ) : (
+        <div className="-mx-2 max-h-[32rem] overflow-auto">
+          <table className="w-full min-w-[34rem] text-left text-sm">
+            <thead className="sticky top-0 bg-white text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-2 py-2 font-semibold">Colaborador</th>
+                <th className="px-2 py-2 font-semibold">Setor / turno</th>
+                {comConta && <th className="px-2 py-2 font-semibold">Conta criada em</th>}
+                {comConta && <th className="px-2 py-2 font-semibold">Último acesso</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {consulta.data.map((linha) => (
+                <tr key={linha.matricula}>
+                  <td className="px-2 py-2">
+                    <p className="font-semibold text-slate-800">{linha.nome_completo}</p>
+                    <p className="text-xs text-slate-500">RE {linha.matricula}</p>
+                  </td>
+                  <td className="px-2 py-2 text-slate-600">
+                    {linha.setor ?? 'Sem setor'}
+                    <span className="block text-xs text-slate-500">
+                      {linha.turno ?? 'Sem turno'}
+                    </span>
+                  </td>
+                  {comConta && (
+                    <td className="px-2 py-2 text-slate-600">{formatarDataHora(linha.criado_em)}</td>
+                  )}
+                  {comConta && (
+                    <td className="px-2 py-2 text-slate-600">
+                      {linha.ultimo_acesso_em ? formatarDataHora(linha.ultimo_acesso_em) : '—'}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

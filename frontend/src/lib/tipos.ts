@@ -927,7 +927,23 @@ export interface PainelGestor {
   por_setor: ContagemGrupo[]
   por_turno: ContagemGrupo[]
   por_area: ContagemGrupo[]
+  /** Adesão ao sistema (independe da campanha): contas de colaborador ativas. */
+  contas_criadas: number
+  /** Pessoas da base do RH que ainda não criaram a conta. */
+  sem_conta: number
 }
+
+/** Uma pessoa na lista de contas criadas ou ainda sem conta. */
+export interface LinhaConta {
+  nome_completo: string
+  matricula: string
+  setor: string | null
+  turno: string | null
+  criado_em: string | null
+  ultimo_acesso_em: string | null
+}
+
+export type SituacaoConta = 'COM_CONTA' | 'SEM_CONTA'
 
 export type SituacaoJornada = 'NAO_INICIADA' | 'EM_ANDAMENTO' | 'CONCLUIDA'
 
