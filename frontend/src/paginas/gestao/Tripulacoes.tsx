@@ -100,9 +100,10 @@ export default function Tripulacoes() {
         </Link>
         <h1 className="text-2xl font-bold text-azul-900">Tripulações</h1>
         <p className="mt-1 text-sm text-slate-600">
-          As 19 tripulações seguem a arte da campanha. Aqui você troca o nome de uma tripulação e
-          escolhe a tripulação de cada setor. Vale para todas as campanhas, aparece na hora no
-          ranking das tripulações e fica registrado no histórico.
+          As 19 tripulações seguem a arte da campanha. Aqui você troca o nome de uma tripulação
+          (lápis) e inclui ou tira setores dela (<strong>+ Incluir setor</strong> e o × de cada
+          setor). Mudar só o nome não move ninguém. Vale para todas as campanhas, aparece na hora
+          no ranking das tripulações e fica registrado no histórico.
         </p>
       </div>
 
@@ -112,67 +113,75 @@ export default function Tripulacoes() {
       <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
         {/* Nomes ------------------------------------------------------ */}
         <Cartao className="space-y-3">
-          <h2 className="font-semibold text-azul-900">Nomes</h2>
+          <h2 className="font-semibold text-azul-900">Tripulações e seus setores</h2>
           <ul className="divide-y divide-slate-200">
             {tripulacoes.map((tripulacao) => (
-              <li key={tripulacao.codigo} className="flex items-start gap-2 py-2.5">
-                <CodigoTripulacao codigo={tripulacao.codigo} />
-                {editando?.codigo === tripulacao.codigo ? (
-                  <form
-                    className="flex min-w-0 flex-1 items-center gap-1"
-                    onSubmit={(evento) => {
-                      evento.preventDefault()
-                      renomear.mutate(editando)
-                    }}
-                  >
-                    <input
-                      aria-label={`Novo nome da ${tripulacao.codigo}`}
-                      value={editando.nome}
-                      onChange={(evento) =>
-                        setEditando({ codigo: tripulacao.codigo, nome: evento.target.value })
-                      }
-                      autoFocus
-                      maxLength={160}
-                      className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 text-sm"
-                    />
-                    <BotaoIcone
-                      rotulo="Salvar nome"
-                      tipo="submit"
-                      desativado={editando.nome.trim().length < 2 || renomear.isPending}
+              <li key={tripulacao.codigo} className="space-y-2 py-2.5">
+                <div className="flex items-start gap-2">
+                  <CodigoTripulacao codigo={tripulacao.codigo} />
+                  {editando?.codigo === tripulacao.codigo ? (
+                    <form
+                      className="flex min-w-0 flex-1 items-center gap-1"
+                      onSubmit={(evento) => {
+                        evento.preventDefault()
+                        renomear.mutate(editando)
+                      }}
                     >
-                      <Check className="h-4 w-4" aria-hidden />
-                    </BotaoIcone>
-                    <BotaoIcone rotulo="Cancelar" onClick={() => setEditando(null)}>
-                      <X className="h-4 w-4" aria-hidden />
-                    </BotaoIcone>
-                  </form>
-                ) : (
-                  <>
-                    <NomeTripulacao tripulacao={tripulacao} />
-                    {tripulacao.nome !== tripulacao.nome_da_arte && (
+                      <input
+                        aria-label={`Novo nome da ${tripulacao.codigo}`}
+                        value={editando.nome}
+                        onChange={(evento) =>
+                          setEditando({ codigo: tripulacao.codigo, nome: evento.target.value })
+                        }
+                        autoFocus
+                        maxLength={160}
+                        className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 text-sm"
+                      />
                       <BotaoIcone
-                        rotulo={`Voltar ao nome da arte: ${tripulacao.nome_da_arte}`}
-                        desativado={renomear.isPending}
+                        rotulo="Salvar nome"
+                        tipo="submit"
+                        desativado={editando.nome.trim().length < 2 || renomear.isPending}
+                      >
+                        <Check className="h-4 w-4" aria-hidden />
+                      </BotaoIcone>
+                      <BotaoIcone rotulo="Cancelar" onClick={() => setEditando(null)}>
+                        <X className="h-4 w-4" aria-hidden />
+                      </BotaoIcone>
+                    </form>
+                  ) : (
+                    <>
+                      <NomeTripulacao tripulacao={tripulacao} />
+                      {tripulacao.nome !== tripulacao.nome_da_arte && (
+                        <BotaoIcone
+                          rotulo={`Voltar ao nome da arte: ${tripulacao.nome_da_arte}`}
+                          desativado={renomear.isPending}
+                          onClick={() =>
+                            renomear.mutate({
+                              codigo: tripulacao.codigo,
+                              nome: tripulacao.nome_da_arte,
+                            })
+                          }
+                        >
+                          <RotateCcw className="h-4 w-4" aria-hidden />
+                        </BotaoIcone>
+                      )}
+                      <BotaoIcone
+                        rotulo={`Renomear ${tripulacao.codigo}`}
                         onClick={() =>
-                          renomear.mutate({
-                            codigo: tripulacao.codigo,
-                            nome: tripulacao.nome_da_arte,
-                          })
+                          setEditando({ codigo: tripulacao.codigo, nome: tripulacao.nome })
                         }
                       >
-                        <RotateCcw className="h-4 w-4" aria-hidden />
+                        <Pencil className="h-4 w-4" aria-hidden />
                       </BotaoIcone>
-                    )}
-                    <BotaoIcone
-                      rotulo={`Renomear ${tripulacao.codigo}`}
-                      onClick={() =>
-                        setEditando({ codigo: tripulacao.codigo, nome: tripulacao.nome })
-                      }
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden />
-                    </BotaoIcone>
-                  </>
-                )}
+                    </>
+                  )}
+                </div>
+                <SetoresDaTripulacao
+                  tripulacao={tripulacao}
+                  setores={setores}
+                  ocupado={mover.isPending}
+                  aoMover={(setor, destino) => mover.mutate({ setor, tripulacao: destino })}
+                />
               </li>
             ))}
           </ul>
@@ -182,7 +191,7 @@ export default function Tripulacoes() {
         <Cartao className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-azul-900">Setores</h2>
+              <h2 className="font-semibold text-azul-900">Todos os setores</h2>
               <p className="text-xs text-slate-500">
                 {quantosSem === 0
                   ? 'Todo setor com gente tem tripulação.'
@@ -283,16 +292,94 @@ function NomeTripulacao({ tripulacao }: { tripulacao: TripulacaoConfigurada }) {
   return (
     <div className="min-w-0 flex-1 py-1.5">
       <p className="break-words font-semibold text-slate-900">{tripulacao.nome}</p>
-      {renomeada && (
-        <p className="text-xs text-slate-500">Na arte: {tripulacao.nome_da_arte}</p>
+      {renomeada && <p className="text-xs text-slate-500">Na arte: {tripulacao.nome_da_arte}</p>}
+      {tripulacao.setores.length === 0 && (
+        <p className="text-xs text-slate-500">
+          {tripulacao.codigo <= 'TRIP05'
+            ? 'Pelo turno de cada pessoa (Injeção, Moinho, Abastecimento, Montagem).'
+            : 'Nenhum setor nesta tripulação.'}
+        </p>
       )}
-      <p className="text-xs text-slate-500">
-        {tripulacao.setores.length > 0
-          ? `Setores: ${tripulacao.setores.join(', ')}`
-          : tripulacao.codigo <= 'TRIP05'
-            ? 'Setores divididos por turno'
-            : 'Nenhum setor cadastrado ligado a ela'}
-      </p>
+    </div>
+  )
+}
+
+/**
+ * Setores da tripulação e o campo para incluir outro. Tirar um setor deixa ele
+ * sem tripulação: "FORA" se a arte o punha em alguma, senão volta à arte (que
+ * não o põe em nenhuma).
+ */
+function SetoresDaTripulacao({
+  tripulacao,
+  setores,
+  ocupado,
+  aoMover,
+}: {
+  tripulacao: TripulacaoConfigurada
+  setores: SetorConfigurado[]
+  ocupado: boolean
+  aoMover: (setor: SetorConfigurado, destino: string) => void
+}) {
+  const porNome = new Map(setores.map((setor) => [setor.nome, setor]))
+  const candidatos = setores
+    .filter((setor) => !setor.por_turno && setor.efetiva !== tripulacao.codigo)
+    .sort(
+      (a, b) =>
+        Number(a.efetiva !== null) - Number(b.efetiva !== null) ||
+        a.nome.localeCompare(b.nome, 'pt-BR'),
+    )
+
+  return (
+    <div className="space-y-2 sm:pl-[4.5rem]">
+      {tripulacao.setores.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5" aria-label={`Setores da ${tripulacao.codigo}`}>
+          {tripulacao.setores.map((nome) => {
+            const setor = porNome.get(nome)
+            return (
+              <li
+                key={nome}
+                className="inline-flex max-w-full items-center gap-0.5 rounded-lg bg-slate-100 py-0.5 pl-2.5 text-xs font-medium text-slate-700"
+              >
+                <span className="min-w-0 break-words">{nome}</span>
+                {setor && (
+                  <button
+                    type="button"
+                    title={`Tirar ${nome} da ${tripulacao.codigo}`}
+                    aria-label={`Tirar ${nome} da ${tripulacao.codigo}`}
+                    disabled={ocupado}
+                    onClick={() => aoMover(setor, setor.padrao ? 'FORA' : 'PADRAO')}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 hover:text-red-700 disabled:opacity-40"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {candidatos.length > 0 && (
+        <select
+          aria-label={`Incluir setor na ${tripulacao.codigo}`}
+          value=""
+          disabled={ocupado}
+          onChange={(evento) => {
+            const setor = setores.find((item) => String(item.id) === evento.target.value)
+            if (setor) aoMover(setor, tripulacao.codigo)
+          }}
+          className="min-h-11 w-full rounded-xl border border-dashed border-slate-300 bg-white px-3 text-sm text-slate-600 transition-colors focus:border-laranja-500 disabled:bg-slate-50"
+        >
+          <option value="">+ Incluir setor…</option>
+          {candidatos.map((setor) => (
+            <option key={setor.id} value={setor.id}>
+              {setor.nome} —{' '}
+              {setor.efetiva ? `hoje na ${setor.efetiva}` : 'sem tripulação'} ·{' '}
+              {setor.integrantes} pessoa{setor.integrantes === 1 ? '' : 's'}
+            </option>
+          ))}
+        </select>
+      )}
     </div>
   )
 }
