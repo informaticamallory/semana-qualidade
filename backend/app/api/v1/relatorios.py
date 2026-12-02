@@ -31,9 +31,10 @@ from app.schemas.relatorio import (
     RespostasQuestaoSaida,
     ResumoElegibilidade,
     SugestaoRelatorioSaida,
+    TripulacaoSaida,
 )
 from app.services import campanhas as servico_campanhas
-from app.services import exportacao, relatorios
+from app.services import exportacao, relatorios, tripulacoes
 
 router = APIRouter(prefix="/campanhas/{campanha_id}", tags=["Relatórios"])
 
@@ -83,6 +84,22 @@ def ranking_areas(
     return [
         AreaComparadaSaida.model_validate(area)
         for area in relatorios.comparar_areas(db, campanha)
+    ]
+
+
+@router.get("/ranking-tripulacoes", response_model=list[TripulacaoSaida])
+def ranking_tripulacoes(
+    campanha_id: int, db: SessaoDB, autor: UsuarioGestao
+) -> list[TripulacaoSaida]:
+    """Tripulações da #SDQ26 pela média de pontos por integrante. Só gestão.
+
+    Não aparece para participantes nem no telão: a dependência
+    ``UsuarioGestao`` barra qualquer outro perfil aqui no servidor.
+    """
+    campanha = servico_campanhas.obter_para_gestao(db, campanha_id, autor)
+    return [
+        TripulacaoSaida.model_validate(tripulacao)
+        for tripulacao in tripulacoes.comparar(db, campanha)
     ]
 
 

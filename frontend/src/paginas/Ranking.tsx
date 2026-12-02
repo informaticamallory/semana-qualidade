@@ -25,12 +25,13 @@ import type {
   GrupoComparado,
   LinhaDoRanking,
   RankingSaida,
+  TripulacaoComparada,
 } from '@/lib/tipos'
 
 const TAMANHO_PAGINA = 20
 
 /** 'area' é a área do ranking (Administrativo, Fábrica…), que agrupa setores. */
-type Escopo = 'geral' | 'setor' | 'area' | 'comparar'
+type Escopo = 'geral' | 'setor' | 'area' | 'comparar' | 'tripulacoes'
 type EscopoDePessoas = 'geral' | 'setor' | 'area'
 
 const ESCOPOS: { codigo: Escopo; rotulo: string }[] = [
@@ -45,6 +46,7 @@ const ESCOPOS_GESTAO: { codigo: Escopo; rotulo: string }[] = [
   { codigo: 'setor', rotulo: 'Por setor' },
   { codigo: 'area', rotulo: 'Por área' },
   { codigo: 'comparar', rotulo: 'Comparar áreas' },
+  { codigo: 'tripulacoes', rotulo: 'Tripulações' },
 ]
 
 export default function Ranking() {
@@ -90,6 +92,7 @@ function PainelRanking({ campanhaId, gestao = false }: { campanhaId: number; ges
       setAoVivo(true)
       void clienteQuery.invalidateQueries({ queryKey: ['ranking', campanhaId] })
       void clienteQuery.invalidateQueries({ queryKey: ['ranking-areas', campanhaId] })
+      void clienteQuery.invalidateQueries({ queryKey: ['ranking-tripulacoes', campanhaId] })
     })
     return () => {
       parar()
@@ -157,7 +160,9 @@ function PainelRanking({ campanhaId, gestao = false }: { campanhaId: number; ges
         />
       )}
 
-      {escopo === 'comparar' ? (
+      {escopo === 'tripulacoes' && gestao ? (
+        <RankingDeTripulacoes campanhaId={campanhaId} />
+      ) : escopo === 'comparar' ? (
         <ComparacaoDeAreas campanhaId={campanhaId} aoVer={verGrupo} />
       ) : escolheGrupo && !grupoId ? (
         <Cartao>
@@ -462,6 +467,153 @@ function ComparacaoDeAreas({
         )}
       </Cartao>
     </>
+  )
+}
+
+// --------------------------------------------------------------------------
+/**
+ * Ranking das tripulações da #SDQ26 (só gestão; o servidor também barra os
+ * demais perfis). A ordem é a média de pontos por integrante, contando quem
+ * ainda não criou a conta ou não jogou como zero. Cada tripulação abre os
+ * setores que a compõem; quem não se encaixa em nenhuma fica num grupo à
+ * parte, no fim, para a gestão ver o motivo.
+ */
+function RankingDeTripulacoes({ campanhaId }: { campanhaId: number }) {
+  const [aberta, setAberta] = useState<string | null>(null)
+  const tripulacoes = useQuery({
+    queryKey: ['ranking-tripulacoes', campanhaId],
+    queryFn: async () =>
+      (
+        await api.get<TripulacaoComparada[]>(
+          `/api/v1/campanhas/${campanhaId}/ranking-tripulacoes`,
+        )
+      ).data,
+  })
+
+  if (tripulacoes.isError) {
+    return <Alerta tipo="erro">{mensagemDeErro(tripulacoes.error)}</Alerta>
+  }
+  if (!tripulacoes.data) return <Carregando texto="Carregando tripulações…" />
+
+  return (
+    <>
+      <Alerta tipo="info" titulo="Como as tripulações são ordenadas">
+        Pela <strong>média de pontos por integrante</strong>: a soma dos pontos confirmados dividida
+        por todos da tripulação, contando a Base do RH — quem ainda não criou a conta ou não jogou
+        conta como zero. Empate: vale a participação. Só a gestão vê esta classificação.
+      </Alerta>
+
+      <Cartao className="!p-0">
+        <ol className="divide-y divide-slate-200">
+          {tripulacoes.data.map((tripulacao) => {
+            const chave = tripulacao.codigo ?? 'sem-tripulacao'
+            const expandida = aberta === chave
+            return (
+              <li key={chave}>
+                <LinhaTripulacao
+                  grupo={tripulacao}
+                  codigo={tripulacao.codigo}
+                  destaque
+                  aberta={expandida}
+                  aoAlternar={
+                    tripulacao.setores.length > 0
+                      ? () => setAberta(expandida ? null : chave)
+                      : undefined
+                  }
+                />
+                {expandida && (
+                  <div className="border-t border-slate-100 bg-slate-50 px-2 pb-2 sm:pl-12">
+                    {tripulacao.codigo === null && (
+                      <p className="px-3 pt-3 text-xs text-slate-500">
+                        Estas pessoas não se encaixam em nenhuma tripulação da arte: o setor não
+                        está nela, ou o turno não corresponde ao das tripulações divididas por
+                        turno. Ficam fora da classificação.
+                      </p>
+                    )}
+                    <ol className="divide-y divide-slate-200">
+                      {tripulacao.setores.map((setor) => (
+                        <li key={setor.nome}>
+                          <LinhaTripulacao grupo={setor} />
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+      </Cartao>
+    </>
+  )
+}
+
+function LinhaTripulacao({
+  grupo,
+  codigo,
+  destaque = false,
+  aberta,
+  aoAlternar,
+}: {
+  grupo: GrupoComparado
+  codigo?: string | null
+  destaque?: boolean
+  aberta?: boolean
+  aoAlternar?: () => void
+}) {
+  const vazia = grupo.colaboradores === 0
+  const nome = (
+    <>
+      {codigo && (
+        <span className="mr-2 inline-block rounded-md bg-amarelo-400 px-2 py-0.5 font-titulo text-xs font-bold text-azul-950">
+          {codigo}
+        </span>
+      )}
+      {grupo.nome}
+    </>
+  )
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5">
+      <span
+        className={`w-10 shrink-0 text-center font-bold text-azul-900 ${destaque ? 'text-lg' : 'text-base'}`}
+      >
+        {grupo.posicao === null ? '—' : `${grupo.posicao}º`}
+      </span>
+      <div className="min-w-[12rem] flex-1">
+        {aoAlternar ? (
+          <button
+            type="button"
+            onClick={aoAlternar}
+            aria-expanded={aberta}
+            className="inline-flex items-center gap-1.5 text-left font-semibold text-slate-900 hover:text-azul-700"
+          >
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 transition-transform ${aberta ? 'rotate-180' : ''}`}
+              aria-hidden
+            />
+            <span>{nome}</span>
+          </button>
+        ) : (
+          <p className={destaque ? 'font-semibold text-slate-900' : 'font-medium text-slate-800'}>
+            {nome}
+          </p>
+        )}
+        <p className="mt-1.5 text-xs text-slate-500">
+          {vazia
+            ? 'Nenhum integrante encontrado na Base do RH.'
+            : `${grupo.colaboradores} integrante${grupo.colaboradores === 1 ? '' : 's'} · ` +
+              `${grupo.iniciaram} iniciaram (${grupo.percentual_participacao}%) · ` +
+              `${grupo.concluiram} concluíram · ${formatarPontos(grupo.pontos)} pontos no total`}
+        </p>
+      </div>
+      <div className="ml-auto w-28 shrink-0 text-right">
+        <p className={`font-titulo font-bold text-azul-900 ${destaque ? 'text-xl' : 'text-lg'}`}>
+          {vazia ? '—' : formatarPontos(grupo.media_pontos)}
+        </p>
+        <p className="text-[11px] text-slate-500">pontos/integrante</p>
+      </div>
+    </div>
   )
 }
 

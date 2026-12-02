@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import axios from 'axios'
-import { Award, Download, Gift, Rocket } from 'lucide-react'
+import { Award, CalendarClock, Download, Gift, Rocket } from 'lucide-react'
 import { Carimbo, CarimboVazio } from '@/componentes/Carimbos'
 import { LogoTema } from '@/componentes/Marca'
 import { Alerta, Botao, Carregando, Cartao } from '@/componentes/ui'
@@ -63,8 +63,12 @@ export default function Passaporte() {
           Meu Passaporte da Qualidade
         </p>
         <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
-          Boa jornada, {primeiroNome(dados.nome_completo)}!
+          {dados.dias_para_comecar > 0 ? 'Falta pouco' : 'Boa jornada'},{' '}
+          {primeiroNome(dados.nome_completo)}!
         </h1>
+        {dados.dias_para_comecar > 0 && dados.data_inicio && (
+          <AvisoDeInicio dias={dados.dias_para_comecar} dataInicio={dados.data_inicio} />
+        )}
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base">
           A cada estação concluída, seu passaporte ganha um carimbo. Complete os{' '}
           {dados.total_estacoes}!
@@ -139,6 +143,44 @@ export default function Passaporte() {
       )}
 
       <CartaoElegibilidade />
+    </div>
+  )
+}
+
+// --------------------------------------------------------------------------
+// Aviso antes do primeiro dia
+// --------------------------------------------------------------------------
+/**
+ * Contagem regressiva até o primeiro dia da campanha. Só aparece enquanto a
+ * campanha não começou; os dias vêm do servidor, no fuso da fábrica.
+ */
+function AvisoDeInicio({ dias, dataInicio }: { dias: number; dataInicio: string }) {
+  const [ano, mes, dia] = dataInicio.split('-').map(Number)
+  // Data local, sem fuso: "2026-12-07" como meia-noite UTC cairia no dia 06.
+  const inicio = new Date(ano, mes - 1, dia)
+  const diaDaSemana = inicio.toLocaleDateString('pt-BR', { weekday: 'long' })
+  const dataCurta = inicio.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+
+  return (
+    <div className="mt-4 flex items-center gap-4 rounded-2xl bg-amarelo-400 px-4 py-3 text-azul-950 sm:px-5">
+      <CalendarClock className="h-7 w-7 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">
+          {dias === 1
+            ? `Sua jornada começa amanhã, ${dataCurta}`
+            : `Sua jornada começa ${diaDaSemana}, ${dataCurta}`}
+        </p>
+        <p className="mt-0.5 text-sm">
+          As estações abrem conforme o calendário. Seu passaporte já está pronto para os
+          carimbos.
+        </p>
+      </div>
+      {dias > 1 && (
+        <div className="shrink-0 text-center" aria-label={`Faltam ${dias} dias`}>
+          <p className="font-titulo text-3xl font-bold leading-none">{dias}</p>
+          <p className="text-xs font-semibold">dias</p>
+        </div>
+      )}
     </div>
   )
 }

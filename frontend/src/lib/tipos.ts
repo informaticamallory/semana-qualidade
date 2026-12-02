@@ -546,6 +546,10 @@ export interface Passaporte {
   campanha: string
   tema: string | null
   hashtag: string | null
+  /** Data (AAAA-MM-DD) do primeiro dia da campanha. */
+  data_inicio: string | null
+  /** Dias até o primeiro dia, contados no servidor; 0 quando já começou. */
+  dias_para_comecar: number
   estacoes: EstacaoDoPassaporte[]
   total_estacoes: number
   estacoes_concluidas: number
@@ -803,6 +807,15 @@ export interface GrupoComparado {
 }
 
 export interface AreaComparada extends GrupoComparado {
+  setores: GrupoComparado[]
+}
+
+/**
+ * Tripulação da #SDQ26 no ranking de equipes (só gestão), classificada pela
+ * média de pontos por integrante. `codigo` null: grupo "Sem tripulação".
+ */
+export interface TripulacaoComparada extends GrupoComparado {
+  codigo: string | null
   setores: GrupoComparado[]
 }
 

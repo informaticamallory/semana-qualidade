@@ -652,6 +652,40 @@ def test_passaporte_mostra_progresso_e_pontos(
     assert corpo["estacoes"][0]["pontos"] == "20.00"
 
 
+def test_passaporte_conta_os_dias_ate_o_inicio(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    """Publicada antes do primeiro dia, o passaporte já aparece com a contagem."""
+    from datetime import timedelta
+
+    from app.core.tempo import hoje_local
+
+    gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
+    criar_usuario(matricula="000123", nome="Ana Souza")
+    inicio = hoje_local() + timedelta(days=5)
+    campanha = criar_campanha(gestor, estacoes=1, com_questoes=True, inicio=inicio)
+    publicar(client, campanha.id, autenticar("SGQ001"))
+
+    corpo = client.get("/api/v1/jornada/passaporte", headers=autenticar("000123")).json()
+
+    assert corpo["data_inicio"] == inicio.isoformat()
+    assert corpo["dias_para_comecar"] == 5
+    assert corpo["estacoes_concluidas"] == 0
+
+
+def test_passaporte_sem_contagem_depois_do_inicio(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
+    criar_usuario(matricula="000123", nome="Ana Souza")
+    campanha = criar_campanha(gestor, estacoes=1, com_questoes=True, hora_local=0)
+    publicar(client, campanha.id, autenticar("SGQ001"))
+
+    corpo = client.get("/api/v1/jornada/passaporte", headers=autenticar("000123")).json()
+
+    assert corpo["dias_para_comecar"] == 0
+
+
 def test_passaporte_em_imagem_e_um_png(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:

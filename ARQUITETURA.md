@@ -962,6 +962,30 @@ escolha, checkbox, V/F e decisão situacional; `posicao_correta` para ordenaçã
 
 ## 5. O que as etapas entregaram
 
+### Ranking das tripulações (só gestão)
+
+- **Onde:** Ranking › aba **Tripulações**, que só aparece para a gestão. A rota
+  `GET /campanhas/{id}/ranking-tripulacoes` exige `UsuarioGestao`, então
+  participante recebe 403. Não vai para o telão.
+- **Quem é de cada tripulação:** as 19 tripulações da arte "Conheça as
+  tripulações da #SDQ26" ficam fixas em `app/services/tripulacoes.py`. O vínculo
+  é **derivado** do setor, sem cadastro paralelo; reimportar a base do RH já
+  reflete na hora.
+  - A comparação de nomes ignora acento, caixa e pontuação ("ADM. DE VENDAS" =
+    "Adm de Vendas").
+  - Só Injeção / Moinho / Abastecimento (TRIP01–03) e Montagem (TRIP04–05)
+    dependem do turno. Temporários Montagem vai com a Montagem.
+- **Integrantes:** a base do RH (ativos) mais os inscritos. Para quem tem conta
+  valem o setor e o turno da conta; gestão e Superadmin ficam fora.
+- **Classificação:** média de pontos confirmados por integrante. Quem não criou
+  a conta ou não jogou conta como zero. Empate: participação; empate total
+  divide a posição. Tripulação sem integrante fica sem posição.
+- **Sem tripulação:** grupo no fim, fora da classificação, com o motivo visível
+  por setor. Os casos são:
+  - setor fora da arte (Qualidade, Afastados);
+  - turno que não se encaixa: Injeção ou Montagem em turno "Comercial", ou
+    Montagem no 3º turno.
+
 ### Cartão "Contas criadas" na Visão geral
 
 Pedido do cliente: acompanhar quantos já se cadastraram antes de publicar —

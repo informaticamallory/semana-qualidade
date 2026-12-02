@@ -7,7 +7,7 @@ envio (seção 11).
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -181,6 +181,10 @@ class PassaporteSaida(BaseModel):
     campanha: str
     tema: str | None = None
     hashtag: str | None = None
+    # Para o aviso "sua jornada começa em…" antes do primeiro dia. A conta de
+    # dias é do servidor, no fuso da fábrica, e não do relógio do celular.
+    data_inicio: date | None = None
+    dias_para_comecar: int = 0
     estacoes: list[EstacaoDoPassaporte]
     total_estacoes: int
     estacoes_concluidas: int

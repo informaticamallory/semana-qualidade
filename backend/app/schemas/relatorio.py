@@ -43,6 +43,16 @@ class AreaComparadaSaida(GrupoComparadoSaida):
     setores: list[GrupoComparadoSaida]
 
 
+class TripulacaoSaida(GrupoComparadoSaida):
+    """Tripulação no ranking de equipes, classificada pela média por integrante.
+
+    ``codigo`` vazio no grupo "Sem tripulação", que fica fora da comparação.
+    """
+
+    codigo: str | None
+    setores: list[GrupoComparadoSaida]
+
+
 class ContagemGrupo(BaseModel):
     model_config = CONFIG
 
