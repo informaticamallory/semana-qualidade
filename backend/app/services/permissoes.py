@@ -9,6 +9,7 @@ verificação de fato acontece nas dependências de ``app.api.deps``.
 from __future__ import annotations
 
 from app.core.erros import Conflito
+from app.models.campanha import Campanha
 from app.models.enums import PerfilUsuario
 from app.models.usuario import Usuario
 
@@ -50,8 +51,32 @@ def permissoes(perfil: PerfilUsuario) -> list[str]:
     return list(PERMISSOES_POR_PERFIL[perfil])
 
 
-def garantir_participante(usuario: Usuario, acao: str | None = None) -> None:
-    """Recusa pontos, medalhas e respostas para perfis administrativos."""
+def participa_da(usuario: Usuario, campanha: Campanha) -> bool:
+    """Quem joga esta campanha.
+
+    Na campanha real, só o participante. Na campanha de teste é o contrário:
+    só a gestão joga, para ensaiar antes de liberar, e nenhum colaborador
+    entra nela.
+    """
+    if campanha.eh_teste:
+        return usuario.administrativo and usuario.ativo
+    return usuario.participa
+
+
+def garantir_participante(
+    usuario: Usuario, acao: str | None = None, campanha: Campanha | None = None
+) -> None:
+    """Recusa pontos, medalhas e respostas para perfis administrativos.
+
+    Com a campanha informada e sendo de teste, vale a regra invertida de
+    ``participa_da``: a gestão joga, o colaborador não.
+    """
+    if campanha is not None and campanha.eh_teste:
+        if participa_da(usuario, campanha):
+            return
+        raise Conflito(
+            f"Não é possível {acao or 'continuar'}: a campanha de teste é só da gestão."
+        )
     if usuario.participa:
         return
     if acao is None:

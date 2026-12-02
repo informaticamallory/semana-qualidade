@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarPlus, Eye, Pencil, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { SeloTeste } from '@/componentes/AmbienteDeTeste'
 import { ExcluirCampanha } from '@/componentes/ExcluirCampanha'
 import { Alerta, Botao, Campo, Carregando, Cartao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
@@ -161,6 +162,7 @@ export default function Campanhas() {
                 >
                   {ROTULO_STATUS_CAMPANHA[campanha.status]}
                 </span>
+                {campanha.eh_teste && <SeloTeste />}
                 <div className="flex flex-wrap gap-1">
                   <Link to={`/gestao/campanhas/${campanha.id}`}>
                     <Botao variante="sutil" iconeEsquerda={<Eye className="h-4 w-4" aria-hidden />}>
@@ -175,14 +177,17 @@ export default function Campanhas() {
                       Editar
                     </Botao>
                   </Link>
-                  <Botao
-                    variante="sutil"
-                    className="text-red-600 hover:bg-red-50"
-                    onClick={() => setExcluindo(campanha)}
-                    iconeEsquerda={<Trash2 className="h-4 w-4" aria-hidden />}
-                  >
-                    Excluir
-                  </Botao>
+                  {/* O teste se exclui pela página dele ("Excluir teste"). */}
+                  {!campanha.eh_teste && (
+                    <Botao
+                      variante="sutil"
+                      className="text-red-600 hover:bg-red-50"
+                      onClick={() => setExcluindo(campanha)}
+                      iconeEsquerda={<Trash2 className="h-4 w-4" aria-hidden />}
+                    >
+                      Excluir
+                    </Botao>
+                  )}
                 </div>
               </li>
             ))}

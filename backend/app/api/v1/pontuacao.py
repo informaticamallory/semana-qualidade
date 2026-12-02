@@ -26,6 +26,7 @@ from app.schemas.pontuacao import (
 from app.schemas.usuario import UsuarioResumo
 from app.services import auditoria, campanhas
 from app.services import avaliacao as servico
+from app.services.permissoes import participa_da
 from app.services.pontuacao import percentual_recebido
 from app.services.usuarios import obter_ou_404
 
@@ -56,7 +57,7 @@ def listar_pendentes(db: SessaoDB, campanha: CampanhaGerida) -> list[RespostaPen
         participante = db.get(Usuario, resposta.usuario_id)
         estacao = db.get(Estacao, resposta.estacao_id) if resposta.estacao_id else None
         # Respostas antigas de quem virou gestor não pontuam: ficam fora da fila.
-        if questao is None or participante is None or not participante.participa:
+        if questao is None or participante is None or not participa_da(participante, campanha):
             continue
 
         saida.append(
@@ -244,7 +245,7 @@ def ajustar(
             Inscricao.ativa.is_(True),
         )
     )
-    if inscrito is None or not participante.participa:
+    if inscrito is None or not participa_da(participante, campanha):
         raise Conflito("Este colaborador não participa desta campanha.")
 
     lancamento = servico.lancar_ajuste(

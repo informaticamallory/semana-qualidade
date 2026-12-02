@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.erros import Conflito, NaoEncontrado, SemPermissao
@@ -73,14 +73,27 @@ def consulta_participantes(campanha_id: int) -> Select:
     É a base de ranking, indicadores, relatórios e elegibilidade. O filtro de
     perfil repete o que as inscrições já garantem, de propósito: uma
     inscrição antiga esquecida ativa não coloca um gestor no ranking.
+
+    Na campanha de teste a regra se inverte (``permissoes.participa_da``):
+    quem joga é a gestão, e nenhum colaborador conta.
     """
     return (
         select(Usuario)
         .join(Inscricao, Inscricao.usuario_id == Usuario.id)
+        .join(Campanha, Campanha.id == Inscricao.campanha_id)
         .where(
             Inscricao.campanha_id == campanha_id,
             Inscricao.ativa.is_(True),
-            Usuario.perfil == PerfilUsuario.COLABORADOR,
+            or_(
+                and_(
+                    Campanha.eh_teste.is_(False),
+                    Usuario.perfil == PerfilUsuario.COLABORADOR,
+                ),
+                and_(
+                    Campanha.eh_teste.is_(True),
+                    Usuario.perfil.in_((PerfilUsuario.ADMIN, PerfilUsuario.SGQ)),
+                ),
+            ),
         )
     )
 
@@ -445,7 +458,14 @@ def reabrir(db: Session, campanha: Campanha) -> None:
 # --------------------------------------------------------------------------
 def inscrever(db: Session, campanha: Campanha, usuario: Usuario) -> Inscricao:
     """Inscreve um participante e cria seu passaporte (um por campanha)."""
-    if not usuario.participa:
+    from app.services.permissoes import participa_da
+
+    if not participa_da(usuario, campanha):
+        if campanha.eh_teste:
+            raise Conflito(
+                f"{usuario.nome_completo} não é da gestão: a campanha de teste é só "
+                "para a gestão ensaiar."
+            )
         raise Conflito(
             f"{usuario.nome_completo} tem perfil de gestão e não participa da campanha."
         )
@@ -484,14 +504,20 @@ def inscrever(db: Session, campanha: Campanha, usuario: Usuario) -> Inscricao:
 def inscrever_ativos(db: Session, campanha: Campanha) -> list[Usuario]:
     """Inscreve os participantes ativos que ainda não estão na campanha.
 
-    Superadmin e gestores ficam de fora: são perfis administrativos.
+    Superadmin e gestores ficam de fora: são perfis administrativos. Na
+    campanha de teste é o contrário: entram só eles.
     """
+    perfis = (
+        (PerfilUsuario.ADMIN, PerfilUsuario.SGQ)
+        if campanha.eh_teste
+        else (PerfilUsuario.COLABORADOR,)
+    )
     ja_inscritos = select(Inscricao.usuario_id).where(Inscricao.campanha_id == campanha.id)
     novos = list(
         db.scalars(
             select(Usuario).where(
                 Usuario.ativo.is_(True),
-                Usuario.perfil == PerfilUsuario.COLABORADOR,
+                Usuario.perfil.in_(perfis),
                 Usuario.id.not_in(ja_inscritos),
             )
         )
@@ -504,10 +530,15 @@ def inscrever_ativos(db: Session, campanha: Campanha) -> list[Usuario]:
 def campanha_do_participante(db: Session, usuario: Usuario) -> Campanha | None:
     """Campanha publicada em que o participante está inscrito.
 
-    Havendo mais de uma, devolve a que começou mais recentemente. Perfis de
-    gestão não têm campanha de participação.
+    Havendo mais de uma, devolve a que começou mais recentemente. O
+    colaborador nunca cai numa campanha de teste; a gestão só cai nela — é o
+    único lugar em que perfis de gestão jogam.
     """
-    if not usuario.participa:
+    if usuario.participa:
+        de_teste = False
+    elif usuario.administrativo:
+        de_teste = True
+    else:
         return None
     return db.scalar(
         select(Campanha)
@@ -516,9 +547,34 @@ def campanha_do_participante(db: Session, usuario: Usuario) -> Campanha | None:
             Inscricao.usuario_id == usuario.id,
             Inscricao.ativa.is_(True),
             Campanha.status == StatusCampanha.PUBLICADA,
+            Campanha.eh_teste.is_(de_teste),
         )
         .order_by(Campanha.data_inicio.desc(), Campanha.id.desc())
     )
+
+
+def campanha_de_teste_aberta(db: Session) -> Campanha | None:
+    """A campanha de teste publicada mais recente, se houver."""
+    return db.scalar(
+        select(Campanha)
+        .where(Campanha.eh_teste.is_(True), Campanha.status == StatusCampanha.PUBLICADA)
+        .order_by(Campanha.id.desc())
+    )
+
+
+def entrar_no_teste(db: Session, usuario: Usuario) -> Campanha | None:
+    """Inscreve a conta de gestão na campanha de teste aberta, se faltar.
+
+    O teste inscreve a gestão ativa quando é criado; quem virou gestor depois
+    entra aqui, na primeira vez que abre a jornada do teste.
+    """
+    if not usuario.administrativo or not usuario.ativo:
+        return None
+    teste = campanha_de_teste_aberta(db)
+    if teste is None:
+        return None
+    inscrever(db, teste, usuario)
+    return teste
 
 
 # --------------------------------------------------------------------------

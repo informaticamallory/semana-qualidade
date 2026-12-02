@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -89,6 +90,16 @@ class Campanha(Base, TimestampMixin):
     )
 
     criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+
+    # Campanha de teste: cópia de uma campanha real que só a gestão joga, para
+    # ensaiar respostas, pontos e ranking antes de liberar (services.campanha_teste).
+    # Nenhum colaborador é inscrito nela, e ela não aparece para ninguém de fora.
+    eh_teste: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    campanha_origem_id: Mapped[int | None] = mapped_column(
+        ForeignKey("campanhas.id", ondelete="SET NULL"), index=True
+    )
 
     estacoes = relationship(
         "Estacao",

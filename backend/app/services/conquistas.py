@@ -222,9 +222,12 @@ def avaliar(db: Session, campanha: Campanha, usuario: Usuario) -> list[Conquista
     """Concede as conquistas cujos critérios o participante já cumpre.
 
     Idempotente: a restrição única (conquista, usuário) impede duplicar, e
-    conquistas já obtidas são ignoradas. Perfis de gestão não recebem medalhas.
+    conquistas já obtidas são ignoradas. Perfis de gestão não recebem medalhas,
+    exceto na campanha de teste, que é só deles.
     """
-    if not usuario.participa:
+    from app.services.permissoes import participa_da
+
+    if not participa_da(usuario, campanha):
         return []
     ja_tem = {
         linha

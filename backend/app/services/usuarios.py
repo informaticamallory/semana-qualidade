@@ -113,16 +113,22 @@ def _ajustar_inscricoes(db: Session, usuario: Usuario) -> None:
     from app.services import campanhas
 
     inscricoes = db.scalars(select(Inscricao).where(Inscricao.usuario_id == usuario.id)).all()
+    # Campanha de teste é o contrário: só a gestão joga (permissoes.participa_da).
+    de_teste = set(
+        db.scalars(select(Campanha.id).where(Campanha.eh_teste.is_(True)))
+    )
     if not usuario.participa:
         for inscricao in inscricoes:
-            inscricao.ativa = False
+            inscricao.ativa = inscricao.campanha_id in de_teste and usuario.administrativo
         db.flush()
         return
 
     for inscricao in inscricoes:
-        inscricao.ativa = True
+        inscricao.ativa = inscricao.campanha_id not in de_teste
     for campanha in db.scalars(
-        select(Campanha).where(Campanha.status == StatusCampanha.PUBLICADA)
+        select(Campanha).where(
+            Campanha.status == StatusCampanha.PUBLICADA, Campanha.eh_teste.is_(False)
+        )
     ):
         campanhas.inscrever(db, campanha, usuario)
     db.flush()

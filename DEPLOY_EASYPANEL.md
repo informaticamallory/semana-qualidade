@@ -116,7 +116,15 @@ python -m app.cli criar-campanha-2026 --inicio AAAA-MM-DD --gestor ADMIN
 ```
 
 - `seed-basico` cria os turnos **1º Turno, 2º Turno, 3º Turno e Comercial** e
-  os setores padrão. Não cria o turno Administrativo.
+  os setores padrão. Não cria o turno Administrativo. **Sem turnos, ninguém
+  conclui o primeiro acesso** ("Selecione um turno válido").
+- **Se a Base do RH já foi importada**, não rode o `seed-basico`: os setores
+  padrão ("Engenharia", "Comercial"…) entrariam ao lado dos do RH
+  ("ENGENHARIA", "COMERCIAL"…), duplicados. Crie só os turnos:
+
+  ```bash
+  python -c "from app.db.session import SessionLocal; from app.models.organizacao import Turno; from app.cli import TURNOS_PADRAO; from sqlalchemy import select; db=SessionLocal(); [db.add(Turno(nome=n, ativo=True)) for n in TURNOS_PADRAO if db.scalar(select(Turno).where(Turno.nome==n)) is None]; db.commit(); print([t.nome for t in db.scalars(select(Turno))])"
+  ```
 - `criar-campanha-2026` cria a campanha em rascunho, com as seis estações a
   partir da data de `--inicio`, e mostra o **id** da campanha no fim. As datas
   podem ser mudadas depois na tela **Estações › Calendário**.

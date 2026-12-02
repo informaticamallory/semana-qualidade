@@ -188,6 +188,9 @@ export interface CampanhaResumo {
   homologada: boolean
   cor_primaria: string
   cor_secundaria: string
+  /** Cópia de ensaio: só a gestão joga, nenhum colaborador vê. */
+  eh_teste: boolean
+  campanha_origem_id: number | null
 }
 
 export interface CampanhaDetalhe extends CampanhaResumo {

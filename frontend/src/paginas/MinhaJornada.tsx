@@ -12,6 +12,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
+import { FaixaDoTeste } from '@/componentes/AmbienteDeTeste'
 import { SeloCampanha } from '@/componentes/Marca'
 import { Alerta, Botao, Carregando, Cartao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
@@ -36,10 +37,26 @@ export function useMinhaJornada(habilitada = true) {
 }
 
 export default function MinhaJornada() {
-  const { participa } = useAuth()
-  // Gestão acompanha a jornada de todos, sem participar.
+  const { participa, ehGestao } = useAuth()
+  // Gestão acompanha a jornada de todos; só joga a campanha de teste.
+  if (ehGestao) return <JornadaDoTeste />
   if (!participa) return <Navigate to="/gestao/painel" replace />
   return <JornadaDoParticipante />
+}
+
+/** A gestão jogando o teste. Sem teste aberto, volta ao painel da gestão. */
+function JornadaDoTeste() {
+  const jornada = useMinhaJornada()
+  if (jornada.isPending) return <Carregando texto="Procurando a campanha de teste…" />
+  if (jornada.isError || !jornada.data.campanha.eh_teste) {
+    return <Navigate to="/gestao/painel" replace />
+  }
+  return (
+    <>
+      <FaixaDoTeste />
+      <JornadaDoParticipante />
+    </>
+  )
 }
 
 function JornadaDoParticipante() {

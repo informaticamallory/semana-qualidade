@@ -33,7 +33,7 @@ from app.schemas.campanha import (
 )
 from app.schemas.comum import Mensagem, Pagina
 from app.schemas.usuario import UsuarioResumo
-from app.services import auditoria, calendario
+from app.services import auditoria, calendario, campanha_teste
 from app.services import campanhas as servico
 from app.services.usuarios import obter_ou_404
 
@@ -109,8 +109,11 @@ def listar(
         consulta = consulta.where(Campanha.status == status_campanha)
 
     total = db.scalar(select(func.count()).select_from(consulta.subquery())) or 0
+    # As reais primeiro: a de teste nunca vira a campanha padrão das telas.
     itens = db.scalars(
-        consulta.order_by(Campanha.data_inicio.desc(), Campanha.id.desc())
+        consulta.order_by(
+            Campanha.eh_teste.asc(), Campanha.data_inicio.desc(), Campanha.id.desc()
+        )
         .offset((pagina - 1) * tamanho)
         .limit(tamanho)
     ).all()
@@ -342,6 +345,83 @@ def excluir(
         armazenamento.remover(caminho)
 
     return Mensagem(mensagem=f"Campanha \"{resumo['nome']}\" excluída.")
+
+
+# --------------------------------------------------------------------------
+# Ambiente de teste
+# --------------------------------------------------------------------------
+@router.post(
+    "/{campanha_id}/teste", response_model=CampanhaResumo, status_code=status.HTTP_201_CREATED
+)
+def criar_teste(
+    campanha_id: int, db: SessaoDB, autor: UsuarioGestao, ip: IpCliente
+) -> CampanhaResumo:
+    """Cria a cópia de teste da campanha: só a gestão joga, tudo aberto na hora."""
+    origem = servico.obter_para_gestao(db, campanha_id, autor)
+    teste = campanha_teste.criar(db, autor=autor, origem=origem)
+    auditoria.registrar(
+        db,
+        acao="CAMPANHA_TESTE_CRIADA",
+        entidade="campanhas",
+        entidade_id=teste.id,
+        campanha_id=teste.id,
+        usuario_id=autor.id,
+        descricao=f"Ambiente de teste criado a partir de \"{origem.nome}\".",
+        dados_novos={"campanha_origem_id": origem.id},
+        ip=ip,
+    )
+    db.commit()
+    db.refresh(teste)
+    return CampanhaResumo.model_validate(teste)
+
+
+@router.post("/{campanha_id}/teste/recomecar", response_model=Mensagem)
+def recomecar_teste(
+    campanha_id: int, db: SessaoDB, autor: UsuarioGestao, ip: IpCliente
+) -> Mensagem:
+    """Apaga a participação do teste e abre todas as estações de novo."""
+    teste = servico.obter_para_gestao(db, campanha_id, autor)
+    apagados = campanha_teste.recomecar(db, teste)
+    auditoria.registrar(
+        db,
+        acao="CAMPANHA_TESTE_RECOMECADA",
+        entidade="campanhas",
+        entidade_id=teste.id,
+        campanha_id=teste.id,
+        usuario_id=autor.id,
+        descricao="Teste recomeçado: participação apagada e estações abertas de novo.",
+        dados_anteriores={nome: total for nome, total in apagados.items() if total},
+        ip=ip,
+    )
+    db.commit()
+    return Mensagem(mensagem="Teste recomeçado. Pode jogar de novo, do zero.")
+
+
+@router.delete("/{campanha_id}/teste", response_model=Mensagem)
+def excluir_teste(
+    campanha_id: int, db: SessaoDB, autor: UsuarioGestao, ip: IpCliente
+) -> Mensagem:
+    """Exclui o ambiente de teste. A campanha real não é tocada."""
+    teste = servico.obter_para_gestao(db, campanha_id, autor)
+    nome = teste.nome
+    caminhos = campanha_teste.excluir(db, teste)
+    auditoria.registrar(
+        db,
+        acao="CAMPANHA_TESTE_EXCLUIDA",
+        entidade="campanhas",
+        entidade_id=campanha_id,
+        campanha_id=campanha_id,
+        usuario_id=autor.id,
+        descricao=f"Ambiente de teste \"{nome}\" excluído.",
+        ip=ip,
+    )
+    db.commit()
+
+    # As imagens são as mesmas da campanha real: só sai o que ninguém usa.
+    for caminho in servico.arquivos_sem_uso(db, caminhos):
+        armazenamento.remover(caminho)
+
+    return Mensagem(mensagem="Ambiente de teste excluído.")
 
 
 @router.post("/{campanha_id}/reabrir", response_model=Mensagem)

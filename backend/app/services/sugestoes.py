@@ -341,7 +341,7 @@ def avaliar(
     garantir_que_nao_decide_sobre_si_mesmo(autor, sugestao.usuario_id, "avaliar esta sugestão")
     proponente = db.get(Usuario, sugestao.usuario_id)
     if proponente is not None:
-        garantir_participante(proponente, "avaliar esta sugestão")
+        garantir_participante(proponente, "avaliar esta sugestão", campanha)
 
     teto = campanha.pontuacao_maxima_sugestao
     if nota < 0:

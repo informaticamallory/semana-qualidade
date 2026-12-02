@@ -77,12 +77,22 @@ def exigir_gestao(usuario: UsuarioAtual) -> Usuario:
     return usuario
 
 
-def exigir_participante(usuario: UsuarioAtual) -> Usuario:
+def exigir_participante(db: SessaoDB, usuario: UsuarioAtual) -> Usuario:
     """Só o participante faz a jornada, envia respostas e sugestões e pontua.
 
     Perfis de gestão acompanham pela área de gestão; aqui eles são recusados
     mesmo que tenham sobrado inscrições antigas no banco.
+
+    A exceção é a campanha de teste aberta: nela a gestão joga para ensaiar.
+    As rotas da jornada descobrem a campanha por
+    ``campanhas.campanha_do_participante``, que para a gestão só devolve a de
+    teste — a campanha real continua fechada para ela.
     """
+    if usuario.administrativo:
+        from app.services.campanhas import campanha_de_teste_aberta
+
+        if campanha_de_teste_aberta(db) is not None:
+            return usuario
     if not usuario.participa:
         raise SemPermissao(
             "Perfis de gestão acompanham a jornada, mas não participam: não "

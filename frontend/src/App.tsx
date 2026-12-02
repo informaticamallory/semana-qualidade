@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { FaixaDoTeste } from '@/componentes/AmbienteDeTeste'
 import { Layout } from '@/componentes/Layout'
 import { Carregando } from '@/componentes/ui'
 import { ProvedorAuth, useAuth } from '@/lib/auth'
+import { useCampanhasGeridas, useTesteAberto } from '@/lib/campanhaEmFoco'
 import Inicio from '@/paginas/Inicio'
 import Login from '@/paginas/Login'
 import Desafio from '@/paginas/Desafio'
@@ -67,6 +69,10 @@ function RotaProtegida({
 }) {
   const { autenticado, carregando, ehGestao, ehAdmin, participa } = useAuth()
   const local = useLocation()
+  // A gestão só entra nas telas da jornada para jogar a campanha de teste.
+  const jogaOTeste = exigeParticipante && autenticado && ehGestao
+  const listaGeridas = useCampanhasGeridas(jogaOTeste)
+  const testeAberto = useTesteAberto(jogaOTeste)
 
   if (carregando) {
     return <Carregando texto="Verificando sua sessão…" />
@@ -79,6 +85,16 @@ function RotaProtegida({
   }
   if (exigeAdmin && !ehAdmin) {
     return <Navigate to={ehGestao ? '/gestao' : '/painel'} replace />
+  }
+  if (jogaOTeste) {
+    if (listaGeridas.isPending) return <Carregando texto="Procurando a campanha de teste…" />
+    if (!testeAberto) return <Navigate to="/gestao/painel" replace />
+    return (
+      <>
+        <FaixaDoTeste />
+        {children}
+      </>
+    )
   }
   if (exigeParticipante && !participa) {
     return <Navigate to="/jornada" replace />

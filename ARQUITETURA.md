@@ -962,6 +962,56 @@ escolha, checkbox, V/F e decisão situacional; `posicao_correta` para ordenaçã
 
 ## 5. O que as etapas entregaram
 
+### Ambiente de teste da campanha
+
+Pedido do cliente: ensaiar a campanha antes de liberar, "como o Ambiente de
+teste do sorteador", copiando o que já existe. Decisões dele: quem joga é a
+própria gestão, e todas as estações abrem na hora.
+
+- **Modelo:** `campanhas.eh_teste` e `campanhas.campanha_origem_id`
+  (migração `0008_campanha_teste`, FK com `ON DELETE SET NULL`).
+- **Quem participa** passa a depender da campanha
+  (`permissoes.participa_da`): na real, só `COLABORADOR`; no teste, só
+  `ADMIN`/`SGQ` ativos. Pontos, avaliação, medalhas, ranking, sincronização de
+  inscrições e o encerramento de partidas usam essa regra. O cadastro e a
+  reinscrição de colaboradores ignoram campanhas de teste;
+  `campanha_do_participante` só devolve teste para a gestão e só real para
+  colaborador. `exigir_participante` deixa a gestão passar apenas com um teste
+  publicado.
+- **Cópia** (`services/campanha_teste.criar`): configuração, estações,
+  desafios (`liberar_em` = agora − 1 min, sem encerramento), perguntas não
+  arquivadas com alternativas, regiões e conteúdo do jogo, e o catálogo de
+  medalhas. Nasce publicada, de hoje a hoje + 30 dias, e inscreve a gestão
+  ativa. Não copia nenhuma participação. Um teste por campanha; teste de teste
+  é recusado.
+- **Recomeçar** apaga a participação na ordem das FKs (lançamentos,
+  históricos e homologação do ranking, elegibilidade, medalhas, notificações,
+  rascunhos, sugestões, respostas, partidas, progresso, passaportes,
+  inscrições), reabre as estações e reinscreve. **Excluir** faz o mesmo e
+  apaga a campanha. As duas recusam campanha real (409). Imagens são
+  compartilhadas com a real: só é removido arquivo que nenhuma questão usa.
+- **Rotas:** `POST /campanhas/{id}/teste`, `POST /campanhas/{id}/teste/recomecar`
+  e `DELETE /campanhas/{id}/teste`, só gestão, com registro no histórico
+  (`CAMPANHA_TESTE_CRIADA`, `_RECOMECADA`, `_EXCLUIDA`). A lista de campanhas
+  põe as reais primeiro, e o foco padrão do menu de gestão nunca é o teste.
+- **Telas:** cartão "Ambiente de teste" na página da campanha (criar, ou abrir
+  o existente; no teste: Jogar, Recomeçar, Excluir), selo **Teste** na página e
+  na lista, atalho **Jogar o teste** no menu (também no celular) enquanto houver
+  teste aberto, e faixa "Você está jogando a campanha de teste" nas telas da
+  jornada. No teste, os botões de status e o Excluir comum ficam escondidos; o
+  servidor recusa o que importa de qualquer forma.
+
+**Verificado:** 10 testes novos (`tests/test_campanha_teste.py`): cópia e
+inscrição só da gestão, a gestão joga e pontua no teste sem tocar a real,
+gestão recusada sem teste e em pergunta da real, colaborador nunca vê nem é
+inscrito no teste (nem por sincronização nem pelo primeiro acesso),
+recomeçar, excluir, 409 em campanha real, 403 para colaborador, imagens
+compartilhadas preservadas e ajuste de pontos entre gestores no teste. No
+navegador (dev): criar pelo modal, jogar (jornada, passaporte, abrir uma
+estação), recomeçar, excluir e o redirecionamento da gestão sem teste aberto.
+**Não conferido no navegador:** o lado do colaborador (coberto pelos testes
+da API).
+
 ### Etapa 11 — Modelo SDQ26
 
 Pedido do cliente: seguir o pacote de migração SDQ26 (dossiê e estações

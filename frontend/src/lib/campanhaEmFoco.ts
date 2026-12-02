@@ -23,13 +23,35 @@ function gravarLocal(id: number): void {
   }
 }
 
-/** Publicada antes de rascunho; dentro de cada grupo, a que começa mais tarde. */
+/**
+ * Publicada antes de rascunho; dentro de cada grupo, a que começa mais tarde.
+ * Campanha de teste só entra em foco se o gestor escolher: o padrão é a real.
+ */
 function campanhaPadrao(campanhas: CampanhaResumo[]): CampanhaResumo | undefined {
+  const reais = campanhas.filter((item) => !item.eh_teste)
   return (
-    campanhas.find((item) => item.status === 'PUBLICADA') ??
-    campanhas.find((item) => item.status === 'RASCUNHO') ??
+    reais.find((item) => item.status === 'PUBLICADA') ??
+    reais.find((item) => item.status === 'RASCUNHO') ??
+    reais[0] ??
     campanhas[0]
   )
+}
+
+/** Lista das campanhas que a gestão enxerga (mesma chave do seletor). */
+export function useCampanhasGeridas(habilitada = true) {
+  return useQuery({
+    queryKey: ['campanhas', 'geridas'],
+    enabled: habilitada,
+    queryFn: async () =>
+      (await api.get<Pagina<CampanhaResumo>>('/api/v1/campanhas', { params: { tamanho: 100 } }))
+        .data.itens,
+  })
+}
+
+/** A campanha de teste aberta, se houver: é ela que a gestão joga. */
+export function useTesteAberto(habilitada = true) {
+  const lista = useCampanhasGeridas(habilitada)
+  return lista.data?.find((item) => item.eh_teste && item.status === 'PUBLICADA') ?? null
 }
 
 /**
@@ -44,12 +66,7 @@ function campanhaPadrao(campanhas: CampanhaResumo[]): CampanhaResumo | undefined
 export function useCampanhaEmFoco() {
   const [parametros, setParametros] = useSearchParams()
 
-  const lista = useQuery({
-    queryKey: ['campanhas', 'geridas'],
-    queryFn: async () =>
-      (await api.get<Pagina<CampanhaResumo>>('/api/v1/campanhas', { params: { tamanho: 100 } }))
-        .data.itens,
-  })
+  const lista = useCampanhasGeridas()
 
   const campanhas = useMemo(() => lista.data ?? [], [lista.data])
 

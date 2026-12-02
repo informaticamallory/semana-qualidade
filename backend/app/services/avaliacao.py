@@ -161,7 +161,7 @@ def lancar_ajuste(
 ) -> LancamentoPonto:
     """Ajuste administrativo avulso, sempre com motivo registrado."""
     garantir_que_nao_decide_sobre_si_mesmo(autor, usuario.id, "lançar ajuste")
-    garantir_participante(usuario, "lançar pontos")
+    garantir_participante(usuario, "lançar pontos", campanha)
     if pontos == 0:
         raise Conflito("Informe uma quantidade de pontos diferente de zero.")
     if not motivo.strip():
@@ -225,7 +225,7 @@ def avaliar_resposta(
     garantir_que_nao_decide_sobre_si_mesmo(autor, resposta.usuario_id, "avaliar esta resposta")
     respondente = db.get(Usuario, resposta.usuario_id)
     if respondente is not None:
-        garantir_participante(respondente, "avaliar esta resposta")
+        garantir_participante(respondente, "avaliar esta resposta", campanha)
 
     questao = db.get(Questao, resposta.questao_id)
     if questao is None:

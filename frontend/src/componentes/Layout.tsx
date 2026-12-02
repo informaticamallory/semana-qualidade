@@ -1,6 +1,7 @@
 import {
   BookMarked,
   FileBarChart,
+  FlaskConical,
   LayoutDashboard,
   Lightbulb,
   Scale,
@@ -26,6 +27,7 @@ import { Avatar } from '@/componentes/Avatar'
 import { LogoMallory } from '@/componentes/Marca'
 import { Notificacoes } from '@/componentes/Notificacoes'
 import { useAuth } from '@/lib/auth'
+import { useTesteAberto } from '@/lib/campanhaEmFoco'
 import { primeiroNome } from '@/lib/formato'
 
 export interface ItemNavegacao {
@@ -170,16 +172,25 @@ function estiloLink({ isActive }: { isActive: boolean }): string {
 export function Layout() {
   const { usuario, sair, ehGestao, ehAdmin } = useAuth()
   const navegar = useNavigate()
+  // Com uma campanha de teste aberta, a gestão ganha o atalho para jogá-la.
+  const testeAberto = useTesteAberto(Boolean(usuario) && ehGestao)
 
   if (!usuario) return null
 
-  const itensPessoais = ehGestao ? ITENS_PESSOAIS_GESTAO : ITENS_PESSOAIS
+  const itemTeste: ItemNavegacao[] = testeAberto
+    ? [{ rotulo: 'Jogar o teste', curto: 'Teste', destino: '/jornada', Icone: FlaskConical }]
+    : []
+  const itensPessoais = ehGestao
+    ? [ITENS_PESSOAIS_GESTAO[0], ...itemTeste, ...ITENS_PESSOAIS_GESTAO.slice(1)]
+    : ITENS_PESSOAIS
 
   // No celular a barra inferior precisa caber: a gestão entra por um atalho
   // único, que abre a lista completa de áreas.
   const itensCelular: ItemNavegacao[] = ehGestao
     ? [
-        ...ITENS_CELULAR_GESTAO,
+        ITENS_CELULAR_GESTAO[0],
+        ...itemTeste,
+        ...ITENS_CELULAR_GESTAO.slice(1),
         { rotulo: 'Gestão', curto: 'Gestão', destino: '/gestao', Icone: Settings2 },
       ]
     : ITENS_CELULAR

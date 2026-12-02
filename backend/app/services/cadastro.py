@@ -161,7 +161,9 @@ def inscrever_nas_campanhas_publicadas(db: Session, usuario: Usuario) -> None:
     if not usuario.participa:
         return
     for campanha in db.scalars(
-        select(Campanha).where(Campanha.status == StatusCampanha.PUBLICADA)
+        select(Campanha).where(
+            Campanha.status == StatusCampanha.PUBLICADA, Campanha.eh_teste.is_(False)
+        )
     ):
         campanhas.inscrever(db, campanha, usuario)
 

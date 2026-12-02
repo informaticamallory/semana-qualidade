@@ -30,6 +30,7 @@ from app.models.usuario import Usuario
 from app.services import calendario, partidas, respostas
 from app.services.correcao import ResultadoCorrecao
 from app.services.jogos import motor_de
+from app.services.permissoes import participa_da
 
 # Teto de jogadas guardadas por partida: protege o banco de uma tela com
 # defeito (ou de um robô) mandando jogadas sem parar.
@@ -211,7 +212,7 @@ def encerrar_abandonadas(db: Session, campanha: Campanha) -> int:
         if questao is None or usuario is None or estacao is None or not partida.estado:
             partidas.encerrar(partida, partidas.MOTIVO_ABANDONADA, agora)
             continue
-        if not usuario.participa:
+        if not participa_da(usuario, campanha):
             partidas.encerrar(partida, partidas.MOTIVO_ABANDONADA, agora)
             continue
         if respostas.resposta_existente(db, campanha.id, usuario.id, questao.id) is not None:

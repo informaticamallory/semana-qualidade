@@ -110,6 +110,9 @@ class CampanhaResumo(SchemaBase):
     homologada: bool
     cor_primaria: str
     cor_secundaria: str
+    # Campanha de teste: só a gestão joga (services.campanha_teste).
+    eh_teste: bool = False
+    campanha_origem_id: int | None = None
 
 
 class CampanhaDetalhe(CampanhaResumo):

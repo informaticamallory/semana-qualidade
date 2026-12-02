@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { AmbienteDeTeste, SeloTeste } from '@/componentes/AmbienteDeTeste'
 import { ExcluirCampanha } from '@/componentes/ExcluirCampanha'
 import { Alerta, Botao, Campo, Carregando, Cartao, Selecao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
@@ -178,6 +179,7 @@ export default function CampanhaDetalhePagina() {
               >
                 {ROTULO_STATUS_CAMPANHA[dados.status]}
               </span>
+              {dados.eh_teste && <SeloTeste />}
             </div>
             <p className="mt-1 text-sm text-slate-600">
               {formatarData(dados.data_inicio)} a {formatarData(dados.data_fim)} ·{' '}
@@ -219,7 +221,8 @@ export default function CampanhaDetalhePagina() {
                 Telão
               </Botao>
             </Link>
-            {dados.status === 'RASCUNHO' && (
+            {/* O teste se controla pelo cartão "Esta é uma campanha de teste". */}
+            {!dados.eh_teste && dados.status === 'RASCUNHO' && (
               <Botao
                 variante="secundario"
                 carregando={publicar.isPending}
@@ -230,7 +233,7 @@ export default function CampanhaDetalhePagina() {
                 Publicar
               </Botao>
             )}
-            {dados.status === 'PUBLICADA' && (
+            {!dados.eh_teste && dados.status === 'PUBLICADA' && (
               <>
                 <Botao
                   variante="contorno"
@@ -258,7 +261,7 @@ export default function CampanhaDetalhePagina() {
                 </Botao>
               </>
             )}
-            {(dados.status === 'RASCUNHO' || dados.status === 'ENCERRADA') && (
+            {!dados.eh_teste && (dados.status === 'RASCUNHO' || dados.status === 'ENCERRADA') && (
               <Botao
                 variante="contorno"
                 carregando={arquivar.isPending}
@@ -276,17 +279,21 @@ export default function CampanhaDetalhePagina() {
                 Arquivar
               </Botao>
             )}
-            <Botao
-              variante="sutil"
-              className="text-red-600 hover:bg-red-50"
-              onClick={() => setExcluindo(true)}
-              iconeEsquerda={<Trash2 className="h-4 w-4" aria-hidden />}
-            >
-              Excluir
-            </Botao>
+            {!dados.eh_teste && (
+              <Botao
+                variante="sutil"
+                className="text-red-600 hover:bg-red-50"
+                onClick={() => setExcluindo(true)}
+                iconeEsquerda={<Trash2 className="h-4 w-4" aria-hidden />}
+              >
+                Excluir
+              </Botao>
+            )}
           </div>
         </div>
       </Cartao>
+
+      <AmbienteDeTeste campanha={dados} />
 
       {/* ---------------------------------------------------------------- */}
       {dados.status === 'RASCUNHO' && prontidao.data && (

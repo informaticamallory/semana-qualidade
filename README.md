@@ -320,6 +320,17 @@ participantes. Quem participou e depois foi promovido tem as inscrições
 desativadas — nada é apagado: os pontos ficam no ledger, sem contar, e voltam
 a contar se a pessoa for rebaixada para participante.
 
+**A exceção é o ambiente de teste.** Na página da campanha, **Criar ambiente
+de teste** gera a cópia `TESTE — <nome>`: configuração, estações, perguntas
+(com jogos e gabaritos) e medalhas, com todas as estações abertas na hora e
+sem data de fechamento. Nessa cópia a regra se inverte: só a gestão ativa
+(Superadmin e Gestor da Qualidade) é inscrita e joga, pelo atalho **Jogar o
+teste** do menu, e nenhum colaborador a vê nem é inscrito nela. **Recomeçar
+teste** apaga o que foi jogado e reabre tudo; **Excluir teste** apaga a cópia.
+A campanha real nunca é tocada, e as imagens das perguntas são compartilhadas
+(excluir o teste não apaga arquivo que a real usa). Há um teste por campanha.
+Detalhes em ARQUITETURA, seção "Ambiente de teste da campanha".
+
 Regras verificadas no servidor:
 
 - O **último Superadmin ativo** não pode ser rebaixado nem bloqueado.
