@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 
 from app.api.deps import IpCliente, SessaoDB, UsuarioGestao
-from app.core.erros import Conflito
+from app.core.erros import Conflito, NaoEncontrado
 from app.models.campanha import Campanha, Estacao, Inscricao
 from app.models.questao import Questao
 from app.models.resposta import ProgressoEstacao, Resposta
@@ -51,13 +51,17 @@ def listar_pendentes(db: SessaoDB, campanha: CampanhaGerida) -> list[RespostaPen
     saber de antemão quanto da nota o participante vai receber.
     """
     saida: list[RespostaPendente] = []
+    # Só participantes: respostas antigas de quem virou gestor e as do gestor
+    # no modo colaborador ficam fora da fila.
+    participantes = set(db.scalars(campanhas.ids_participantes(campanha.id)))
 
     for resposta in servico.respostas_pendentes(db, campanha.id):
+        if resposta.usuario_id not in participantes:
+            continue
         questao = db.get(Questao, resposta.questao_id)
         participante = db.get(Usuario, resposta.usuario_id)
         estacao = db.get(Estacao, resposta.estacao_id) if resposta.estacao_id else None
-        # Respostas antigas de quem virou gestor não pontuam: ficam fora da fila.
-        if questao is None or participante is None or not participa_da(participante, campanha):
+        if questao is None or participante is None:
             continue
 
         saida.append(
@@ -217,6 +221,8 @@ def extrato_do_participante(
     usuario_id: int, db: SessaoDB, campanha: CampanhaGerida
 ) -> list[LancamentoSaida]:
     """Todos os lançamentos de um participante, para auditoria."""
+    if usuario_id not in set(db.scalars(campanhas.ids_participantes(campanha.id))):
+        raise NaoEncontrado("Participante não encontrado nesta campanha.")
     return [
         LancamentoSaida.model_validate(item)
         for item in servico.extrato(db, campanha.id, usuario_id)
@@ -245,7 +251,10 @@ def ajustar(
             Inscricao.ativa.is_(True),
         )
     )
-    if inscrito is None or not participa_da(participante, campanha):
+    # ``participa`` e não ``participa_da``: o gestor no modo colaborador joga,
+    # mas não tem pontuação a ajustar pela gestão.
+    conta = participante.participa or (campanha.eh_teste and participa_da(participante, campanha))
+    if inscrito is None or not conta:
         raise Conflito("Este colaborador não participa desta campanha.")
 
     lancamento = servico.lancar_ajuste(

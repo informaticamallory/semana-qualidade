@@ -54,22 +54,29 @@ CampanhaGerida = Annotated[Campanha, Depends(campanha_do_gestor)]
 # --------------------------------------------------------------------------
 # Montagem das respostas
 # --------------------------------------------------------------------------
-def _contar_respostas(db: SessaoDB, questao_id: int) -> int:
-    return (
-        db.scalar(select(func.count(Resposta.id)).where(Resposta.questao_id == questao_id)) or 0
+def _contar_respostas(db: SessaoDB, questao: Questao) -> int:
+    """Respostas de participantes; as do gestor no modo colaborador não contam.
+
+    É só o número da tela: a proteção contra excluir pergunta respondida usa
+    ``servico.tem_respostas``, que vê todas.
+    """
+    consulta = select(func.count(Resposta.id)).where(
+        Resposta.questao_id == questao.id,
+        Resposta.usuario_id.in_(campanhas.ids_participantes(questao.campanha_id)),
     )
+    return db.scalar(consulta) or 0
 
 
 def _resumo(db: SessaoDB, questao: Questao) -> QuestaoResumo:
     saida = QuestaoResumo.model_validate(questao)
-    saida.total_respostas = _contar_respostas(db, questao.id)
+    saida.total_respostas = _contar_respostas(db, questao)
     saida.pronta = not servico.validar(questao)
     return saida
 
 
 def _detalhe(db: SessaoDB, questao: Questao) -> QuestaoGestor:
     saida = QuestaoGestor.model_validate(questao)
-    saida.total_respostas = _contar_respostas(db, questao.id)
+    saida.total_respostas = _contar_respostas(db, questao)
     problemas = servico.validar(questao)
     saida.pronta = not problemas
     saida.problemas = [
@@ -247,7 +254,7 @@ def versoes(questao_id: int, db: SessaoDB, campanha: CampanhaGerida) -> list[Ver
     saida: list[VersaoQuestao] = []
     for item in itens:
         versao = VersaoQuestao.model_validate(item)
-        versao.total_respostas = _contar_respostas(db, item.id)
+        versao.total_respostas = _contar_respostas(db, item)
         saida.append(versao)
     return saida
 

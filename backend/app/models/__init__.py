@@ -34,7 +34,7 @@ from app.models.gamificacao import (
     ElegibilidadePremiacao,
     Notificacao,
 )
-from app.models.organizacao import Area, Setor, Turno
+from app.models.organizacao import Area, NomeTripulacao, Setor, Turno
 from app.models.partida import Partida
 from app.models.pontuacao import HistoricoRanking, LancamentoPonto, RankingHomologado
 from app.models.questao import Alternativa, Questao, RegiaoInterativa
@@ -69,6 +69,7 @@ __all__ = [
     "Inscricao",
     "LancamentoPonto",
     "LogAuditoria",
+    "NomeTripulacao",
     "Notificacao",
     "OrigemPonto",
     "Partida",

@@ -54,13 +54,21 @@ def permissoes(perfil: PerfilUsuario) -> list[str]:
 def participa_da(usuario: Usuario, campanha: Campanha) -> bool:
     """Quem joga esta campanha.
 
-    Na campanha real, só o participante. Na campanha de teste é o contrário:
-    só a gestão joga, para ensaiar antes de liberar, e nenhum colaborador
-    entra nela.
+    Na campanha real, o participante e o Gestor da Qualidade enquanto joga no
+    modo colaborador. O gestor joga só para ter o próprio passaporte: ranking,
+    indicadores, relatórios e premiação contam apenas o perfil participante
+    (``campanhas.consulta_participantes``). Na campanha de teste é o
+    contrário: só a gestão joga, para ensaiar antes de liberar, e nenhum
+    colaborador entra nela.
+
+    ``modo_colaborador`` só é ligado em quem faz a requisição
+    (``deps.usuario_atual``). Quando outra pessoa avalia, ajusta ou premia um
+    gestor, ele é lido do banco sem o modo e continua recusado: as respostas
+    abertas e as ideias dele não recebem nota, e ninguém lança pontos para ele.
     """
     if campanha.eh_teste:
         return usuario.administrativo and usuario.ativo
-    return usuario.participa
+    return usuario.participa or usuario.modo_colaborador
 
 
 def garantir_participante(
@@ -78,6 +86,10 @@ def garantir_participante(
             f"Não é possível {acao or 'continuar'}: a campanha de teste é só da gestão."
         )
     if usuario.participa:
+        return
+    if campanha is not None and participa_da(usuario, campanha):
+        # Gestor da Qualidade no modo colaborador: os pontos ficam só no
+        # passaporte dele; nenhum número da gestão os soma.
         return
     if acao is None:
         raise Conflito(MENSAGEM_GESTAO_NAO_PARTICIPA)

@@ -202,7 +202,9 @@ def resumo(db: SessaoDB, campanha: CampanhaGerida) -> ResumoSugestoes:
     destaques = (
         db.scalar(
             select(func.count(Sugestao.id)).where(
-                Sugestao.campanha_id == campanha.id, Sugestao.destaque.is_(True)
+                Sugestao.campanha_id == campanha.id,
+                Sugestao.destaque.is_(True),
+                Sugestao.usuario_id.in_(campanhas.ids_participantes(campanha.id)),
             )
         )
         or 0
@@ -233,7 +235,11 @@ def listar(
     consulta = (
         select(Sugestao)
         .join(Usuario, Usuario.id == Sugestao.usuario_id)
-        .where(Sugestao.campanha_id == campanha.id)
+        .where(
+            Sugestao.campanha_id == campanha.id,
+            # A ideia do gestor no modo colaborador não concorre às melhores.
+            Sugestao.usuario_id.in_(campanhas.ids_participantes(campanha.id)),
+        )
     )
 
     if status_sugestao is not None:

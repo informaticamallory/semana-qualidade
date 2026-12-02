@@ -819,6 +819,34 @@ export interface TripulacaoComparada extends GrupoComparado {
   setores: GrupoComparado[]
 }
 
+/** Uma das 19 tripulações na tela de ajuste. */
+export interface TripulacaoConfigurada {
+  codigo: string
+  nome: string
+  nome_da_arte: string
+  setores: string[]
+}
+
+/** Um setor na tela de ajuste das tripulações. */
+export interface SetorConfigurado {
+  id: number
+  nome: string
+  integrantes: number
+  /** Injeção, Moinho, Abastecimento e Montagem: a tripulação vem do turno. */
+  por_turno: boolean
+  /** Tripulação pela arte. */
+  padrao: string | null
+  /** Escolha da gestão: código, 'FORA' ou null (segue a arte). */
+  escolha: string | null
+  /** A que vale hoje; null é sem tripulação (ou por turno). */
+  efetiva: string | null
+}
+
+export interface ConfiguracaoTripulacoes {
+  tripulacoes: TripulacaoConfigurada[]
+  setores: SetorConfigurado[]
+}
+
 export interface ConquistaSaida {
   id: number
   codigo: string

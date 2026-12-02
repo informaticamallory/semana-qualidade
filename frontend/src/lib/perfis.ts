@@ -9,7 +9,7 @@ export const ROTULO_PERFIL: Record<PerfilUsuario, string> = {
 
 export const DESCRICAO_PERFIL: Record<PerfilUsuario, string> = {
   ADMIN: 'Administra usuários e permissões e acessa todos os módulos. Não participa da jornada.',
-  SGQ: 'Administra campanhas, perguntas, desafios e avaliações. Não participa da jornada nem do ranking.',
+  SGQ: 'Administra campanhas, perguntas, desafios e avaliações. Pode jogar no modo colaborador, sem entrar no ranking nem nos números.',
   COLABORADOR: 'Faz a jornada, responde desafios, acumula pontos e aparece no ranking.',
 }
 

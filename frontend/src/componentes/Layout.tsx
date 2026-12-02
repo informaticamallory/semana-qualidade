@@ -15,6 +15,7 @@ import {
   Map,
   Network,
   Puzzle,
+  Repeat,
   Settings2,
   Sparkles,
   Trophy,
@@ -170,8 +171,21 @@ function estiloLink({ isActive }: { isActive: boolean }): string {
 }
 
 export function Layout() {
-  const { usuario, sair, ehGestao, ehAdmin } = useAuth()
+  const {
+    usuario,
+    sair,
+    ehGestao,
+    ehAdmin,
+    podeModoColaborador,
+    modoColaborador,
+    alternarModoColaborador,
+  } = useAuth()
   const navegar = useNavigate()
+
+  function trocarModo() {
+    alternarModoColaborador(!modoColaborador)
+    navegar(modoColaborador ? '/gestao/painel' : '/painel')
+  }
   // Com uma campanha de teste aberta, a gestão ganha o atalho para jogá-la.
   const testeAberto = useTesteAberto(Boolean(usuario) && ehGestao)
 
@@ -210,6 +224,19 @@ export function Layout() {
           </NavLink>
 
           <div className="flex items-center gap-1 sm:gap-2">
+            {podeModoColaborador && (
+              <button
+                type="button"
+                onClick={trocarModo}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-amarelo-400 transition-colors hover:bg-white/10"
+              >
+                <Repeat className="h-4 w-4" aria-hidden />
+                <span className="hidden sm:inline">
+                  {modoColaborador ? 'Voltar à gestão' : 'Modo colaborador'}
+                </span>
+                <span className="sm:hidden">{modoColaborador ? 'Gestão' : 'Colaborador'}</span>
+              </button>
+            )}
             <Notificacoes />
             <NavLink
               to="/perfil"
@@ -291,6 +318,25 @@ export function Layout() {
         {/* Reserva o espaço da barra flutuante do celular, incluindo a área
             segura do indicador de início do iPhone. */}
         <main className="min-w-0 flex-1 py-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-6">
+          {modoColaborador && (
+            <div
+              role="status"
+              className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-amarelo-400 bg-amarelo-400/15 px-4 py-3 text-sm text-azul-900"
+            >
+              <Repeat className="h-4 w-4 shrink-0 text-laranja-700" aria-hidden />
+              <p className="min-w-0 flex-1">
+                <strong>Modo colaborador.</strong> Você joga a campanha com o seu passaporte, mas
+                não entra no ranking, nos brindes nem nos números da gestão.
+              </p>
+              <button
+                type="button"
+                onClick={trocarModo}
+                className="font-semibold text-azul-700 underline underline-offset-2 hover:text-azul-900"
+              >
+                Voltar à gestão
+              </button>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

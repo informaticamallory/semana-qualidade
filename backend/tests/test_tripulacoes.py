@@ -144,3 +144,158 @@ def test_ranking_de_tripulacoes_e_so_da_gestao(
     assert client.get(url, headers=autenticar("000001")).status_code == 403
     assert client.get(url).status_code == 401
     assert client.get(url, headers=autenticar("ADM001")).status_code == 200
+
+
+# --------------------------------------------------------------------------
+# Ajustes da gestão: nomes e setores
+# --------------------------------------------------------------------------
+def _setor(client: TestClient, autenticar, nome: str) -> dict:
+    corpo = client.get(
+        "/api/v1/tripulacoes/configuracao", headers=autenticar("SGQ001")
+    ).json()
+    return next(item for item in corpo["setores"] if item["nome"] == nome)
+
+
+def _por_codigo(client: TestClient, autenticar, campanha_id: int) -> dict:
+    corpo = client.get(
+        f"/api/v1/campanhas/{campanha_id}/ranking-tripulacoes", headers=autenticar("SGQ001")
+    ).json()
+    return {item["codigo"]: item for item in corpo}
+
+
+def test_gestao_move_setor_e_renomeia_tripulacao(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session, na_base_rh
+) -> None:
+    na_base_rh("000001", "Ana", setor="T.I", turno="Comercial")
+    na_base_rh("000002", "Bia", setor="INFORMÁTICA", turno="Comercial")
+    campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+
+    ti = _setor(client, autenticar, "T.I")
+    assert (ti["padrao"], ti["escolha"], ti["efetiva"], ti["integrantes"]) == (
+        None,
+        None,
+        None,
+        1,
+    )
+    assert _por_codigo(client, autenticar, campanha.id)["TRIP14"]["colaboradores"] == 1
+
+    movido = client.put(
+        f"/api/v1/tripulacoes/setores/{ti['id']}",
+        headers=autenticar("SGQ001"),
+        json={"tripulacao": "TRIP14"},
+    )
+    assert movido.status_code == 200, movido.text
+    renomeado = client.patch(
+        "/api/v1/tripulacoes/TRIP14",
+        headers=autenticar("SGQ001"),
+        json={"nome": "  Engenharia /   TI "},
+    )
+    assert renomeado.status_code == 200, renomeado.text
+    trip14 = next(t for t in renomeado.json()["tripulacoes"] if t["codigo"] == "TRIP14")
+    assert trip14["nome"] == "Engenharia / TI"
+    assert trip14["nome_da_arte"] == "Engenharia / Informática"
+    assert sorted(trip14["setores"]) == ["INFORMÁTICA", "T.I"]
+
+    ranking = _por_codigo(client, autenticar, campanha.id)
+    assert ranking["TRIP14"]["nome"] == "Engenharia / TI"
+    assert ranking["TRIP14"]["colaboradores"] == 2
+    assert None not in ranking  # ninguém mais sem tripulação
+
+    from app.models import LogAuditoria
+
+    acoes = {log.acao for log in db.query(LogAuditoria).all()}
+    assert {"TRIPULACAO_SETOR_DEFINIDO", "TRIPULACAO_RENOMEADA"} <= acoes
+
+
+def test_setor_sai_da_tripulacao_e_volta_para_a_arte(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session, na_base_rh
+) -> None:
+    na_base_rh("000001", "Ana", setor="Manutenção", turno="Comercial")
+    campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    setor = _setor(client, autenticar, "Manutenção")
+    url = f"/api/v1/tripulacoes/setores/{setor['id']}"
+
+    client.put(url, headers=autenticar("SGQ001"), json={"tripulacao": "FORA"})
+    assert _setor(client, autenticar, "Manutenção")["efetiva"] is None
+    sem = _por_codigo(client, autenticar, campanha.id)[None]
+    assert [item["nome"] for item in sem["setores"]] == ["Manutenção"]
+
+    # Escolher o que a arte já diz grava vazio: o setor volta a seguir a arte.
+    client.put(url, headers=autenticar("SGQ001"), json={"tripulacao": "TRIP08"})
+    de_volta = _setor(client, autenticar, "Manutenção")
+    assert (de_volta["escolha"], de_volta["efetiva"]) == (None, "TRIP08")
+
+    client.put(url, headers=autenticar("SGQ001"), json={"tripulacao": "TRIP06"})
+    client.put(url, headers=autenticar("SGQ001"), json={"tripulacao": "padrao"})
+    assert _setor(client, autenticar, "Manutenção")["escolha"] is None
+
+
+def test_setor_dividido_por_turno_nao_tem_escolha(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session, na_base_rh
+) -> None:
+    na_base_rh("000001", "Ana", setor="INJEÇÃO", turno="1º Turno")
+    preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    injecao = _setor(client, autenticar, "INJEÇÃO")
+    assert injecao["por_turno"] is True
+
+    resposta = client.put(
+        f"/api/v1/tripulacoes/setores/{injecao['id']}",
+        headers=autenticar("SGQ001"),
+        json={"tripulacao": "TRIP06"},
+    )
+
+    assert resposta.status_code == 409
+    assert "turno" in resposta.json()["detail"]
+
+
+def test_nome_da_tripulacao_e_validado(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    gestor = autenticar("SGQ001")
+
+    assert (
+        client.patch("/api/v1/tripulacoes/TRIP99", headers=gestor, json={"nome": "Nova"})
+    ).status_code == 404
+    assert (
+        client.patch("/api/v1/tripulacoes/TRIP01", headers=gestor, json={"nome": "Manutenção"})
+    ).status_code == 409
+    assert (
+        client.put("/api/v1/tripulacoes/setores/999", headers=gestor, json={"tripulacao": "TRIP01"})
+    ).status_code == 404
+
+    # Voltar ao nome da arte apaga o ajuste.
+    client.patch("/api/v1/tripulacoes/TRIP06", headers=gestor, json={"nome": "Ferramentaria 2"})
+    client.patch("/api/v1/tripulacoes/TRIP06", headers=gestor, json={"nome": "Ferramentaria"})
+    from app.models import NomeTripulacao
+
+    assert db.query(NomeTripulacao).count() == 0
+
+
+def test_ajuste_das_tripulacoes_e_so_da_gestao(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session, na_base_rh
+) -> None:
+    na_base_rh("000001", "Ana", setor="Manutenção", turno="Comercial")
+    criar_usuario(matricula="000001", nome="Ana")
+    criar_usuario(matricula="ADM001", nome="Admin", perfil=PerfilUsuario.ADMIN)
+    preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    setor = _setor(client, autenticar, "Manutenção")
+    colaborador = autenticar("000001")
+
+    assert client.get("/api/v1/tripulacoes/configuracao", headers=colaborador).status_code == 403
+    assert (
+        client.patch("/api/v1/tripulacoes/TRIP01", headers=colaborador, json={"nome": "X Y"})
+    ).status_code == 403
+    assert (
+        client.put(
+            f"/api/v1/tripulacoes/setores/{setor['id']}",
+            headers=colaborador,
+            json={"tripulacao": "FORA"},
+        )
+    ).status_code == 403
+    assert client.get("/api/v1/tripulacoes/configuracao").status_code == 401
+    assert (
+        client.patch(
+            "/api/v1/tripulacoes/TRIP01", headers=autenticar("ADM001"), json={"nome": "Turma 1"}
+        )
+    ).status_code == 200

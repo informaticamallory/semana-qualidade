@@ -527,14 +527,44 @@ def inscrever_ativos(db: Session, campanha: Campanha) -> list[Usuario]:
     return novos
 
 
+def inscrever_gestor_nas_publicadas(db: Session, usuario: Usuario) -> bool:
+    """Inscrição e passaporte do Gestor da Qualidade nas campanhas reais.
+
+    Acontece quando ele entra no modo colaborador, e não na publicação: só
+    quem quer jogar ganha passaporte. Reativa a inscrição que a troca de
+    perfil desligou. Devolve se algo mudou. Ninguém o vê nos números: eles
+    contam só o perfil participante (``consulta_participantes``).
+    """
+    if not usuario.pode_modo_colaborador:
+        return False
+    mudou = False
+    for campanha in db.scalars(
+        select(Campanha).where(
+            Campanha.status == StatusCampanha.PUBLICADA, Campanha.eh_teste.is_(False)
+        )
+    ):
+        inscricao = db.scalar(
+            select(Inscricao).where(
+                Inscricao.campanha_id == campanha.id, Inscricao.usuario_id == usuario.id
+            )
+        )
+        if inscricao is not None and inscricao.ativa:
+            continue
+        inscrever(db, campanha, usuario).ativa = True
+        mudou = True
+    if mudou:
+        db.flush()
+    return mudou
+
+
 def campanha_do_participante(db: Session, usuario: Usuario) -> Campanha | None:
     """Campanha publicada em que o participante está inscrito.
 
     Havendo mais de uma, devolve a que começou mais recentemente. O
-    colaborador nunca cai numa campanha de teste; a gestão só cai nela — é o
-    único lugar em que perfis de gestão jogam.
+    colaborador nunca cai numa campanha de teste. A gestão só cai nela, a não
+    ser o Gestor da Qualidade no modo colaborador, que joga a campanha real.
     """
-    if usuario.participa:
+    if usuario.participa or usuario.modo_colaborador:
         de_teste = False
     elif usuario.administrativo:
         de_teste = True

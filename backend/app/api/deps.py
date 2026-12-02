@@ -31,7 +31,14 @@ def ip_do_cliente(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
+# Cabeçalho que o frontend manda enquanto o Gestor da Qualidade está no modo
+# colaborador. Não dá permissão nenhuma sozinho: só vale para o perfil SGQ.
+CABECALHO_MODO = "x-modo-jornada"
+MODO_COLABORADOR = "colaborador"
+
+
 def usuario_atual(
+    request: Request,
     db: SessaoDB,
     credenciais: Annotated[HTTPAuthorizationCredentials | None, Depends(esquema_bearer)],
 ) -> Usuario:
@@ -53,6 +60,10 @@ def usuario_atual(
 
     # O perfil vem sempre do banco, nunca do token: um rebaixamento de
     # privilegio tem efeito imediato, sem esperar o token expirar.
+    usuario.modo_colaborador = (
+        usuario.pode_modo_colaborador
+        and request.headers.get(CABECALHO_MODO, "").strip().lower() == MODO_COLABORADOR
+    )
     return usuario
 
 
@@ -83,11 +94,21 @@ def exigir_participante(db: SessaoDB, usuario: UsuarioAtual) -> Usuario:
     Perfis de gestão acompanham pela área de gestão; aqui eles são recusados
     mesmo que tenham sobrado inscrições antigas no banco.
 
-    A exceção é a campanha de teste aberta: nela a gestão joga para ensaiar.
-    As rotas da jornada descobrem a campanha por
-    ``campanhas.campanha_do_participante``, que para a gestão só devolve a de
-    teste — a campanha real continua fechada para ela.
+    Duas exceções:
+
+    * O Gestor da Qualidade no modo colaborador joga a campanha real, para ter
+      o próprio passaporte. Ele é inscrito na primeira vez que entra; ranking,
+      indicadores e relatórios continuam contando só o perfil participante.
+    * A campanha de teste aberta: nela a gestão joga para ensaiar. As rotas da
+      jornada descobrem a campanha por ``campanhas.campanha_do_participante``,
+      que fora do modo colaborador devolve à gestão só a de teste.
     """
+    if usuario.modo_colaborador:
+        from app.services.campanhas import inscrever_gestor_nas_publicadas
+
+        if inscrever_gestor_nas_publicadas(db, usuario):
+            db.commit()
+        return usuario
     if usuario.administrativo:
         from app.services.campanhas import campanha_de_teste_aberta
 

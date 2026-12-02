@@ -962,6 +962,32 @@ escolha, checkbox, V/F e decisão situacional; `posicao_correta` para ordenaçã
 
 ## 5. O que as etapas entregaram
 
+### Modo colaborador do Gestor da Qualidade
+
+- **Quem:** só o perfil SGQ (`Usuario.pode_modo_colaborador`). O Superadmin
+  continua com o ambiente de teste, que segue separado.
+- **Como liga:** o frontend guarda o modo no `sessionStorage` da aba e manda o
+  cabeçalho `X-Modo-Jornada: colaborador`. `deps.usuario_atual` só aceita o
+  cabeçalho de quem é SGQ e marca `usuario.modo_colaborador` (atributo da
+  requisição, nunca gravado). O perfil no banco não muda.
+- **O que libera:** as rotas da jornada (`exigir_participante`) e
+  `permissoes.participa_da`. Na primeira requisição o gestor ganha inscrição
+  nas campanhas publicadas que não são de teste
+  (`campanhas.inscrever_gestor_nas_publicadas`). Com isso ele tem passaporte,
+  responde e recebe pontos no ledger.
+- **Por que fica fora do ranking:** `consulta_participantes` e
+  `ids_participantes` seguem filtrando perfil COLABORADOR, e são a base de
+  ranking, indicadores, relatórios, elegibilidade, telão e tripulações. As
+  leituras da gestão que ainda não usavam esse filtro passaram a usar:
+  respostas por questão, pontuação detalhada, sugestões, respostas recebidas,
+  fila de pendentes, extrato (404 para quem não participa) e a contagem de
+  respostas no editor de questões.
+- **Consequências:** respostas abertas e ideias do gestor nunca entram nas
+  filas de avaliação, então não recebem nota. Se um SGQ for rebaixado a
+  participante, os pontos ganhos no modo colaborador passam a contar, como já
+  acontece com quem é rebaixado.
+- **Testes:** `tests/test_modo_colaborador.py`.
+
 ### Ranking das tripulações (só gestão)
 
 - **Onde:** Ranking › aba **Tripulações**, que só aparece para a gestão. A rota
@@ -983,8 +1009,22 @@ escolha, checkbox, V/F e decisão situacional; `posicao_correta` para ordenaçã
 - **Sem tripulação:** grupo no fim, fora da classificação, com o motivo visível
   por setor. Os casos são:
   - setor fora da arte (Qualidade, Afastados);
-  - turno que não se encaixa: Injeção ou Montagem em turno "Comercial", ou
-    Montagem no 3º turno.
+  - turno que não se encaixa: Injeção ou Montagem em turno "Comercial", sem
+    turno na base do RH, ou Montagem no 3º turno.
+- **Ajuste pela gestão** (tela `/gestao/tripulacoes`, botão "Ajustar nomes e
+  setores" na aba). Superadmin e Gestor podem:
+  - renomear qualquer uma das 19. A tabela `tripulacoes` guarda só as
+    renomeadas, e voltar ao nome da arte apaga a linha;
+  - escolher a tripulação de um setor em `setores.tripulacao`: um código,
+    `FORA` ou vazio (segue a arte). Escolher o mesmo que a arte grava vazio.
+  - Setores divididos por turno não têm escolha (409). A tripulação deles vem
+    do turno de cada pessoa, e quem está sem turno na base entra sozinho ao
+    escolher o turno no primeiro acesso.
+  - Vale para todas as campanhas e reflete na hora no ranking.
+  - Auditoria: `TRIPULACAO_RENOMEADA` e `TRIPULACAO_SETOR_DEFINIDO`.
+  - Rotas `GET /tripulacoes/configuracao`, `PATCH /tripulacoes/{codigo}` e
+    `PUT /tripulacoes/setores/{id}`, todas com `UsuarioGestao`. Migração
+    `0009_tripulacoes_editaveis`.
 
 ### Cartão "Contas criadas" na Visão geral
 

@@ -16,6 +16,7 @@ from app.api.v1 import (
     questoes,
     relatorios,
     sugestoes,
+    tripulacoes,
     usuarios,
 )
 
@@ -41,3 +42,4 @@ router.include_router(usuarios.router)
 router.include_router(base_rh.router)
 router.include_router(auditoria.router)
 router.include_router(organizacao.router)
+router.include_router(tripulacoes.router)

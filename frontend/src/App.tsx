@@ -39,6 +39,7 @@ import UsuariosPermissoes from '@/paginas/admin/UsuariosPermissoes'
 import AreasSetores from '@/paginas/admin/AreasSetores'
 import BaseRH from '@/paginas/admin/BaseRH'
 import RespostasRecebidas from '@/paginas/gestao/RespostasRecebidas'
+import Tripulacoes from '@/paginas/gestao/Tripulacoes'
 
 const clienteQuery = new QueryClient({
   defaultOptions: {
@@ -190,6 +191,14 @@ export default function App() {
                 element={
                   <RotaProtegida exigeGestao>
                     <Gestao />
+                  </RotaProtegida>
+                }
+              />
+              <Route
+                path="/gestao/tripulacoes"
+                element={
+                  <RotaProtegida exigeGestao>
+                    <Tripulacoes />
                   </RotaProtegida>
                 }
               />

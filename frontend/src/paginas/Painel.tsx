@@ -76,7 +76,7 @@ const ATALHOS_GESTAO = [
 ]
 
 export default function Painel() {
-  const { usuario, ehGestao, ehAdmin } = useAuth()
+  const { usuario, ehGestao, ehAdmin, podeModoColaborador } = useAuth()
   // A gestão não tem jornada pessoal: a consulta nem é feita.
   const jornada = useMinhaJornada(!ehGestao)
 
@@ -142,6 +142,12 @@ export default function Painel() {
               Seu perfil é <strong>{ROTULO_PERFIL[usuario.perfil]}</strong>: você administra
               e acompanha as campanhas, mas não participa — não responde desafios, não pontua e
               não aparece no ranking.
+              {podeModoColaborador && (
+                <>
+                  {' '}Para viver a jornada como colaborador, use <strong>Modo colaborador</strong>{' '}
+                  no topo: você ganha passaporte e pontos, mas fica fora do ranking e dos números.
+                </>
+              )}
             </span>
           </div>
         )}

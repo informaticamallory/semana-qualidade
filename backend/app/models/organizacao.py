@@ -36,10 +36,30 @@ class Setor(Base, TimestampMixin):
         ForeignKey("areas.id", ondelete="SET NULL"), index=True
     )
 
+    # Tripulação escolhida pela gestão (TRIP01…TRIP19, ou "FORA" para tirar o
+    # setor de todas). Vazio segue a arte (``services.tripulacoes``).
+    tripulacao: Mapped[str | None] = mapped_column(String(10))
+
     area = relationship("Area", lazy="joined")
 
     def __repr__(self) -> str:  # pragma: no cover - auxilio de depuracao
         return f"<Setor {self.nome!r}>"
+
+
+class NomeTripulacao(Base, TimestampMixin):
+    """Nome dado pela gestão a uma das 19 tripulações.
+
+    Só existe linha para a tripulação renomeada; as demais usam o nome da
+    arte, que fica no código.
+    """
+
+    __tablename__ = "tripulacoes"
+
+    codigo: Mapped[str] = mapped_column(String(10), primary_key=True)
+    nome: Mapped[str] = mapped_column(String(160), nullable=False)
+
+    def __repr__(self) -> str:  # pragma: no cover - auxilio de depuracao
+        return f"<NomeTripulacao {self.codigo} {self.nome!r}>"
 
 
 class Turno(Base, TimestampMixin):

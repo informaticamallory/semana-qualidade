@@ -748,6 +748,9 @@ def respostas_por_questao(
                 select(Resposta).where(
                     Resposta.campanha_id == campanha.id,
                     Resposta.questao_id == questao.id,
+                    # Só participantes: o gestor no modo colaborador conhece o
+                    # gabarito e distorceria o percentual de acerto.
+                    Resposta.usuario_id.in_(ids_participantes(campanha.id)),
                 )
             )
         )
@@ -898,7 +901,10 @@ def pontuacao_detalhada(
     consulta = (
         select(LancamentoPonto)
         .join(Usuario, Usuario.id == LancamentoPonto.usuario_id)
-        .where(LancamentoPonto.campanha_id == campanha.id)
+        .where(
+            LancamentoPonto.campanha_id == campanha.id,
+            LancamentoPonto.usuario_id.in_(ids_participantes(campanha.id)),
+        )
     )
     if setor_id is not None:
         consulta = consulta.where(Usuario.setor_id == setor_id)
@@ -996,7 +1002,10 @@ def sugestoes_detalhadas(
     consulta = (
         select(Sugestao)
         .join(Usuario, Usuario.id == Sugestao.usuario_id)
-        .where(Sugestao.campanha_id == campanha.id)
+        .where(
+            Sugestao.campanha_id == campanha.id,
+            Sugestao.usuario_id.in_(ids_participantes(campanha.id)),
+        )
     )
     if status is not None:
         consulta = consulta.where(Sugestao.status == status)
@@ -1142,7 +1151,10 @@ def respostas_recebidas(
     consulta = (
         select(Resposta)
         .join(Usuario, Usuario.id == Resposta.usuario_id)
-        .where(Resposta.campanha_id == campanha.id)
+        .where(
+            Resposta.campanha_id == campanha.id,
+            Resposta.usuario_id.in_(ids_participantes(campanha.id)),
+        )
     )
     if estacao_id is not None:
         consulta = consulta.where(Resposta.estacao_id == estacao_id)

@@ -320,6 +320,14 @@ participantes. Quem participou e depois foi promovido tem as inscrições
 desativadas — nada é apagado: os pontos ficam no ledger, sem contar, e voltam
 a contar se a pessoa for rebaixada para participante.
 
+**Modo colaborador do Gestor da Qualidade.** O gestor (SGQ, não o
+Superadmin) tem no topo o botão **Modo colaborador**: ele passa a ver as telas
+de quem joga, com passaporte, estações e pontos na campanha publicada. Fica
+fora do ranking, dos brindes, dos indicadores, dos relatórios e das filas de
+avaliação, porque tudo isso conta só perfil participante. O modo vale por aba
+(cabeçalho `X-Modo-Jornada: colaborador`, conferido no servidor) e não muda o
+perfil gravado.
+
 **A exceção é o ambiente de teste.** Na página da campanha, **Criar ambiente
 de teste** gera a cópia `TESTE — <nome>`: configuração, estações, perguntas
 (com jogos e gabaritos) e medalhas, com todas as estações abertas na hora e

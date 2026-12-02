@@ -6,8 +6,14 @@ Abastecimento e Montagem se dividem por turno; nos demais setores o turno não
 importa.
 
 Quem pertence a cada tripulação é **derivado** do setor (e, nesses dois casos,
-do turno) — nada fica gravado. Reimportar a base do RH já reflete na hora, e
-não existe cadastro paralelo que possa divergir da base.
+do turno) — nada fica gravado por pessoa. Reimportar a base do RH já reflete
+na hora, e não existe cadastro paralelo que possa divergir da base.
+
+A gestão pode **ajustar** a arte sem mexer no código: renomear qualquer uma das
+19 (tabela ``tripulacoes``, só as renomeadas) e mudar a tripulação de um setor
+(``setores.tripulacao``: um código ou ``FORA``; vazio segue a arte). Os setores
+divididos por turno não têm escolha: a tripulação deles depende do turno de
+cada pessoa.
 
 A classificação é pela **média de pontos por integrante**: a soma dos pontos
 confirmados dividida por todos os integrantes, inclusive quem ainda não criou
@@ -19,21 +25,28 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.erros import Conflito, NaoEncontrado
 from app.models.base_rh import BaseColaborador
 from app.models.campanha import Campanha
 from app.models.enums import PerfilUsuario
-from app.models.organizacao import Setor, Turno
+from app.models.organizacao import NomeTripulacao, Setor, Turno
 from app.models.usuario import Usuario
+from app.services import auditoria
 from app.services.relatorios import CENTAVO, SEM_SETOR, GrupoComparado, participacao
 
 SEM_TRIPULACAO = "Sem tripulação"
+# Escolha gravada no setor para tirá-lo de todas as tripulações.
+FORA = "FORA"
+# Valor aceito na entrada para voltar a seguir a arte.
+PADRAO = "PADRAO"
 
 # Código e nome exatamente como na arte.
 TRIPULACOES: tuple[tuple[str, str], ...] = (
@@ -57,6 +70,7 @@ TRIPULACOES: tuple[tuple[str, str], ...] = (
     ("TRIP18", "Almoxarifado / Assistência Técnica"),
     ("TRIP19", "Contabilidade / Controladoria / Auditoria / Fiscal"),
 )
+NOME_DA_ARTE: dict[str, str] = dict(TRIPULACOES)
 
 _INJECAO = {1: "TRIP01", 2: "TRIP02", 3: "TRIP03"}
 # A arte não tem Montagem do 3º turno: quem está nele fica sem tripulação.
@@ -137,13 +151,46 @@ def dividido_por_turno(setor: str | None) -> bool:
     return normalizar(setor) in _POR_TURNO
 
 
-def tripulacao_de(setor: str | None, turno: str | None) -> str | None:
-    """Código da tripulação da pessoa, ou None se ela não se encaixa em nenhuma."""
+def padrao_do_setor(setor: str | None) -> str | None:
+    """Tripulação do setor pela arte (None também para os divididos por turno)."""
+    return _POR_SETOR.get(normalizar(setor))
+
+
+def tripulacao_de(
+    setor: str | None, turno: str | None, escolhas: Mapping[str, str] | None = None
+) -> str | None:
+    """Código da tripulação da pessoa, ou None se ela não se encaixa em nenhuma.
+
+    ``escolhas`` são os ajustes da gestão por nome de setor (``escolhas_por_setor``);
+    valem só para setores que não se dividem por turno.
+    """
     chave = normalizar(setor)
     if chave in _POR_TURNO:
         numero = numero_do_turno(turno)
         return _POR_TURNO[chave].get(numero) if numero is not None else None
+    if escolhas and setor in escolhas:
+        escolha = escolhas[setor]
+        return None if escolha == FORA else escolha
     return _POR_SETOR.get(chave)
+
+
+def escolhas_por_setor(db: Session) -> dict[str, str]:
+    """Setores que a gestão tirou da arte: nome do setor → código ou ``FORA``."""
+    return {
+        nome: escolha
+        for nome, escolha in db.execute(
+            select(Setor.nome, Setor.tripulacao).where(Setor.tripulacao.is_not(None))
+        ).all()
+    }
+
+
+def nomes(db: Session) -> dict[str, str]:
+    """Nome de cada tripulação: o da gestão, se ela renomeou; senão o da arte."""
+    resultado = dict(NOME_DA_ARTE)
+    for item in db.scalars(select(NomeTripulacao)).all():
+        if item.codigo in resultado:
+            resultado[item.codigo] = item.nome
+    return resultado
 
 
 @dataclass(slots=True)
@@ -179,6 +226,23 @@ def _rotulo_do_setor(setor: str | None, turno: str | None) -> str:
     return nome
 
 
+def _pessoas_da_base(db: Session) -> dict[str, tuple[str | None, str | None]]:
+    """Base do RH ativa, sem a gestão: matrícula → (setor, turno)."""
+    gestao = set(
+        db.scalars(select(Usuario.matricula).where(Usuario.perfil != PerfilUsuario.COLABORADOR))
+    )
+    pessoas: dict[str, tuple[str | None, str | None]] = {}
+    for matricula, setor, turno in db.execute(
+        select(BaseColaborador.matricula, Setor.nome, Turno.nome)
+        .outerjoin(Setor, Setor.id == BaseColaborador.setor_id)
+        .outerjoin(Turno, Turno.id == BaseColaborador.turno_id)
+        .where(BaseColaborador.ativo.is_(True))
+    ).all():
+        if matricula not in gestao:
+            pessoas[matricula] = (setor, turno)
+    return pessoas
+
+
 def comparar(db: Session, campanha: Campanha) -> list[GrupoTripulacao]:
     """As 19 tripulações classificadas, e quem não se encaixa no fim.
 
@@ -192,33 +256,21 @@ def comparar(db: Session, campanha: Campanha) -> list[GrupoTripulacao]:
     assim como o grupo "Sem tripulação" — que existe para a gestão ver quem
     ficou de fora e por quê (setor fora da arte ou turno que não se encaixa).
     """
-    gestao = set(
-        db.scalars(select(Usuario.matricula).where(Usuario.perfil != PerfilUsuario.COLABORADOR))
-    )
-
-    pessoas: dict[str, tuple[str | None, str | None]] = {}
-    for matricula, setor, turno in db.execute(
-        select(BaseColaborador.matricula, Setor.nome, Turno.nome)
-        .outerjoin(Setor, Setor.id == BaseColaborador.setor_id)
-        .outerjoin(Turno, Turno.id == BaseColaborador.turno_id)
-        .where(BaseColaborador.ativo.is_(True))
-    ).all():
-        if matricula not in gestao:
-            pessoas[matricula] = (setor, turno)
-
+    pessoas = _pessoas_da_base(db)
     inscritos = {linha.matricula: linha for linha in participacao(db, campanha)}
     for matricula, linha in inscritos.items():
         da_base = pessoas.get(matricula, (None, None))
         pessoas[matricula] = (linha.setor or da_base[0], linha.turno or da_base[1])
 
+    escolhas = escolhas_por_setor(db)
     tripulacoes = {
-        codigo: GrupoTripulacao(nome=nome, codigo=codigo) for codigo, nome in TRIPULACOES
+        codigo: GrupoTripulacao(nome=nome, codigo=codigo) for codigo, nome in nomes(db).items()
     }
     sem_tripulacao = GrupoTripulacao(nome=SEM_TRIPULACAO)
     por_setor: dict[tuple[str | None, str], GrupoComparado] = {}
 
     for matricula, (setor, turno) in pessoas.items():
-        codigo = tripulacao_de(setor, turno)
+        codigo = tripulacao_de(setor, turno, escolhas)
         destino = tripulacoes[codigo] if codigo else sem_tripulacao
         rotulo = _rotulo_do_setor(setor, turno)
         grupo = por_setor.get((codigo, rotulo))
@@ -253,3 +305,170 @@ def comparar(db: Session, campanha: Campanha) -> list[GrupoTripulacao]:
             setor.posicao = None
         resultado.append(sem_tripulacao)
     return resultado
+
+
+# --------------------------------------------------------------------------
+# Ajustes da gestão: nomes e setores
+# --------------------------------------------------------------------------
+@dataclass(slots=True)
+class SetorConfigurado:
+    """Um setor na tela de ajuste e a tripulação dele."""
+
+    id: int
+    nome: str
+    integrantes: int
+    por_turno: bool
+    padrao: str | None  # pela arte
+    escolha: str | None  # da gestão: código, FORA ou None (segue a arte)
+    efetiva: str | None  # a que vale hoje (None: sem tripulação ou por turno)
+
+
+@dataclass(slots=True)
+class TripulacaoConfigurada:
+    codigo: str
+    nome: str
+    nome_da_arte: str
+    setores: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class Configuracao:
+    tripulacoes: list[TripulacaoConfigurada]
+    setores: list[SetorConfigurado]
+
+
+def configuracao(db: Session) -> Configuracao:
+    """Nomes das 19 e a tripulação de cada setor, para a tela de ajuste.
+
+    ``integrantes`` conta quem está no setor hoje: a base do RH ativa e, para
+    quem tem conta de participante, o setor da conta.
+    """
+    pessoas = _pessoas_da_base(db)
+    for matricula, setor in db.execute(
+        select(Usuario.matricula, Setor.nome)
+        .join(Setor, Setor.id == Usuario.setor_id)
+        .where(Usuario.perfil == PerfilUsuario.COLABORADOR, Usuario.ativo.is_(True))
+    ).all():
+        turno = pessoas.get(matricula, (None, None))[1]
+        pessoas[matricula] = (setor, turno)
+    por_nome: dict[str, int] = {}
+    for setor, _turno in pessoas.values():
+        if setor:
+            por_nome[setor] = por_nome.get(setor, 0) + 1
+
+    atuais = nomes(db)
+    tripulacoes = {
+        codigo: TripulacaoConfigurada(codigo=codigo, nome=atuais[codigo], nome_da_arte=nome)
+        for codigo, nome in TRIPULACOES
+    }
+    setores: list[SetorConfigurado] = []
+    for setor in db.scalars(select(Setor).order_by(Setor.nome)).all():
+        integrantes = por_nome.get(setor.nome, 0)
+        if not setor.ativo and not integrantes:
+            continue
+        por_turno = dividido_por_turno(setor.nome)
+        escolha = None if por_turno else setor.tripulacao
+        efetiva = (
+            None
+            if por_turno
+            else tripulacao_de(setor.nome, None, {setor.nome: escolha} if escolha else None)
+        )
+        if efetiva in tripulacoes:
+            tripulacoes[efetiva].setores.append(setor.nome)
+        setores.append(
+            SetorConfigurado(
+                id=setor.id,
+                nome=setor.nome,
+                integrantes=integrantes,
+                por_turno=por_turno,
+                padrao=padrao_do_setor(setor.nome),
+                escolha=escolha,
+                efetiva=efetiva,
+            )
+        )
+    return Configuracao(tripulacoes=list(tripulacoes.values()), setores=setores)
+
+
+def renomear(
+    db: Session, *, codigo: str, nome: str, autor_id: int, ip: str | None = None
+) -> str:
+    """Dá outro nome a uma das 19. O nome da arte apaga o ajuste."""
+    if codigo not in NOME_DA_ARTE:
+        raise NaoEncontrado("Tripulação não encontrada.")
+    nome = " ".join(nome.split())
+    if len(nome) < 2:
+        raise Conflito("Informe o nome da tripulação.")
+    atuais = nomes(db)
+    repetido = next(
+        (
+            outro
+            for outro, atual in atuais.items()
+            if outro != codigo and atual.lower() == nome.lower()
+        ),
+        None,
+    )
+    if repetido:
+        raise Conflito(f"A {repetido} já se chama {nome}.")
+
+    antes = atuais[codigo]
+    registro = db.get(NomeTripulacao, codigo)
+    if nome == NOME_DA_ARTE[codigo]:
+        if registro is not None:
+            db.delete(registro)
+    elif registro is None:
+        db.add(NomeTripulacao(codigo=codigo, nome=nome))
+    else:
+        registro.nome = nome
+    auditoria.registrar(
+        db,
+        acao="TRIPULACAO_RENOMEADA",
+        entidade="tripulacoes",
+        usuario_id=autor_id,
+        dados_anteriores={"codigo": codigo, "nome": antes},
+        dados_novos={"codigo": codigo, "nome": nome},
+        descricao=f"{codigo}: {antes} → {nome}.",
+        ip=ip,
+    )
+    return nome
+
+
+def definir_do_setor(
+    db: Session, *, setor_id: int, destino: str, autor_id: int, ip: str | None = None
+) -> Setor:
+    """Põe o setor em outra tripulação (código), tira de todas (FORA) ou volta à arte (PADRAO).
+
+    Escolher o mesmo que a arte já faz grava vazio: o setor continua seguindo
+    a arte se ela mudar no código.
+    """
+    setor = db.get(Setor, setor_id)
+    if setor is None:
+        raise NaoEncontrado("Setor não encontrado.")
+    if dividido_por_turno(setor.nome):
+        raise Conflito(
+            f"{setor.nome} se divide por turno: cada pessoa vai para a tripulação do "
+            "próprio turno, escolhido no primeiro acesso ou vindo da base do RH."
+        )
+    if destino != PADRAO and destino != FORA and destino not in NOME_DA_ARTE:
+        raise Conflito("Tripulação inválida.")
+
+    padrao = padrao_do_setor(setor.nome)
+    if destino == PADRAO or destino == padrao or (destino == FORA and padrao is None):
+        nova = None
+    else:
+        nova = destino
+
+    antes = setor.tripulacao
+    setor.tripulacao = nova
+    efetiva = tripulacao_de(setor.nome, None, {setor.nome: nova} if nova else None)
+    auditoria.registrar(
+        db,
+        acao="TRIPULACAO_SETOR_DEFINIDO",
+        entidade="setores",
+        entidade_id=setor.id,
+        usuario_id=autor_id,
+        dados_anteriores={"tripulacao": antes},
+        dados_novos={"tripulacao": nova},
+        descricao=f"Setor {setor.nome}: {efetiva or SEM_TRIPULACAO}.",
+        ip=ip,
+    )
+    return setor

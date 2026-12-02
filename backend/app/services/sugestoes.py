@@ -211,9 +211,24 @@ def minhas(db: Session, campanha_id: int, usuario_id: int) -> list[Sugestao]:
 # --------------------------------------------------------------------------
 # Consulta pelo gestor
 # --------------------------------------------------------------------------
+def _de_participantes(campanha_id: int):
+    """Só ideias de participantes: a do gestor no modo colaborador fica fora
+    da lista, da contagem e da escolha das melhores."""
+    from app.services.campanhas import ids_participantes
+
+    return Sugestao.usuario_id.in_(ids_participantes(campanha_id))
+
+
 def obter(db: Session, campanha: Campanha, sugestao_id: int) -> Sugestao:
-    sugestao = db.get(Sugestao, sugestao_id)
-    if sugestao is None or sugestao.campanha_id != campanha.id:
+    """Ideia para a gestão ler, avaliar ou escolher entre as melhores."""
+    sugestao = db.scalar(
+        select(Sugestao).where(
+            Sugestao.id == sugestao_id,
+            Sugestao.campanha_id == campanha.id,
+            _de_participantes(campanha.id),
+        )
+    )
+    if sugestao is None:
         raise NaoEncontrado("Sugestão não encontrada nesta campanha.")
     return sugestao
 
@@ -459,7 +474,7 @@ def mudar_status(
 def contar_por_status(db: Session, campanha_id: int) -> dict[str, int]:
     linhas = db.execute(
         select(Sugestao.status, func.count(Sugestao.id))
-        .where(Sugestao.campanha_id == campanha_id)
+        .where(Sugestao.campanha_id == campanha_id, _de_participantes(campanha_id))
         .group_by(Sugestao.status)
     ).all()
     return {status.value: quantidade for status, quantidade in linhas}

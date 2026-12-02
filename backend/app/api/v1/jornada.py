@@ -140,7 +140,7 @@ def minha_jornada(db: SessaoDB, usuario: UsuarioParticipante) -> MinhaCampanha:
     participante só recebe a data em que a estação abre (seção 8.3).
     """
     campanha = servico.campanha_do_participante(db, usuario)
-    if campanha is None and usuario.administrativo:
+    if campanha is None and usuario.administrativo and not usuario.modo_colaborador:
         # A gestão que chegou depois da criação do teste entra nele aqui.
         campanha = servico.entrar_no_teste(db, usuario)
         db.commit()

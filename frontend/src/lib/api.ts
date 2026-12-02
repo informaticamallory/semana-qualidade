@@ -35,6 +35,17 @@ export function registrarExpiracaoDeSessao(callback: () => void): void {
   aoExpirarSessao = callback
 }
 
+/**
+ * Modo colaborador do Gestor da Qualidade: com ele ligado, as rotas da
+ * jornada devolvem a campanha real em vez da de teste. O servidor só aceita
+ * o cabeçalho para o perfil SGQ e continua deixando o gestor fora dos números.
+ */
+let modoColaborador = false
+
+export function definirModoColaborador(ativo: boolean): void {
+  modoColaborador = ativo
+}
+
 export const api: AxiosInstance = axios.create({
   baseURL: URL_BASE,
   withCredentials: true,
@@ -44,6 +55,9 @@ export const api: AxiosInstance = axios.create({
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (tokenAcesso) {
     config.headers.Authorization = `Bearer ${tokenAcesso}`
+  }
+  if (modoColaborador) {
+    config.headers['X-Modo-Jornada'] = 'colaborador'
   }
   return config
 })

@@ -216,7 +216,10 @@ def test_sugestao_de_quem_foi_promovido_nao_e_avaliada(
         json={"nota": "90.00", "status": "SELECIONADA", "justificativa": "Boa ideia."},
     )
 
-    assert resposta.status_code == 409
+    # 404: a gestão só enxerga ideias de participantes (``sugestoes.obter``),
+    # o mesmo filtro que esconde as ideias do gestor no modo colaborador. A
+    # barreira de serviço (409) continua por baixo, em ``avaliar``.
+    assert resposta.status_code == 404
     assert pontos_de(db, campanha.id, pessoas["colaborador"].id) == Decimal("0.00")
 
 

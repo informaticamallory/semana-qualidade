@@ -17,11 +17,21 @@ class Usuario(Base, TimestampMixin):
 
     A matricula (RE) e **texto**, para preservar zeros a esquerda, e e a
     identidade de login. Superadmin e Gestor da Qualidade sao perfis
-    exclusivamente administrativos: nao fazem a jornada, nao pontuam e nao
-    aparecem no ranking. Toda conta nasce como participante.
+    administrativos: nao pontuam no ranking nem entram nos numeros. Toda conta
+    nasce como participante.
+
+    A excecao e o "modo colaborador" do Gestor da Qualidade: ele joga a
+    campanha real para ter o proprio passaporte, mas continua fora do
+    ranking, dos indicadores e dos relatorios (``consulta_participantes`` so
+    conta o perfil participante).
     """
 
     __tablename__ = "usuarios"
+
+    # Por requisicao, nunca gravado: ``deps.usuario_atual`` liga quando o
+    # Gestor da Qualidade manda o cabecalho do modo colaborador. A sessao do
+    # banco e de cada requisicao, entao o valor nao vaza para outra.
+    modo_colaborador = False
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     matricula: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
@@ -67,8 +77,13 @@ class Usuario(Base, TimestampMixin):
 
     @property
     def participa(self) -> bool:
-        """Só o participante faz a jornada, pontua e entra no ranking."""
+        """Só o participante entra no ranking, nos indicadores e na premiação."""
         return self.perfil is PerfilUsuario.COLABORADOR
+
+    @property
+    def pode_modo_colaborador(self) -> bool:
+        """Gestor da Qualidade: pode jogar a campanha real, fora dos números."""
+        return self.perfil is PerfilUsuario.SGQ
 
     def __repr__(self) -> str:  # pragma: no cover - auxilio de depuracao
         return f"<Usuario {self.matricula} {self.nome_completo!r}>"

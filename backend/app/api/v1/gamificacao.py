@@ -163,7 +163,9 @@ def listar_ranking(
     e o turno, se a campanha liberar); a gestão escolhe qualquer um, sempre.
     A tela não oferece mais o turno; a rota continua aceitando.
     """
-    gestao = campanhas.e_gestor(db, campanha.id, usuario)
+    # No modo colaborador o gestor vê o ranking como o participante vê (o
+    # próprio setor e área), mesmo sem aparecer nele.
+    gestao = campanhas.e_gestor(db, campanha.id, usuario) and not usuario.modo_colaborador
 
     if gestao:
         if escopo == "setor" and setor_id is None:

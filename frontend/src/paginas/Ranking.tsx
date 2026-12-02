@@ -5,11 +5,13 @@ import {
   ChevronDown,
   Minus,
   Radio,
+  Settings2,
   TrendingDown,
   TrendingUp,
   Trophy,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Avatar } from '@/componentes/Avatar'
 import { Podio } from '@/componentes/Podio'
 import { ComCampanhaEmFoco } from '@/componentes/SeletorCampanha'
@@ -503,6 +505,16 @@ function RankingDeTripulacoes({ campanhaId }: { campanhaId: number }) {
         conta como zero. Empate: vale a participação. Só a gestão vê esta classificação.
       </Alerta>
 
+      <div className="flex justify-end">
+        <Link
+          to="/gestao/tripulacoes"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-azul-900 transition-colors hover:bg-slate-50"
+        >
+          <Settings2 className="h-4 w-4" aria-hidden />
+          Ajustar nomes e setores
+        </Link>
+      </div>
+
       <Cartao className="!p-0">
         <ol className="divide-y divide-slate-200">
           {tripulacoes.data.map((tripulacao) => {
@@ -525,9 +537,13 @@ function RankingDeTripulacoes({ campanhaId }: { campanhaId: number }) {
                   <div className="border-t border-slate-100 bg-slate-50 px-2 pb-2 sm:pl-12">
                     {tripulacao.codigo === null && (
                       <p className="px-3 pt-3 text-xs text-slate-500">
-                        Estas pessoas não se encaixam em nenhuma tripulação da arte: o setor não
-                        está nela, ou o turno não corresponde ao das tripulações divididas por
-                        turno. Ficam fora da classificação.
+                        Estas pessoas não se encaixam em nenhuma tripulação: o setor não está em
+                        nenhuma, ou o turno não corresponde ao das tripulações divididas por turno.
+                        Ficam fora da classificação. Para pôr um setor numa tripulação, use{' '}
+                        <Link to="/gestao/tripulacoes" className="font-semibold text-azul-700 underline">
+                          Ajustar nomes e setores
+                        </Link>
+                        .
                       </p>
                     )}
                     <ol className="divide-y divide-slate-200">
