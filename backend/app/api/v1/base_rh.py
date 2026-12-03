@@ -26,6 +26,7 @@ from app.schemas.base_rh import (
     BaseApagada,
     ColaboradorBase,
     ConfirmacaoApagar,
+    EdicaoBase,
     PaginaBase,
     ResultadoCarga,
     ResumoBase,
@@ -65,6 +66,8 @@ def _montar(pessoa: BaseColaborador, conta_criada: bool) -> ColaboradorBase:
         nome_completo=pessoa.nome_completo,
         setor=pessoa.setor.nome if pessoa.setor else None,
         turno=pessoa.turno.nome if pessoa.turno else None,
+        setor_id=pessoa.setor_id,
+        turno_id=pessoa.turno_id,
         ativo=pessoa.ativo,
         bloqueado=bloqueado,
         conta_criada=conta_criada,
@@ -224,6 +227,33 @@ def _alterar(
         entidade_id=pessoa.id,
         usuario_id=autor.id,
         descricao=f"{descricao}: matrícula {pessoa.matricula}.",
+        ip=ip,
+    )
+    db.commit()
+    db.refresh(pessoa)
+    return _saida(db, pessoa)
+
+
+@router.patch("/{pessoa_id}", response_model=ColaboradorBase)
+def editar(
+    pessoa_id: int, dados: EdicaoBase, db: SessaoDB, autor: UsuarioSuperadmin, ip: IpCliente
+) -> ColaboradorBase:
+    """Corrige nome, setor, turno ou refaz a conferência (data e CPF).
+
+    Só a base muda. Quem já criou a senha tem a conta corrigida em Usuários e
+    Permissões; a base não sobrescreve a conta.
+    """
+    pessoa = _pessoa(db, pessoa_id)
+    antes, novos = base_rh.editar(db, pessoa, alteracoes=dados.model_dump(exclude_unset=True))
+    auditoria.registrar(
+        db,
+        acao="BASE_RH_EDITADO",
+        entidade="base_colaboradores",
+        entidade_id=pessoa.id,
+        usuario_id=autor.id,
+        descricao=f"Corrigido na base do RH: matrícula {pessoa.matricula}.",
+        dados_anteriores=antes or None,
+        dados_novos=novos,
         ip=ip,
     )
     db.commit()

@@ -1124,6 +1124,8 @@ export interface ColaboradorBase {
   nome_completo: string
   setor: string | null
   turno: string | null
+  setor_id: number | null
+  turno_id: number | null
   ativo: boolean
   bloqueado: boolean
   conta_criada: boolean

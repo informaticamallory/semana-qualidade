@@ -777,12 +777,24 @@ no sistema de sorteios. A tela **Base do RH** (`/admin/base-rh`, rotas em
   espera até 10 minutos. O comando ganhou o mesmo paralelismo.
 - **Lista** com busca, setor, situação (ativa, desativada, tentativas
   bloqueadas) e conta (já criou a senha ou não). Ações por pessoa: tirar da
-  base, voltar para a base e liberar as tentativas erradas da matrícula. Não
-  há cadastro manual de uma pessoa: incluir alguém é por planilha.
+  base, voltar para a base, liberar as tentativas erradas da matrícula e
+  corrigir os dados. Não há cadastro manual de uma pessoa: incluir alguém é
+  por planilha.
+- **Corrigir uma pessoa** (`PATCH /base-rh/{id}`, lápis na lista): nome,
+  setor, turno e, opcionalmente, refazer a conferência digitando data de
+  nascimento e os 5 primeiros dígitos do CPF **juntos** (o código é calculado
+  dos dois; meio par é 422). Data e CPF não são gravados nem devolvidos, e a
+  auditoria registra só `"conferencia": "redefinida"`. Refazer a conferência
+  zera as tentativas erradas, como a carga. A matrícula não muda: errada,
+  desative e inclua de novo. Só a base muda — a conta de quem já criou a
+  senha se corrige em Usuários e Permissões, que agora tem **Editar dados**
+  (nome, setor e turno, pela rota `PATCH /usuarios/{id}` que já existia; é a
+  conta que vale no ranking por área e nas tripulações).
 - **Apagar a base** pede a palavra APAGAR e repete o `limpar-base-rh`: contas
   já criadas continuam entrando.
 - Cada ação fica na auditoria (`BASE_RH_CARREGADA`, `BASE_RH_DESATIVADO`,
-  `BASE_RH_REATIVADO`, `BASE_RH_TENTATIVAS_LIBERADAS`, `BASE_RH_LIMPA`), com
+  `BASE_RH_REATIVADO`, `BASE_RH_TENTATIVAS_LIBERADAS`, `BASE_RH_EDITADO`,
+  `BASE_RH_LIMPA`), com
   o autor e o IP.
 
 ### 3.37 Excluir conta só de quem nunca participou

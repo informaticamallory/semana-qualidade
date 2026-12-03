@@ -6,9 +6,9 @@ conferência: a tela só vê quem está na base e em que situação.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.comum import SchemaBase
 
@@ -19,6 +19,9 @@ class ColaboradorBase(SchemaBase):
     nome_completo: str
     setor: str | None = None
     turno: str | None = None
+    # Para a tela de edição já abrir com o setor e o turno atuais.
+    setor_id: int | None = None
+    turno_id: int | None = None
     ativo: bool
     # Errou a conferência demais e está esperando para tentar de novo.
     bloqueado: bool
@@ -52,6 +55,41 @@ class ResultadoCarga(BaseModel):
     desativados: int
     # Setores e turnos criados (ou a criar), como "setor Pintura".
     criados: list[str]
+
+
+class EdicaoBase(BaseModel):
+    """Correção de uma pessoa da base. Só vai o que mudou.
+
+    A matrícula não muda: errada, desative e inclua de novo pela planilha.
+    Data de nascimento e CPF vêm juntos, porque o código de conferência é
+    calculado dos dois; eles não são gravados nem devolvidos.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    nome_completo: str | None = Field(default=None, min_length=3, max_length=160)
+    setor_id: int | None = None
+    turno_id: int | None = None
+    data_nascimento: date | None = None
+    cpf_inicio: str | None = Field(default=None, pattern=r"^\d{5}$")
+
+    @field_validator("nome_completo")
+    @classmethod
+    def _limpa_nome(cls, valor: str | None) -> str | None:
+        return " ".join(valor.split()) if valor is not None else None
+
+    @field_validator("data_nascimento")
+    @classmethod
+    def _data_possivel(cls, valor: date | None) -> date | None:
+        if valor is not None and not date(1900, 1, 1) <= valor <= date.today():
+            raise ValueError("Data de nascimento fora do intervalo possível.")
+        return valor
+
+    @model_validator(mode="after")
+    def _conferencia_completa(self) -> EdicaoBase:
+        if (self.data_nascimento is None) != (self.cpf_inicio is None):
+            raise ValueError("Informe a data de nascimento e o início do CPF juntos.")
+        return self
 
 
 class ConfirmacaoApagar(BaseModel):

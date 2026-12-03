@@ -297,3 +297,41 @@ def test_historico_administrativo_e_exclusivo_do_superadmin(
     assert registro["dados_anteriores"]["perfil"] == "COLABORADOR"
     assert registro["dados_novos"]["perfil"] == "SGQ"
     assert "USUARIO_PROMOVIDO" in client.get("/api/v1/auditoria/acoes", headers=cabecalho).json()
+
+
+def test_superadmin_corrige_nome_setor_e_turno_da_conta(
+    client: TestClient, criar_usuario, autenticar, db: Session, criar_setor, criar_turno
+) -> None:
+    criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
+    cabecalho = autenticar("ADM001")
+    producao = criar_setor("Producao")
+    pintura = criar_setor("Pintura")
+    turno = criar_turno("1o Turno")
+    alvo = criar_usuario(matricula="0555", nome="Bruno", setor_id=producao.id, turno_id=turno.id)
+
+    resposta = client.patch(
+        f"/api/v1/usuarios/{alvo.id}",
+        headers=cabecalho,
+        json={"nome_completo": "Bruno  Lima", "setor_id": pintura.id, "turno_id": None},
+    )
+
+    assert resposta.status_code == 200, resposta.text
+    corpo = resposta.json()
+    assert corpo["nome_completo"] == "Bruno Lima"
+    assert corpo["setor"]["id"] == pintura.id
+    assert corpo["turno"] is None
+    assert corpo["matricula"] == "0555"
+    registro = db.query(LogAuditoria).filter_by(acao="USUARIO_ATUALIZADO").one()
+    assert registro.dados_anteriores["setor_id"] == producao.id
+
+    inexistente = client.patch(
+        f"/api/v1/usuarios/{alvo.id}", headers=cabecalho, json={"setor_id": 9999}
+    )
+    assert inexistente.status_code == 404
+    # Matrícula e perfil não mudam por esta rota.
+    assert (
+        client.patch(
+            f"/api/v1/usuarios/{alvo.id}", headers=cabecalho, json={"matricula": "0556"}
+        ).status_code
+        == 422
+    )

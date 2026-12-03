@@ -69,6 +69,7 @@ const ROTULO_ACAO: Record<string, string> = {
   FOTO_ATUALIZADA: 'Foto atualizada',
   FOTO_REMOVIDA: 'Foto removida',
   COLABORADORES_IMPORTADOS: 'Colaboradores importados (planilha)',
+  BASE_RH_EDITADO: 'Pessoa corrigida na base do RH',
   // Organização
   SETOR_CRIADO: 'Setor criado',
   SETOR_ATUALIZADO: 'Setor alterado',

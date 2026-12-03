@@ -1,10 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileSpreadsheet, KeyRound, Search, Trash2, Upload, UserCheck, UserX } from 'lucide-react'
+import {
+  FileSpreadsheet,
+  KeyRound,
+  Pencil,
+  Search,
+  Trash2,
+  Upload,
+  UserCheck,
+  UserX,
+} from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Modal } from '@/componentes/Modal'
 import { Alerta, Botao, Campo, Carregando, Cartao, Selecao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
-import { useSetores } from '@/lib/consultas'
+import { useSetores, useTurnos } from '@/lib/consultas'
 import { formatarData } from '@/lib/formato'
 import type { ColaboradorBase, PaginaBase, ResultadoCargaBase } from '@/lib/tipos'
 
@@ -14,7 +23,7 @@ const MULTIPART = { 'Content-Type': 'multipart/form-data' }
 type Situacao = '' | 'ativos' | 'inativos' | 'bloqueados'
 type Conta = '' | 'criada' | 'pendente'
 type Acao =
-  | { tipo: 'desativar' | 'reativar' | 'liberar'; pessoa: ColaboradorBase }
+  | { tipo: 'desativar' | 'reativar' | 'liberar' | 'editar'; pessoa: ColaboradorBase }
   | { tipo: 'importar' }
   | { tipo: 'apagar' }
 
@@ -159,7 +168,7 @@ export default function BaseRH() {
             rotulo="Nome ou matrícula"
             value={busca}
             onChange={(evento) => setBusca(evento.target.value)}
-            placeholder="Ex.: Maria ou 00123"
+            placeholder="Ex.: Maria ou 0123"
           />
           <Selecao
             rotulo="Setor"
@@ -265,6 +274,16 @@ export default function BaseRH() {
         </Modal>
       )}
 
+      {acao?.tipo === 'editar' && (
+        <Modal titulo="Corrigir dados da base" aoFechar={() => setAcao(null)} largura="lg">
+          <EditarPessoa
+            pessoa={acao.pessoa}
+            aoConcluir={(pessoa) => concluir(`Dados de ${pessoa.nome_completo} corrigidos na base.`)}
+            aoCancelar={() => setAcao(null)}
+          />
+        </Modal>
+      )}
+
       {acao?.tipo === 'apagar' && (
         <Modal titulo="Apagar a base do RH" aoFechar={() => setAcao(null)}>
           <ApagarBase
@@ -329,7 +348,7 @@ function LinhaPessoa({
   aoAgir,
 }: {
   pessoa: ColaboradorBase
-  aoAgir: (tipo: 'desativar' | 'reativar' | 'liberar') => void
+  aoAgir: (tipo: 'desativar' | 'reativar' | 'liberar' | 'editar') => void
 }) {
   const inicial = pessoa.nome_completo.trim().charAt(0).toUpperCase()
   return (
@@ -361,6 +380,9 @@ function LinhaPessoa({
         ) : (
           <Etiqueta tom="cinza">Sem conta</Etiqueta>
         )}
+        <BotaoIcone rotulo="Corrigir dados" onClick={() => aoAgir('editar')}>
+          <Pencil className="h-4 w-4" aria-hidden />
+        </BotaoIcone>
         {pessoa.bloqueado && (
           <BotaoIcone rotulo="Liberar tentativas" onClick={() => aoAgir('liberar')}>
             <KeyRound className="h-4 w-4" aria-hidden />
@@ -422,6 +444,152 @@ function BotaoIcone({
     >
       {children}
     </button>
+  )
+}
+
+/**
+ * Corrige uma pessoa da base sem subir a planilha de novo. A matrícula não
+ * muda. Data de nascimento e CPF não voltam do servidor (só existe o código
+ * de conferência): para refazer a conferência, digita-se os dois de novo.
+ */
+function EditarPessoa({
+  pessoa,
+  aoConcluir,
+  aoCancelar,
+}: {
+  pessoa: ColaboradorBase
+  aoConcluir: (pessoa: ColaboradorBase) => void
+  aoCancelar: () => void
+}) {
+  const setores = useSetores()
+  const turnos = useTurnos()
+  const [nome, setNome] = useState(pessoa.nome_completo)
+  const [setorId, setSetorId] = useState(pessoa.setor_id ? String(pessoa.setor_id) : '')
+  const [turnoId, setTurnoId] = useState(pessoa.turno_id ? String(pessoa.turno_id) : '')
+  const [nascimento, setNascimento] = useState('')
+  const [cpf, setCpf] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+
+  const nomeLimpo = nome.trim().replace(/\s+/g, ' ')
+  const refazConferencia = nascimento !== '' || cpf !== ''
+  const conferenciaCompleta = nascimento !== '' && /^\d{5}$/.test(cpf)
+
+  const corpo: Record<string, string | number | null> = {}
+  if (nomeLimpo !== pessoa.nome_completo) corpo.nome_completo = nomeLimpo
+  if (setorId && Number(setorId) !== pessoa.setor_id) corpo.setor_id = Number(setorId)
+  if ((turnoId ? Number(turnoId) : null) !== pessoa.turno_id)
+    corpo.turno_id = turnoId ? Number(turnoId) : null
+  if (conferenciaCompleta) {
+    corpo.data_nascimento = nascimento
+    corpo.cpf_inicio = cpf
+  }
+  const mudou = Object.keys(corpo).length > 0
+  const valido = nomeLimpo.length >= 3 && setorId !== '' && (!refazConferencia || conferenciaCompleta)
+
+  const salvar = useMutation({
+    mutationFn: async () =>
+      (await api.patch<ColaboradorBase>(`/api/v1/base-rh/${pessoa.id}`, corpo)).data,
+    onSuccess: aoConcluir,
+    onError: (falha) => setErro(mensagemDeErro(falha)),
+  })
+
+  // O setor ou turno atual pode estar desativado e fora da lista: mantém visível.
+  const setorFora = pessoa.setor_id && !setores.data?.some((item) => item.id === pessoa.setor_id)
+  const turnoFora = pessoa.turno_id && !turnos.data?.some((item) => item.id === pessoa.turno_id)
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(evento) => {
+        evento.preventDefault()
+        if (valido && mudou) salvar.mutate()
+      }}
+    >
+      <p className="text-sm text-slate-600">
+        Matrícula <strong className="text-slate-900">{pessoa.matricula}</strong>. A matrícula não
+        muda: se estiver errada, tire a pessoa da base e inclua de novo pela planilha.
+      </p>
+
+      {pessoa.conta_criada && (
+        <Alerta tipo="info">
+          Esta pessoa já criou a senha. Corrigir aqui muda só a base; o nome, o setor e o turno da
+          conta (que valem no ranking) se corrigem em <strong>Usuários e Permissões</strong>.
+        </Alerta>
+      )}
+
+      <Campo
+        rotulo="Nome completo"
+        value={nome}
+        onChange={(evento) => setNome(evento.target.value)}
+        maxLength={160}
+        required
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Selecao rotulo="Setor" value={setorId} onChange={(evento) => setSetorId(evento.target.value)}>
+          <option value="" disabled>
+            Escolha o setor
+          </option>
+          {setorFora && <option value={pessoa.setor_id ?? ''}>{pessoa.setor}</option>}
+          {setores.data?.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.nome}
+            </option>
+          ))}
+        </Selecao>
+        <Selecao rotulo="Turno" value={turnoId} onChange={(evento) => setTurnoId(evento.target.value)}>
+          <option value="">Sem turno (a pessoa escolhe no primeiro acesso)</option>
+          {turnoFora && <option value={pessoa.turno_id ?? ''}>{pessoa.turno}</option>}
+          {turnos.data?.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.nome}
+            </option>
+          ))}
+        </Selecao>
+      </div>
+
+      <fieldset className="rounded-xl bg-slate-50 p-4">
+        <legend className="sr-only">Refazer a conferência do primeiro acesso</legend>
+        <p className="text-sm font-semibold text-slate-900">
+          Refazer a conferência do primeiro acesso (opcional)
+        </p>
+        <p className="mt-1 text-xs text-slate-500">
+          Use se a data de nascimento ou o CPF vieram errados do RH. Os dados atuais não aparecem
+          porque não ficam guardados: digite os dois. Deixe em branco para manter.
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Campo
+            rotulo="Data de nascimento"
+            type="date"
+            value={nascimento}
+            onChange={(evento) => setNascimento(evento.target.value)}
+            autoComplete="off"
+          />
+          <Campo
+            rotulo="5 primeiros dígitos do CPF"
+            value={cpf}
+            onChange={(evento) => setCpf(evento.target.value.replace(/\D/g, '').slice(0, 5))}
+            inputMode="numeric"
+            autoComplete="off"
+          />
+        </div>
+        {refazConferencia && !conferenciaCompleta && (
+          <p className="mt-2 text-xs font-semibold text-laranja-700">
+            Preencha a data e os 5 dígitos do CPF juntos.
+          </p>
+        )}
+      </fieldset>
+
+      {erro && <Alerta tipo="erro">{erro}</Alerta>}
+
+      <div className="flex flex-wrap justify-end gap-2">
+        <Botao variante="sutil" type="button" onClick={aoCancelar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" disabled={!valido || !mudou} carregando={salvar.isPending}>
+          Salvar correção
+        </Botao>
+      </div>
+    </form>
   )
 }
 

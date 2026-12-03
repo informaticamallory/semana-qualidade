@@ -276,3 +276,98 @@ def test_apagar_exige_a_palavra_e_mantem_as_contas(
     assert db.query(LogAuditoria).filter_by(acao="BASE_RH_LIMPA").count() == 1
     # A conta já criada continua entrando.
     assert autenticar("0777")
+
+
+# --------------------------------------------------------------------------
+# Corrigir uma pessoa sem subir a planilha de novo
+# --------------------------------------------------------------------------
+def test_corrige_nome_setor_e_turno_da_base(
+    client: TestClient, criar_usuario, autenticar, db: Session, na_base_rh, criar_setor
+) -> None:
+    cabecalho = admin(criar_usuario, autenticar)
+    na_base_rh("0777", "Ana Souza")
+    pessoa = db.query(BaseColaborador).filter_by(matricula="0777").one()
+    pintura = criar_setor("Pintura")
+
+    resposta = client.patch(
+        f"{URL}/{pessoa.id}",
+        headers=cabecalho,
+        json={"nome_completo": "  Ana   Souza Lima ", "setor_id": pintura.id, "turno_id": None},
+    )
+
+    assert resposta.status_code == 200, resposta.text
+    corpo = resposta.json()
+    assert corpo["nome_completo"] == "Ana Souza Lima"
+    assert (corpo["setor"], corpo["setor_id"]) == ("Pintura", pintura.id)
+    assert (corpo["turno"], corpo["turno_id"]) == (None, None)
+    registro = db.query(LogAuditoria).filter_by(acao="BASE_RH_EDITADO").one()
+    assert registro.dados_novos["setor_id"] == pintura.id
+    assert registro.dados_anteriores["nome_completo"] == "Ana Souza"
+    # Continua conferindo com a data e o CPF de antes.
+    assert identificar(client, "0777", "1990-05-17", "12345").status_code == 200
+
+
+def test_refaz_a_conferencia_sem_guardar_data_nem_cpf(
+    client: TestClient, criar_usuario, autenticar, db: Session, na_base_rh
+) -> None:
+    cabecalho = admin(criar_usuario, autenticar)
+    na_base_rh("0777", "Ana Souza")
+    pessoa = db.query(BaseColaborador).filter_by(matricula="0777").one()
+    pessoa.tentativas = 3
+    db.commit()
+
+    resposta = client.patch(
+        f"{URL}/{pessoa.id}",
+        headers=cabecalho,
+        json={"data_nascimento": "1991-02-03", "cpf_inicio": "98765"},
+    )
+
+    assert resposta.status_code == 200, resposta.text
+    assert "1991" not in resposta.text and "98765" not in resposta.text
+    assert identificar(client, "0777", "1990-05-17", "12345").status_code == 409
+    assert identificar(client, "0777", "1991-02-03", "98765").status_code == 200
+    registro = db.query(LogAuditoria).filter_by(acao="BASE_RH_EDITADO").one()
+    assert registro.dados_novos == {"conferencia": "redefinida"}
+    gravado = str(registro.dados_novos) + str(registro.dados_anteriores) + (registro.descricao or "")
+    assert "1991" not in gravado and "98765" not in gravado
+
+
+def test_correcao_invalida_e_recusada(
+    client: TestClient, criar_usuario, autenticar, db: Session, na_base_rh
+) -> None:
+    cabecalho = admin(criar_usuario, autenticar)
+    na_base_rh("0777", "Ana Souza")
+    pessoa = db.query(BaseColaborador).filter_by(matricula="0777").one()
+    url = f"{URL}/{pessoa.id}"
+
+    # Data sem CPF (e vice-versa) não refaz a conferência pela metade.
+    assert client.patch(url, headers=cabecalho, json={"data_nascimento": "1991-02-03"}).status_code == 422
+    assert client.patch(url, headers=cabecalho, json={"cpf_inicio": "98765"}).status_code == 422
+    # A matrícula não se edita.
+    assert client.patch(url, headers=cabecalho, json={"matricula": "0778"}).status_code == 422
+    assert client.patch(url, headers=cabecalho, json={"setor_id": None}).status_code == 409
+    assert client.patch(url, headers=cabecalho, json={"setor_id": 9999}).status_code == 404
+    assert client.patch(url, headers=cabecalho, json={"nome_completo": "Ana Souza"}).status_code == 409
+    assert client.patch(f"{URL}/9999", headers=cabecalho, json={"nome_completo": "X Y Z"}).status_code == 404
+    assert db.query(LogAuditoria).filter_by(acao="BASE_RH_EDITADO").count() == 0
+
+
+def test_so_o_superadmin_corrige_e_a_conta_nao_muda(
+    client: TestClient, criar_usuario, autenticar, db: Session, na_base_rh
+) -> None:
+    cabecalho = admin(criar_usuario, autenticar)
+    na_base_rh("0777", "Ana Souza")
+    conta = criar_usuario(matricula="0777", nome="Ana Souza")
+    pessoa = db.query(BaseColaborador).filter_by(matricula="0777").one()
+
+    criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
+    gestor = autenticar("SGQ001")
+    negado = client.patch(f"{URL}/{pessoa.id}", headers=gestor, json={"nome_completo": "Outra"})
+    assert negado.status_code == 403
+
+    feito = client.patch(f"{URL}/{pessoa.id}", headers=cabecalho, json={"nome_completo": "Ana S."})
+    assert feito.status_code == 200
+    assert feito.json()["conta_criada"] is True
+    db.expire_all()
+    # A base não sobrescreve a conta já criada.
+    assert db.get(type(conta), conta.id).nome_completo == "Ana Souza"

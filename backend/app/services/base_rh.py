@@ -26,7 +26,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.erros import Conflito, ExcessoDeTentativas
+from app.core.erros import Conflito, ExcessoDeTentativas, NaoEncontrado
 from app.core.matricula import canonica
 from app.core.seguranca import conferir_verificador, gerar_verificador
 from app.core.tempo import agora_utc, garantir_utc
@@ -502,6 +502,53 @@ def limpar(db: Session) -> int:
     db.execute(delete(TentativaIdentificacao))
     db.flush()
     return total
+
+
+def editar(
+    db: Session,
+    pessoa: BaseColaborador,
+    *,
+    alteracoes: dict[str, object],
+) -> tuple[dict[str, object], dict[str, object]]:
+    """Corrige nome, setor, turno ou a conferência de uma pessoa da base.
+
+    Devolve o antes e o depois para a auditoria — sem data nem CPF: quando a
+    conferência é refeita, o registro diz só que ela foi redefinida. Refazer
+    a conferência também zera as tentativas erradas, como faz a carga.
+
+    Não mexe na conta de quem já criou a senha: essa se corrige em Usuários.
+    """
+    if "setor_id" in alteracoes:
+        if alteracoes["setor_id"] is None:
+            raise Conflito("Escolha o setor: toda pessoa da base tem um.")
+        if db.get(Setor, alteracoes["setor_id"]) is None:
+            raise NaoEncontrado("Setor informado não existe.")
+    if alteracoes.get("turno_id") is not None and db.get(Turno, alteracoes["turno_id"]) is None:
+        raise NaoEncontrado("Turno informado não existe.")
+
+    antes: dict[str, object] = {}
+    novos: dict[str, object] = {}
+    for campo in ("nome_completo", "setor_id", "turno_id"):
+        if campo in alteracoes and alteracoes[campo] != getattr(pessoa, campo):
+            antes[campo] = getattr(pessoa, campo)
+            novos[campo] = alteracoes[campo]
+            setattr(pessoa, campo, alteracoes[campo])
+
+    data_nascimento = alteracoes.get("data_nascimento")
+    cpf_inicio = alteracoes.get("cpf_inicio")
+    if isinstance(data_nascimento, date) and isinstance(cpf_inicio, str):
+        pessoa.verificador_hash = gerar_verificador(
+            _chave(), data_nascimento.isoformat(), cpf_inicio
+        )
+        pessoa.tentativas = 0
+        pessoa.bloqueado_ate = None
+        novos["conferencia"] = "redefinida"
+
+    if not novos:
+        raise Conflito("Nada mudou.")
+    pessoa.atualizado_em = agora_utc()
+    db.flush()
+    return antes, novos
 
 
 # --------------------------------------------------------------------------

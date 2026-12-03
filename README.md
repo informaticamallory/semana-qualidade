@@ -254,8 +254,11 @@ ser alterado depois na tela da campanha.
    Superadmin, abra **Administração › Base do RH**, clique em **Importar
    planilha** (.xlsx ou .csv), **Conferir planilha** e, se o resumo estiver
    certo, **Confirmar importação**. A tela também lista quem está na base,
-   quem já criou a senha, e permite tirar ou devolver alguém e liberar
-   tentativas bloqueadas. Formate a coluna de matrícula como texto no Excel.
+   quem já criou a senha, e permite tirar ou devolver alguém, liberar
+   tentativas bloqueadas e corrigir nome, setor, turno ou data/CPF de uma
+   pessoa (o lápis). Subir outra planilha atualiza quem já está e inclui os
+   novos; não altera contas já criadas, que se corrigem em Usuários e
+   Permissões › Editar dados. Formate a coluna de matrícula como texto no Excel.
    O "00" do crachá antigo sai sozinho: "000174" é gravado como "0174", e a
    pessoa entra digitando de um jeito ou de outro.
 

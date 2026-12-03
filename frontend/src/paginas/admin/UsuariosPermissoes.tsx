@@ -5,6 +5,7 @@ import {
   Eye,
   KeyRound,
   Lock,
+  Pencil,
   Search,
   ShieldCheck,
   Trash2,
@@ -17,6 +18,7 @@ import { ModalCodigo } from '@/componentes/ModalCodigo'
 import { Alerta, Botao, Campo, Carregando, Cartao, Selecao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
+import { useSetores, useTurnos } from '@/lib/consultas'
 import { formatarData } from '@/lib/formato'
 import { DESCRICAO_PERFIL, ROTULO_PERFIL, rotuloPermissao } from '@/lib/perfis'
 import type {
@@ -32,6 +34,7 @@ const PERFIS: PerfilUsuario[] = ['COLABORADOR', 'SGQ', 'ADMIN']
 
 type Acao =
   | { tipo: 'ver'; usuario: Usuario }
+  | { tipo: 'editar'; usuario: Usuario }
   | { tipo: 'perfil'; usuario: Usuario; perfil: PerfilUsuario }
   | { tipo: 'bloquear'; usuario: Usuario }
   | { tipo: 'desbloquear'; usuario: Usuario }
@@ -144,8 +147,9 @@ export default function UsuariosPermissoes() {
         <h1 className="text-2xl font-bold text-azul-900">Usuários e Permissões</h1>
         <p className="mt-1 text-sm text-slate-600">
           Cada pessoa cria a própria conta em “Iniciar minha jornada” e começa como{' '}
-          <strong>Participante</strong>. Aqui você promove, rebaixa, bloqueia e desbloqueia
-          contas existentes, e exclui as que nunca participaram da jornada. Toda alteração fica
+          <strong>Participante</strong>. Aqui você corrige nome, setor e turno, promove, rebaixa,
+          bloqueia e desbloqueia contas existentes, e exclui as que nunca participaram da
+          jornada. Toda alteração fica
           no histórico administrativo.
         </p>
       </div>
@@ -237,6 +241,13 @@ export default function UsuariosPermissoes() {
                         iconeEsquerda={<Eye className="h-4 w-4" aria-hidden />}
                       >
                         Ver
+                      </Botao>
+                      <Botao
+                        variante="sutil"
+                        onClick={() => setAcao({ tipo: 'editar', usuario: item })}
+                        iconeEsquerda={<Pencil className="h-4 w-4" aria-hidden />}
+                      >
+                        Editar dados
                       </Botao>
                       {!souEu && item.perfil === 'COLABORADOR' && (
                         <Botao
@@ -341,6 +352,18 @@ export default function UsuariosPermissoes() {
         </Modal>
       )}
 
+      {acao?.tipo === 'editar' && (
+        <Modal titulo="Editar dados da conta" aoFechar={() => setAcao(null)} largura="lg">
+          <EditarConta
+            usuario={acao.usuario}
+            aoConcluir={(atualizado) =>
+              concluir(`Dados de ${atualizado.nome_completo} atualizados.`)
+            }
+            aoCancelar={() => setAcao(null)}
+          />
+        </Modal>
+      )}
+
       {acao?.tipo === 'perfil' && (
         <Modal titulo="Alterar perfil" aoFechar={() => setAcao(null)} largura="lg">
           <ConfirmarPerfil
@@ -439,6 +462,105 @@ export default function UsuariosPermissoes() {
         />
       )}
     </div>
+  )
+}
+
+// --------------------------------------------------------------------------
+/**
+ * Nome, setor e turno da conta. É o que vale no ranking, nas áreas e nas
+ * tripulações; a base do RH não sobrescreve a conta depois de criada. A
+ * matrícula não muda aqui, e o perfil tem a própria confirmação.
+ */
+function EditarConta({
+  usuario,
+  aoConcluir,
+  aoCancelar,
+}: {
+  usuario: Usuario
+  aoConcluir: (atualizado: Usuario) => void
+  aoCancelar: () => void
+}) {
+  const setores = useSetores()
+  const turnos = useTurnos()
+  const [nome, setNome] = useState(usuario.nome_completo)
+  const [setorId, setSetorId] = useState(usuario.setor ? String(usuario.setor.id) : '')
+  const [turnoId, setTurnoId] = useState(usuario.turno ? String(usuario.turno.id) : '')
+  const [erro, setErro] = useState<string | null>(null)
+
+  const nomeLimpo = nome.trim().replace(/\s+/g, ' ')
+  const corpo: Record<string, string | number | null> = {}
+  if (nomeLimpo !== usuario.nome_completo) corpo.nome_completo = nomeLimpo
+  if ((setorId ? Number(setorId) : null) !== (usuario.setor?.id ?? null))
+    corpo.setor_id = setorId ? Number(setorId) : null
+  if ((turnoId ? Number(turnoId) : null) !== (usuario.turno?.id ?? null))
+    corpo.turno_id = turnoId ? Number(turnoId) : null
+  const mudou = Object.keys(corpo).length > 0
+  const valido = nomeLimpo.length >= 3
+
+  const salvar = useMutation({
+    mutationFn: async () =>
+      (await api.patch<Usuario>(`/api/v1/usuarios/${usuario.id}`, corpo)).data,
+    onSuccess: aoConcluir,
+    onError: (falha) => setErro(mensagemDeErro(falha)),
+  })
+
+  // Setor ou turno desativado sai da lista; o atual continua aparecendo.
+  const setorFora = usuario.setor && !setores.data?.some((item) => item.id === usuario.setor?.id)
+  const turnoFora = usuario.turno && !turnos.data?.some((item) => item.id === usuario.turno?.id)
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(evento) => {
+        evento.preventDefault()
+        if (valido && mudou) salvar.mutate()
+      }}
+    >
+      <p className="text-sm text-slate-600">
+        RE <strong className="text-slate-900">{usuario.matricula}</strong>. A mudança de setor ou
+        turno vale na hora para o ranking por área e as tripulações; pontos e respostas não mudam.
+      </p>
+      <Campo
+        rotulo="Nome completo"
+        value={nome}
+        onChange={(evento) => setNome(evento.target.value)}
+        maxLength={160}
+        required
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Selecao rotulo="Setor" value={setorId} onChange={(evento) => setSetorId(evento.target.value)}>
+          <option value="">Sem setor</option>
+          {setorFora && usuario.setor && (
+            <option value={usuario.setor.id}>{usuario.setor.nome}</option>
+          )}
+          {setores.data?.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.nome}
+            </option>
+          ))}
+        </Selecao>
+        <Selecao rotulo="Turno" value={turnoId} onChange={(evento) => setTurnoId(evento.target.value)}>
+          <option value="">Sem turno</option>
+          {turnoFora && usuario.turno && (
+            <option value={usuario.turno.id}>{usuario.turno.nome}</option>
+          )}
+          {turnos.data?.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.nome}
+            </option>
+          ))}
+        </Selecao>
+      </div>
+      {erro && <Alerta tipo="erro">{erro}</Alerta>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Botao variante="sutil" type="button" onClick={aoCancelar}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" disabled={!valido || !mudou} carregando={salvar.isPending}>
+          Salvar
+        </Botao>
+      </div>
+    </form>
   )
 }
 
