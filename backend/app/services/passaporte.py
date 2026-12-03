@@ -335,9 +335,14 @@ def gerar(dados: dict) -> bytes:
     )
     primeiro_nome = (dados["nome_completo"].split() or ["Tripulante"])[0]
     fonte_titulo = fonte("titulo", 52)
+    # Como na tela: quem carimbou todas as estações vê a jornada como concluída.
+    concluiu = bool(dados["total_estacoes"]) and (
+        dados["estacoes_concluidas"] == dados["total_estacoes"]
+    )
+    saudacao = "Jornada concluída" if concluiu else "Boa jornada"
     desenho.text(
         (margem, 104),
-        _encurtar(desenho, f"Boa jornada, {primeiro_nome}!", fonte_titulo, LARGURA - 2 * margem),
+        _encurtar(desenho, f"{saudacao}, {primeiro_nome}!", fonte_titulo, LARGURA - 2 * margem),
         font=fonte_titulo,
         fill=BRANCO,
     )

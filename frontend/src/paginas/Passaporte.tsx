@@ -53,6 +53,8 @@ export default function Passaporte() {
   }
 
   const dados = passaporte.data
+  // Mesma regra do servidor: todas as estações ativas com carimbo.
+  const concluiu = dados.total_estacoes > 0 && dados.estacoes_concluidas === dados.total_estacoes
 
   return (
     <div className="space-y-6">
@@ -63,15 +65,20 @@ export default function Passaporte() {
           Meu Passaporte da Qualidade
         </p>
         <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
-          {dados.dias_para_comecar > 0 ? 'Falta pouco' : 'Boa jornada'},{' '}
-          {primeiroNome(dados.nome_completo)}!
+          {concluiu
+            ? 'Jornada concluída'
+            : dados.dias_para_comecar > 0
+              ? 'Falta pouco'
+              : 'Boa jornada'}
+          , {primeiroNome(dados.nome_completo)}!
         </h1>
         {dados.dias_para_comecar > 0 && dados.data_inicio && (
           <AvisoDeInicio dias={dados.dias_para_comecar} dataInicio={dados.data_inicio} />
         )}
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base">
-          A cada estação concluída, seu passaporte ganha um carimbo. Complete os{' '}
-          {dados.total_estacoes}!
+          {concluiu
+            ? `Você completou as ${dados.total_estacoes} estações e carimbou o passaporte inteiro!`
+            : `A cada estação concluída, seu passaporte ganha um carimbo. Complete os ${dados.total_estacoes}!`}
         </p>
 
         <div className="mt-5 flex items-center gap-3">
