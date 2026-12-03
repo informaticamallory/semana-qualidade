@@ -11,6 +11,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.comum import SchemaBase
+from app.schemas.usuario import _normalizar_matricula
 
 
 class ColaboradorBase(SchemaBase):
@@ -60,18 +61,25 @@ class ResultadoCarga(BaseModel):
 class EdicaoBase(BaseModel):
     """Correção de uma pessoa da base. Só vai o que mudou.
 
-    A matrícula não muda: errada, desative e inclua de novo pela planilha.
-    Data de nascimento e CPF vêm juntos, porque o código de conferência é
-    calculado dos dois; eles não são gravados nem devolvidos.
+    A matrícula segue a mesma regra do resto do sistema (sem o "00" do
+    crachá antigo) e, se a pessoa já tem conta, muda nela também. Data de
+    nascimento e CPF vêm juntos, porque o código de conferência é calculado
+    dos dois; eles não são gravados nem devolvidos.
     """
 
     model_config = ConfigDict(extra="forbid")
 
+    matricula: str | None = Field(default=None, max_length=32)
     nome_completo: str | None = Field(default=None, min_length=3, max_length=160)
     setor_id: int | None = None
     turno_id: int | None = None
     data_nascimento: date | None = None
     cpf_inicio: str | None = Field(default=None, pattern=r"^\d{5}$")
+
+    @field_validator("matricula")
+    @classmethod
+    def _valida_matricula(cls, valor: str | None) -> str | None:
+        return _normalizar_matricula(valor) if valor is not None else None
 
     @field_validator("nome_completo")
     @classmethod

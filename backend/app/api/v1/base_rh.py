@@ -238,13 +238,27 @@ def _alterar(
 def editar(
     pessoa_id: int, dados: EdicaoBase, db: SessaoDB, autor: UsuarioSuperadmin, ip: IpCliente
 ) -> ColaboradorBase:
-    """Corrige nome, setor, turno ou refaz a conferência (data e CPF).
+    """Corrige matrícula, nome, setor, turno ou refaz a conferência.
 
-    Só a base muda. Quem já criou a senha tem a conta corrigida em Usuários e
-    Permissões; a base não sobrescreve a conta.
+    Nome, setor e turno mudam só na base (a conta se corrige em Usuários e
+    Permissões). A matrícula muda também na conta de quem já se cadastrou.
     """
     pessoa = _pessoa(db, pessoa_id)
-    antes, novos = base_rh.editar(db, pessoa, alteracoes=dados.model_dump(exclude_unset=True))
+    antes, novos, conta = base_rh.editar(
+        db, pessoa, alteracoes=dados.model_dump(exclude_unset=True)
+    )
+    if conta is not None:
+        auditoria.registrar(
+            db,
+            acao="USUARIO_ATUALIZADO",
+            entidade="usuarios",
+            entidade_id=conta.id,
+            usuario_id=autor.id,
+            descricao="Matrícula corrigida pela base do RH.",
+            dados_anteriores={"matricula": antes["matricula"]},
+            dados_novos={"matricula": novos["matricula"]},
+            ip=ip,
+        )
     auditoria.registrar(
         db,
         acao="BASE_RH_EDITADO",

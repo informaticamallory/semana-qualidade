@@ -447,10 +447,17 @@ function BotaoIcone({
   )
 }
 
+/** A mesma regra do servidor (app.core.matricula): só o "00" do crachá antigo sai. */
+function matriculaCanonica(texto: string): string {
+  const limpo = texto.trim().toUpperCase()
+  return /^00\d{4}$/.test(limpo) ? limpo.slice(2) : limpo
+}
+
 /**
- * Corrige uma pessoa da base sem subir a planilha de novo. A matrícula não
- * muda. Data de nascimento e CPF não voltam do servidor (só existe o código
- * de conferência): para refazer a conferência, digita-se os dois de novo.
+ * Corrige uma pessoa da base sem subir a planilha de novo. Se ela já tem
+ * conta, a matrícula muda lá também (o servidor faz as duas juntas). Data de
+ * nascimento e CPF não voltam do servidor (só existe o código de
+ * conferência): para refazer a conferência, digita-se os dois de novo.
  */
 function EditarPessoa({
   pessoa,
@@ -463,6 +470,7 @@ function EditarPessoa({
 }) {
   const setores = useSetores()
   const turnos = useTurnos()
+  const [matricula, setMatricula] = useState(pessoa.matricula)
   const [nome, setNome] = useState(pessoa.nome_completo)
   const [setorId, setSetorId] = useState(pessoa.setor_id ? String(pessoa.setor_id) : '')
   const [turnoId, setTurnoId] = useState(pessoa.turno_id ? String(pessoa.turno_id) : '')
@@ -474,7 +482,12 @@ function EditarPessoa({
   const refazConferencia = nascimento !== '' || cpf !== ''
   const conferenciaCompleta = nascimento !== '' && /^\d{5}$/.test(cpf)
 
+  const matriculaNova = matriculaCanonica(matricula)
+  const mudaMatricula = matriculaNova !== pessoa.matricula
+  const matriculaValida = /^[A-Z0-9]+$/.test(matriculaNova) && matriculaNova.length <= 32
+
   const corpo: Record<string, string | number | null> = {}
+  if (mudaMatricula) corpo.matricula = matriculaNova
   if (nomeLimpo !== pessoa.nome_completo) corpo.nome_completo = nomeLimpo
   if (setorId && Number(setorId) !== pessoa.setor_id) corpo.setor_id = Number(setorId)
   if ((turnoId ? Number(turnoId) : null) !== pessoa.turno_id)
@@ -484,7 +497,11 @@ function EditarPessoa({
     corpo.cpf_inicio = cpf
   }
   const mudou = Object.keys(corpo).length > 0
-  const valido = nomeLimpo.length >= 3 && setorId !== '' && (!refazConferencia || conferenciaCompleta)
+  const valido =
+    matriculaValida &&
+    nomeLimpo.length >= 3 &&
+    setorId !== '' &&
+    (!refazConferencia || conferenciaCompleta)
 
   const salvar = useMutation({
     mutationFn: async () =>
@@ -505,15 +522,33 @@ function EditarPessoa({
         if (valido && mudou) salvar.mutate()
       }}
     >
-      <p className="text-sm text-slate-600">
-        Matrícula <strong className="text-slate-900">{pessoa.matricula}</strong>. A matrícula não
-        muda: se estiver errada, tire a pessoa da base e inclua de novo pela planilha.
-      </p>
-
       {pessoa.conta_criada && (
         <Alerta tipo="info">
-          Esta pessoa já criou a senha. Corrigir aqui muda só a base; o nome, o setor e o turno da
-          conta (que valem no ranking) se corrigem em <strong>Usuários e Permissões</strong>.
+          Esta pessoa já criou a senha. Nome, setor e turno mudam só na base; os da conta (que
+          valem no ranking) se corrigem em <strong>Usuários e Permissões</strong>. A matrícula
+          muda nos dois.
+        </Alerta>
+      )}
+
+      <Campo
+        rotulo="Matrícula"
+        value={matricula}
+        onChange={(evento) => setMatricula(evento.target.value)}
+        maxLength={32}
+        autoComplete="off"
+        required
+        erro={matricula.trim() && !matriculaValida ? 'Só letras e números.' : undefined}
+        auxiliar={
+          mudaMatricula && matriculaValida
+            ? `Passa de ${pessoa.matricula} para ${matriculaNova}.`
+            : 'Como consta no crachá.'
+        }
+      />
+      {mudaMatricula && matriculaValida && pessoa.conta_criada && (
+        <Alerta tipo="erro">
+          A conta dela também passa para a matrícula <strong>{matriculaNova}</strong>: o login
+          com {pessoa.matricula} deixa de funcionar. A senha, os pontos e as respostas continuam.
+          Avise a pessoa.
         </Alerta>
       )}
 

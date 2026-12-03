@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.tempo import agora_utc
 from app.models import BaseColaborador, LogAuditoria, PerfilUsuario
+from tests.conftest import SENHA_PADRAO
 
 URL = "/api/v1/base-rh"
 CABECALHO = "RE;Nome completo;Área/Setor;Turno;Nascimento;CPF"
@@ -343,8 +344,8 @@ def test_correcao_invalida_e_recusada(
     # Data sem CPF (e vice-versa) não refaz a conferência pela metade.
     assert client.patch(url, headers=cabecalho, json={"data_nascimento": "1991-02-03"}).status_code == 422
     assert client.patch(url, headers=cabecalho, json={"cpf_inicio": "98765"}).status_code == 422
-    # A matrícula não se edita.
-    assert client.patch(url, headers=cabecalho, json={"matricula": "0778"}).status_code == 422
+    # Matrícula só com letras e números.
+    assert client.patch(url, headers=cabecalho, json={"matricula": "07-78"}).status_code == 422
     assert client.patch(url, headers=cabecalho, json={"setor_id": None}).status_code == 409
     assert client.patch(url, headers=cabecalho, json={"setor_id": 9999}).status_code == 404
     assert client.patch(url, headers=cabecalho, json={"nome_completo": "Ana Souza"}).status_code == 409
@@ -371,3 +372,68 @@ def test_so_o_superadmin_corrige_e_a_conta_nao_muda(
     db.expire_all()
     # A base não sobrescreve a conta já criada.
     assert db.get(type(conta), conta.id).nome_completo == "Ana Souza"
+
+def test_corrige_a_matricula_de_quem_nao_tem_conta(
+    client: TestClient, criar_usuario, autenticar, db: Session, na_base_rh
+) -> None:
+    cabecalho = admin(criar_usuario, autenticar)
+    na_base_rh("0777", "Ana Souza")
+    pessoa = db.query(BaseColaborador).filter_by(matricula="0777").one()
+
+    # Digitada com o "00" do crachá antigo, grava sem ele.
+    resposta = client.patch(f"{URL}/{pessoa.id}", headers=cabecalho, json={"matricula": "005935"})
+
+    assert resposta.status_code == 200, resposta.text
+    assert resposta.json()["matricula"] == "5935"
+    assert identificar(client, "5935", "1990-05-17", "12345").status_code == 200
+    assert identificar(client, "0777", "1990-05-17", "12345").status_code == 409
+    registro = db.query(LogAuditoria).filter_by(acao="BASE_RH_EDITADO").one()
+    assert registro.dados_anteriores == {"matricula": "0777"}
+    assert registro.dados_novos == {"matricula": "5935"}
+
+
+def test_matricula_muda_junto_na_conta_de_quem_ja_se_cadastrou(
+    client: TestClient, criar_usuario, autenticar, db: Session, na_base_rh
+) -> None:
+    """Base e conta se ligam pela matrícula: mudar só a base abriria uma segunda conta."""
+    cabecalho = admin(criar_usuario, autenticar)
+    na_base_rh("0777", "Ana Souza")
+    conta = criar_usuario(matricula="0777", nome="Ana Souza")
+    pessoa = db.query(BaseColaborador).filter_by(matricula="0777").one()
+
+    resposta = client.patch(f"{URL}/{pessoa.id}", headers=cabecalho, json={"matricula": "5935"})
+
+    assert resposta.status_code == 200, resposta.text
+    assert resposta.json()["conta_criada"] is True
+    db.expire_all()
+    assert db.get(type(conta), conta.id).matricula == "5935"
+    assert autenticar("5935")
+    assert client.post(
+        "/api/v1/auth/login", json={"matricula": "0777", "senha": SENHA_PADRAO}
+    ).status_code == 401
+    # Volta ao primeiro acesso com a matrícula nova: já tem conta, só pede a senha.
+    assert identificar(client, "5935", "1990-05-17", "12345").json()["etapa"] == "INFORMAR_SENHA"
+    registro = db.query(LogAuditoria).filter_by(acao="USUARIO_ATUALIZADO").one()
+    assert (registro.entidade_id, registro.dados_novos) == (conta.id, {"matricula": "5935"})
+
+
+def test_matricula_de_outra_pessoa_ou_de_superadmin_e_recusada(
+    client: TestClient, criar_usuario, autenticar, db: Session, na_base_rh
+) -> None:
+    cabecalho = admin(criar_usuario, autenticar)
+    na_base_rh("0777", "Ana Souza")
+    na_base_rh("0888", "Bruno Lima")
+    criar_usuario(matricula="0999", nome="Carla sem base")
+    ana = db.query(BaseColaborador).filter_by(matricula="0777").one()
+    url = f"{URL}/{ana.id}"
+
+    assert client.patch(url, headers=cabecalho, json={"matricula": "0888"}).status_code == 409
+    assert client.patch(url, headers=cabecalho, json={"matricula": "0999"}).status_code == 409
+
+    na_base_rh("ADM001", "Superadmin")
+    do_admin = db.query(BaseColaborador).filter_by(matricula="ADM001").one()
+    negado = client.patch(f"{URL}/{do_admin.id}", headers=cabecalho, json={"matricula": "1234"})
+    assert negado.status_code == 409
+    db.expire_all()
+    assert db.get(BaseColaborador, ana.id).matricula == "0777"
+    assert db.query(LogAuditoria).filter_by(acao="BASE_RH_EDITADO").count() == 0

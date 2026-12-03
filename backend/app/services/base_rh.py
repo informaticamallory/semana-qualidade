@@ -31,7 +31,9 @@ from app.core.matricula import canonica
 from app.core.seguranca import conferir_verificador, gerar_verificador
 from app.core.tempo import agora_utc, garantir_utc
 from app.models.base_rh import BaseColaborador, TentativaIdentificacao
+from app.models.enums import PerfilUsuario
 from app.models.organizacao import Setor, Turno
+from app.models.usuario import Usuario
 from app.schemas.usuario import _normalizar_matricula
 
 ERRO_NAO_CONFERE = (
@@ -509,15 +511,36 @@ def editar(
     pessoa: BaseColaborador,
     *,
     alteracoes: dict[str, object],
-) -> tuple[dict[str, object], dict[str, object]]:
-    """Corrige nome, setor, turno ou a conferência de uma pessoa da base.
+) -> tuple[dict[str, object], dict[str, object], Usuario | None]:
+    """Corrige matrícula, nome, setor, turno ou a conferência de uma pessoa.
 
     Devolve o antes e o depois para a auditoria — sem data nem CPF: quando a
     conferência é refeita, o registro diz só que ela foi redefinida. Refazer
     a conferência também zera as tentativas erradas, como faz a carga.
 
-    Não mexe na conta de quem já criou a senha: essa se corrige em Usuários.
+    Nome, setor e turno mudam só na base (a conta se corrige em Usuários). A
+    matrícula é diferente: base e conta se ligam por ela, então a conta de
+    quem já se cadastrou muda junto — senão a pessoa poderia criar uma
+    segunda conta com a matrícula nova. Essa conta é devolvida para a
+    auditoria. A conta de um Superadmin não muda por aqui.
     """
+    conta: Usuario | None = None
+    nova_matricula = alteracoes.get("matricula")
+    if isinstance(nova_matricula, str) and nova_matricula != pessoa.matricula:
+        if db.scalar(
+            select(BaseColaborador.id).where(BaseColaborador.matricula == nova_matricula)
+        ):
+            raise Conflito(f"A matrícula {nova_matricula} já está na base, em outra pessoa.")
+        if db.scalar(select(Usuario.id).where(Usuario.matricula == nova_matricula)):
+            raise Conflito(f"Já existe uma conta com a matrícula {nova_matricula}.")
+        conta = db.scalar(select(Usuario).where(Usuario.matricula == pessoa.matricula))
+        if conta is not None and conta.perfil is PerfilUsuario.ADMIN:
+            raise Conflito(
+                "Esta matrícula é de um Superadmin; a matrícula dele não muda por aqui."
+            )
+    else:
+        nova_matricula = None
+
     if "setor_id" in alteracoes:
         if alteracoes["setor_id"] is None:
             raise Conflito("Escolha o setor: toda pessoa da base tem um.")
@@ -528,6 +551,13 @@ def editar(
 
     antes: dict[str, object] = {}
     novos: dict[str, object] = {}
+    if nova_matricula is not None:
+        antes["matricula"] = pessoa.matricula
+        novos["matricula"] = nova_matricula
+        pessoa.matricula = nova_matricula
+        if conta is not None:
+            conta.matricula = nova_matricula
+            novos["conta_atualizada"] = True
     for campo in ("nome_completo", "setor_id", "turno_id"):
         if campo in alteracoes and alteracoes[campo] != getattr(pessoa, campo):
             antes[campo] = getattr(pessoa, campo)
@@ -548,7 +578,7 @@ def editar(
         raise Conflito("Nada mudou.")
     pessoa.atualizado_em = agora_utc()
     db.flush()
-    return antes, novos
+    return antes, novos, conta
 
 
 # --------------------------------------------------------------------------
