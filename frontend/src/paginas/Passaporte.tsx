@@ -2,7 +2,6 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import axios from 'axios'
 import { Award, CalendarClock, Download, Gift, Rocket } from 'lucide-react'
 import { Carimbo, CarimboVazio } from '@/componentes/Carimbos'
-import { LogoTema } from '@/componentes/Marca'
 import { Alerta, Botao, Carregando, Cartao } from '@/componentes/ui'
 import { api, mensagemDeErro, urlArquivo } from '@/lib/api'
 import { formatarData, formatarPontos, primeiroNome } from '@/lib/formato'
@@ -188,30 +187,20 @@ function AvisoDeInicio({ dias, dataInicio }: { dias: number; dataInicio: string 
 // --------------------------------------------------------------------------
 // Capa
 // --------------------------------------------------------------------------
+/**
+ * A arte da capa aprovada pela Qualidade: borda dourada dupla, guilhoché,
+ * foguete do tema, o símbolo de passaporte eletrônico e a marca Mallory.
+ * Cantos transparentes, então a sombra acompanha o arredondado.
+ */
 function Capa() {
   return (
-    <div className="rounded-2xl bg-azul-900 p-2 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.6)] ring-1 ring-white/10">
-      <div className="flex h-full flex-col items-center rounded-xl border border-papel-dourado/70 px-4 py-6 text-center">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-papel-dourado">
-          Semana da Qualidade · 2026
-        </p>
-        <span className="mt-2 h-px w-10 bg-papel-dourado/70" aria-hidden />
-        <LogoTema className="mt-4 h-auto max-h-40 max-w-full" />
-        <p className="mt-4 font-titulo text-2xl font-bold uppercase tracking-[0.18em] text-papel-dourado sm:text-3xl">
-          Passaporte
-        </p>
-        <p className="font-titulo text-xs uppercase tracking-[0.4em] text-papel-dourado/90">
-          da Qualidade
-        </p>
-        <img
-          src="/marca/mallory.jpg"
-          alt="Mallory"
-          width={700}
-          height={119}
-          className="mt-6 h-5 w-auto"
-        />
-      </div>
-    </div>
+    <img
+      src="/marca/passaporte-capa.webp"
+      alt="Passaporte da Qualidade · Semana da Qualidade 2026 · Mallory"
+      width={900}
+      height={1282}
+      className="mx-auto h-auto w-full max-w-sm self-start drop-shadow-[0_18px_24px_rgb(0_0_0/0.45)] lg:max-w-none"
+    />
   )
 }
 
