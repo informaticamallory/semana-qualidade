@@ -13,9 +13,10 @@ from app.core import armazenamento
 from app.core.erros import Conflito
 from app.core.tempo import agora_utc
 from app.models.campanha import Campanha
-from app.models.enums import StatusConteudo, TipoQuestao
+from app.models.enums import PerfilUsuario, StatusConteudo, TipoQuestao
 from app.models.questao import Alternativa, Questao, RegiaoInterativa
 from app.models.resposta import Resposta
+from app.models.usuario import Usuario
 from app.schemas.comum import Mensagem
 from app.schemas.jornada import (
     EnvioResposta,
@@ -55,15 +56,19 @@ CampanhaGerida = Annotated[Campanha, Depends(campanha_do_gestor)]
 # Montagem das respostas
 # --------------------------------------------------------------------------
 def _contar_respostas(db: SessaoDB, questao: Questao) -> int:
-    """Respostas de participantes; as do gestor no modo colaborador não contam.
+    """Respostas recebidas; as do gestor no modo colaborador não contam.
 
-    É só o número da tela: a proteção contra excluir pergunta respondida usa
-    ``servico.tem_respostas``, que vê todas.
+    Na campanha real, só as de perfil participante (o gestor no modo
+    colaborador fica fora). Na de teste quem joga é a gestão, então contam
+    todas. É só o número da tela: a proteção contra excluir pergunta
+    respondida usa ``servico.tem_respostas``, que vê todas.
     """
-    consulta = select(func.count(Resposta.id)).where(
-        Resposta.questao_id == questao.id,
-        Resposta.usuario_id.in_(campanhas.ids_participantes(questao.campanha_id)),
-    )
+    consulta = select(func.count(Resposta.id)).where(Resposta.questao_id == questao.id)
+    campanha = db.get(Campanha, questao.campanha_id)
+    if campanha is not None and not campanha.eh_teste:
+        consulta = consulta.join(Usuario, Usuario.id == Resposta.usuario_id).where(
+            Usuario.perfil == PerfilUsuario.COLABORADOR
+        )
     return db.scalar(consulta) or 0
 
 
