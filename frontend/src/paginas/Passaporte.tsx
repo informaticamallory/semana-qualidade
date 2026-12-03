@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import axios from 'axios'
 import { Award, CalendarClock, Download, Gift, Rocket } from 'lucide-react'
 import { Carimbo, CarimboVazio } from '@/componentes/Carimbos'
+import { Guilloche } from '@/componentes/Guilloche'
 import { Alerta, Botao, Carregando, Cartao } from '@/componentes/ui'
 import { api, mensagemDeErro, urlArquivo } from '@/lib/api'
 import { formatarData, formatarPontos, primeiroNome } from '@/lib/formato'
@@ -250,60 +251,79 @@ function PaginaIdentificacao({ dados }: { dados: PassaporteDados }) {
         />
       </div>
 
-      <div className="grid gap-4 p-4 sm:grid-cols-[auto_1fr] sm:p-5">
-        <div className="flex flex-col items-center gap-1.5">
-          <div className="flex h-28 w-24 items-center justify-center overflow-hidden rounded-lg border border-papel-marinho/30 bg-white/60">
-            {dados.foto_url ? (
-              // A API devolve o caminho relativo da foto assinada; sem a base
-              // da API, o navegador buscaria a imagem no servidor do front.
-              <img
-                src={urlArquivo(dados.foto_url) ?? undefined}
-                alt={`Foto de ${dados.nome_completo}`}
-                className="h-full w-full object-cover"
+      {/* O fundo de segurança cobre dados e assinatura; a linha de máquina,
+          mais clara, fica lisa como no modelo. */}
+      <div className="relative">
+        <Guilloche centroX={62} />
+        <div className="relative grid gap-4 p-4 sm:grid-cols-[auto_1fr] sm:p-5">
+          <div className="flex flex-col items-center gap-1.5">
+            <div className="relative flex h-28 w-24 items-center justify-center overflow-hidden rounded-lg border border-papel-marinho/30 bg-white/60">
+              {/* Guilhoché laranja da moldura: só aparece enquanto não há foto. */}
+              <Guilloche
+                className="text-papel-tinta"
+                rx={40}
+                ry={19}
+                elipses={28}
+                amplitude={3.5}
+                periodo={38}
+                opacidade={0.2}
               />
-            ) : (
-              <Rocket className="h-12 w-12 text-papel-tinta" strokeWidth={1.6} aria-hidden />
-            )}
+              {dados.foto_url ? (
+                // A API devolve o caminho relativo da foto assinada; sem a base
+                // da API, o navegador buscaria a imagem no servidor do front.
+                <img
+                  src={urlArquivo(dados.foto_url) ?? undefined}
+                  alt={`Foto de ${dados.nome_completo}`}
+                  className="relative h-full w-full object-cover"
+                />
+              ) : (
+                <Rocket
+                  className="relative h-12 w-12 text-papel-tinta"
+                  strokeWidth={1.6}
+                  aria-hidden
+                />
+              )}
+            </div>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-papel-marinho/60">
+              Tripulante{dados.turno ? ` · ${dados.turno}` : ''}
+            </p>
           </div>
-          <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-papel-marinho/60">
-            Tripulante{dados.turno ? ` · ${dados.turno}` : ''}
-          </p>
-        </div>
 
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
-          <Campo rotulo="Tipo" valor="P" />
-          <Campo rotulo="Código" valor="SDQ26" />
-          <div className="col-span-2">
-            <Campo rotulo="Passaporte nº" valor={`SDQ26-${dados.matricula}`} />
-          </div>
-          <div className="col-span-2">
-            <Campo rotulo="Nome completo" valor={dados.nome_completo} />
-          </div>
-          <Campo rotulo="RE" valor={dados.matricula} />
-          <Campo rotulo="Turno" valor={dados.turno ?? '—'} />
-          <div className="col-span-2">
-            <Campo rotulo="Área / setor" valor={dados.setor ?? '—'} />
-          </div>
-          <Campo
-            rotulo="Emissão"
-            valor={dados.iniciado_em ? formatarData(dados.iniciado_em) : '—'}
-          />
-          <Campo rotulo="Validade" valor="Por toda a jornada" />
-          <div className="col-span-2">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+            <Campo rotulo="Tipo" valor="P" />
+            <Campo rotulo="Código" valor="SDQ26" />
+            <div className="col-span-2">
+              <Campo rotulo="Passaporte nº" valor={`SDQ26-${dados.matricula}`} />
+            </div>
+            <div className="col-span-2">
+              <Campo rotulo="Nome completo" valor={dados.nome_completo} />
+            </div>
+            <Campo rotulo="RE" valor={dados.matricula} />
+            <Campo rotulo="Turno" valor={dados.turno ?? '—'} />
+            <div className="col-span-2">
+              <Campo rotulo="Área / setor" valor={dados.setor ?? '—'} />
+            </div>
             <Campo
-              rotulo="Destino"
-              valor={dados.tema ?? 'Qualidade: impulsionando o desempenho'}
+              rotulo="Emissão"
+              valor={dados.iniciado_em ? formatarData(dados.iniciado_em) : '—'}
             />
+            <Campo rotulo="Validade" valor="Por toda a jornada" />
+            <div className="col-span-2">
+              <Campo
+                rotulo="Destino"
+                valor={dados.tema ?? 'Qualidade: impulsionando o desempenho'}
+              />
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="px-4 pb-3 sm:px-5">
-        <p className="truncate font-assinatura text-2xl leading-none text-papel-marinho">
-          {dados.nome_completo}
-        </p>
-        <div className="mt-1 border-t border-papel-marinho/40 pt-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-papel-marinho/55">
-          Assinatura do titular
+        <div className="relative px-4 pb-3 sm:px-5">
+          <p className="truncate font-assinatura text-2xl leading-none text-papel-marinho">
+            {dados.nome_completo}
+          </p>
+          <div className="mt-1 border-t border-papel-marinho/40 pt-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-papel-marinho/55">
+            Assinatura do titular
+          </div>
         </div>
       </div>
 
@@ -326,8 +346,9 @@ function PaginaIdentificacao({ dados }: { dados: PassaporteDados }) {
 // --------------------------------------------------------------------------
 function PaginaCarimbos({ dados }: { dados: PassaporteDados }) {
   return (
-    <div className="mt-5 rounded-2xl bg-papel p-4 text-papel-marinho shadow-[0_18px_40px_-18px_rgb(0_0_0/0.6)] sm:p-6">
-      <div className="flex items-center justify-between border-b border-papel-marinho/15 pb-2">
+    <div className="relative mt-5 overflow-hidden rounded-2xl bg-papel p-4 text-papel-marinho shadow-[0_18px_40px_-18px_rgb(0_0_0/0.6)] sm:p-6">
+      <Guilloche centroX={40} opacidade={0.06} />
+      <div className="relative flex items-center justify-between border-b border-papel-marinho/15 pb-2">
         <h2 className="font-sans text-[11px] font-semibold uppercase tracking-[0.25em]">
           Carimbos da jornada
         </h2>
@@ -336,7 +357,7 @@ function PaginaCarimbos({ dados }: { dados: PassaporteDados }) {
         </span>
       </div>
 
-      <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
+      <ul className="relative mt-4 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
         {dados.estacoes.map((estacao) => {
           const concluida = estacao.status === 'CONCLUIDA'
           return (

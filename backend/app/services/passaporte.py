@@ -18,11 +18,12 @@ com as fontes do sistema.
 from __future__ import annotations
 
 import io
+import math
 import unicodedata
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from app.core.armazenamento import caminho_absoluto
 
@@ -244,6 +245,67 @@ def _circulo_tracejado(
         desenho.arc(caixa, inicio, inicio + 6, fill=cor, width=3)
 
 
+def _guilloche(
+    imagem: Image.Image,
+    caixa: tuple[int, int, int, int],
+    cor: tuple[int, int, int],
+    *,
+    centro_x: float = 0.5,
+    rx: float,
+    ry: float,
+    elipses: int = 40,
+    ondas: int = 9,
+    amplitude: float,
+    periodo: float,
+    opacidade: float = 0.07,
+    raio_canto: int = 0,
+) -> None:
+    """Fundo de segurança das páginas, como no modelo e na tela do passaporte.
+
+    Uma rosácea de elipses giradas juntas meia volta e linhas onduladas de cima
+    a baixo, em traço fino e quase transparente. É desenhado em escala dupla e
+    reduzido, para o traço sair liso; ``centro_x`` é a posição da rosácea na
+    largura da caixa (0 a 1).
+    """
+    escala = 2
+    largura, altura = caixa[2] - caixa[0], caixa[3] - caixa[1]
+    mascara = Image.new("L", (largura * escala, altura * escala), 0)
+    traco = ImageDraw.Draw(mascara)
+
+    cx, cy = largura * centro_x * escala, altura / 2 * escala
+    for indice in range(elipses):
+        angulo = math.pi * indice / elipses
+        cos_a, sen_a = math.cos(angulo), math.sin(angulo)
+        pontos = []
+        for passo in range(121):
+            t = 2 * math.pi * passo / 120
+            x, y = rx * math.cos(t), ry * math.sin(t)
+            pontos.append(
+                (cx + (x * cos_a - y * sen_a) * escala, cy + (x * sen_a + y * cos_a) * escala)
+            )
+        traco.line(pontos, fill=255, width=escala)
+
+    for linha in range(ondas):
+        base = altura * (linha + 0.5) / ondas
+        fase = linha * 1.3
+        pontos = [
+            (x * escala, (base + amplitude * math.sin(2 * math.pi * x / periodo + fase)) * escala)
+            for x in range(0, largura + 6, 5)
+        ]
+        traco.line(pontos, fill=255, width=escala)
+
+    mascara = mascara.resize((largura, altura), Image.Resampling.LANCZOS)
+    mascara = mascara.point(lambda valor: round(valor * opacidade))
+    if raio_canto:
+        # Nada de traço fora do papel nos cantos arredondados.
+        recorte = Image.new("L", (largura, altura), 0)
+        ImageDraw.Draw(recorte).rounded_rectangle(
+            (0, 0, largura - 1, altura - 1), radius=raio_canto, fill=255
+        )
+        mascara = ImageChops.multiply(mascara, recorte)
+    imagem.paste(Image.new("RGB", (largura, altura), cor), caixa[:2], mascara)
+
+
 def _carimbo(atitude: str) -> Image.Image | None:
     arquivo = PASTA_CARIMBOS / f"{atitude.lower()}.png"
     if not arquivo.is_file():
@@ -345,9 +407,33 @@ def gerar(dados: dict) -> bytes:
         anchor="rm",
     )
 
+    # Fundo de segurança sob dados e assinatura; a linha de máquina fica lisa.
+    _guilloche(
+        imagem,
+        (margem, topo + 58, LARGURA - margem, topo + 400),
+        MARINHO,
+        centro_x=0.62,
+        rx=300,
+        ry=160,
+        amplitude=10,
+        periodo=330,
+    )
+
     caixa_foto = (margem + 28, topo + 86, margem + 28 + 170, topo + 86 + 210)
     if not _colar_foto(imagem, dados.get("_foto_path"), caixa_foto):
         desenho.rectangle(caixa_foto, fill=(255, 252, 245))
+        # Sem foto, a moldura ganha o guilhoché laranja do modelo.
+        _guilloche(
+            imagem,
+            caixa_foto,
+            LARANJA,
+            rx=70,
+            ry=34,
+            elipses=28,
+            amplitude=6,
+            periodo=62,
+            opacidade=0.2,
+        )
         iniciais = "".join(parte[0] for parte in dados["nome_completo"].split()[:2]).upper()
         desenho.text(
             ((caixa_foto[0] + caixa_foto[2]) // 2, (caixa_foto[1] + caixa_foto[3]) // 2),
@@ -430,6 +516,18 @@ def gerar(dados: dict) -> bytes:
     altura_pagina = 430
     desenho.rounded_rectangle(
         (margem, topo, LARGURA - margem, topo + altura_pagina), radius=22, fill=PAPEL
+    )
+    _guilloche(
+        imagem,
+        (margem, topo, LARGURA - margem, topo + altura_pagina),
+        MARINHO,
+        centro_x=0.4,
+        rx=330,
+        ry=176,
+        amplitude=10,
+        periodo=330,
+        opacidade=0.06,
+        raio_canto=22,
     )
     desenho.text(
         (margem + 28, topo + 34),
