@@ -29,7 +29,7 @@ def preparar(db: Session, client: TestClient, criar_usuario, criar_campanha, aut
     """Campanha real publicada, que só começa daqui a cinco dias."""
     criar_usuario(matricula="SGQ001", nome="Gestora", perfil=PerfilUsuario.SGQ)
     criar_usuario(matricula="ADM001", nome="Admin", perfil=PerfilUsuario.ADMIN)
-    criar_usuario(matricula="000123", nome="Colaborador")
+    criar_usuario(matricula="0123", nome="Colaborador")
     gestor = db.query(campanhas.Usuario).filter_by(matricula="SGQ001").one()
     real = criar_campanha(gestor, estacoes=2, inicio=hoje_local() + timedelta(days=5))
     for ordem in (1, 2):
@@ -134,7 +134,7 @@ def test_colaborador_nunca_ve_nem_joga_o_teste(
 ) -> None:
     real = preparar(db, client, criar_usuario, criar_campanha, autenticar)
     teste_id = criar_teste(client, real.id, autenticar("SGQ001")).json()["id"]
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     minha = client.get("/api/v1/jornada/minha", headers=cabecalho)
     assert minha.status_code == 200
@@ -144,7 +144,7 @@ def test_colaborador_nunca_ve_nem_joga_o_teste(
     assert recusada.status_code == 404
 
     # Primeiro acesso e sincronização também não o colocam no teste.
-    colaborador = db.query(campanhas.Usuario).filter_by(matricula="000123").one()
+    colaborador = db.query(campanhas.Usuario).filter_by(matricula="0123").one()
     inscrever_nas_campanhas_publicadas(db, colaborador)
     sincronizada = client.post(
         f"/api/v1/campanhas/{teste_id}/inscricoes/sincronizar", headers=autenticar("SGQ001")
@@ -226,7 +226,7 @@ def test_so_a_gestao_cria_o_teste(
 ) -> None:
     real = preparar(db, client, criar_usuario, criar_campanha, autenticar)
 
-    assert criar_teste(client, real.id, autenticar("000123")).status_code == 403
+    assert criar_teste(client, real.id, autenticar("0123")).status_code == 403
     assert db.query(Campanha).filter_by(eh_teste=True).count() == 0
 
 

@@ -70,8 +70,8 @@ def test_imagem_assinada_mantem_o_proprio_cache_control(
     já definiu o seu mantém. Sem isso, cada avatar seria rebaixado a cada
     renderização do ranking.
     """
-    criar_usuario(matricula="000123")
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123")
+    cabecalho = autenticar("0123")
 
     envio = enviar_foto(client, cabecalho, imagem_png())
     assert envio.status_code == 201, envio.text

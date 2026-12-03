@@ -17,7 +17,7 @@ from tests.test_respostas import adicionar_questao, estacao_de, id_correta, publ
 
 def preparar(client, criar_usuario, criar_campanha, autenticar, db, *, estacoes=1):
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123", nome="Ana Souza")
+    criar_usuario(matricula="0123", nome="Ana Souza")
     campanha = criar_campanha(
         gestor, estacoes=estacoes, hora_local=0, inicio=hoje_local() - timedelta(days=estacoes)
     )
@@ -41,7 +41,7 @@ def test_comecar_abre_uma_unica_partida(
 ) -> None:
     campanha, _ = preparar(client, criar_usuario, criar_campanha, autenticar, db)
     estacao = estacao_de(db, campanha.id)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     antes = client.get(f"/api/v1/jornada/estacoes/{estacao.id}", headers=cabecalho).json()
     assert antes["partida"] is None
@@ -61,14 +61,14 @@ def test_nao_comeca_estacao_ainda_fechada(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=2, hora_local=0)
     for ordem in (1, 2):
         adicionar_questao(db, campanha.id, estacao_de(db, campanha.id, ordem).id)
     publicar(client, campanha.id, autenticar("SGQ001"))
     amanha = estacao_de(db, campanha.id, 2)
 
-    resposta = comecar(client, amanha.id, autenticar("000123"))
+    resposta = comecar(client, amanha.id, autenticar("0123"))
 
     assert resposta.status_code in (403, 409)
     assert db.query(Partida).count() == 0
@@ -91,7 +91,7 @@ def test_responder_sem_comecar_abre_e_encerra_a_partida(
 
     envio = client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"conteudo": {"alternativa_id": id_correta(db, questao.id)}},
     )
 
@@ -108,12 +108,12 @@ def test_partida_comecada_conta_no_desempate(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     # Criado antes da publicação, para entrar inscrito na campanha.
-    bruno = criar_usuario(matricula="000124", nome="Bruno Lima")
+    bruno = criar_usuario(matricula="0124", nome="Bruno Lima")
     campanha, _ = preparar(client, criar_usuario, criar_campanha, autenticar, db, estacoes=2)
-    ana = db.query(Usuario).filter_by(matricula="000123").one()
+    ana = db.query(Usuario).filter_by(matricula="0123").one()
 
     # Ana começou a estação 2 e fechou a página: a estação já conta para ela.
-    comecar(client, estacao_de(db, campanha.id, 2).id, autenticar("000123"))
+    comecar(client, estacao_de(db, campanha.id, 2).id, autenticar("0123"))
     lancar(db, campanha.id, ana.id, "40.00")
     lancar(db, campanha.id, bruno.id, "40.00")
 
@@ -127,7 +127,7 @@ def test_quem_so_comecou_conta_como_iniciou(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha, _ = preparar(client, criar_usuario, criar_campanha, autenticar, db)
-    comecar(client, estacao_de(db, campanha.id).id, autenticar("000123"))
+    comecar(client, estacao_de(db, campanha.id).id, autenticar("0123"))
 
     [linha] = servico_relatorios.participacao(db, db.get(Campanha, campanha.id))
 
@@ -155,7 +155,7 @@ def test_alternativas_embaralhadas_por_pessoa_e_estaveis(
     questao = _questao_com_alternativas(
         db, campanha.id, estacao.id, embaralhar_alternativas=True
     )
-    matriculas = [f"00090{numero}" for numero in range(6)]
+    matriculas = [f"090{numero}" for numero in range(6)]
     for matricula in matriculas:
         criar_usuario(matricula=matricula)
     publicar(client, campanha.id, autenticar("SGQ001"))
@@ -180,7 +180,7 @@ def test_estilo_fato_ou_achismo_chega_a_tela(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
     adicionar_questao(db, campanha.id, estacao.id, config={"estilo": "fato_ou_achismo"})
@@ -188,7 +188,7 @@ def test_estilo_fato_ou_achismo_chega_a_tela(
     publicar(client, campanha.id, autenticar("SGQ001"))
 
     corpo = client.get(
-        f"/api/v1/jornada/estacoes/{estacao.id}", headers=autenticar("000123")
+        f"/api/v1/jornada/estacoes/{estacao.id}", headers=autenticar("0123")
     ).json()
 
     estilos = sorted(str(item["questao"]["estilo"]) for item in corpo["itens"])
@@ -212,7 +212,7 @@ def test_grupo_embaralha_so_dentro_do_grupo(
     for ordem, questao in enumerate([*fase1, caso], start=1):
         db.query(Questao).filter_by(id=questao.id).update({"ordem": ordem})
     db.commit()
-    matriculas = [f"00080{numero}" for numero in range(5)]
+    matriculas = [f"080{numero}" for numero in range(5)]
     for matricula in matriculas:
         criar_usuario(matricula=matricula)
     publicar(client, campanha.id, autenticar("SGQ001"))

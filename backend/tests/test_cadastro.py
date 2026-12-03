@@ -32,7 +32,7 @@ CPF_INICIO = "12345"
 
 
 def identificacao(**ajustes) -> dict:
-    corpo = {"matricula": "000777", "data_nascimento": NASCIMENTO_TESTE, "cpf_inicio": "12345"}
+    corpo = {"matricula": "0777", "data_nascimento": NASCIMENTO_TESTE, "cpf_inicio": "12345"}
     corpo.update(ajustes)
     return corpo
 
@@ -106,10 +106,10 @@ def test_dados_errados_recebem_a_mesma_mensagem(client: TestClient, na_base_rh) 
 
     tentativas = [
         identificar(client, data_nascimento="1991-05-17"),
-        identificar(client, matricula="000888", cpf_inicio="12345"),
+        identificar(client, matricula="0888", cpf_inicio="12345"),
     ]
-    na_base_rh("000999", "Bruno Lima")
-    tentativas.append(identificar(client, matricula="000999", cpf_inicio="54321"))
+    na_base_rh("0999", "Bruno Lima")
+    tentativas.append(identificar(client, matricula="0999", cpf_inicio="54321"))
 
     for resposta in tentativas:
         assert resposta.status_code == 409
@@ -162,8 +162,8 @@ def test_tentativas_erradas_bloqueiam_o_aparelho(
     monkeypatch.setattr(settings, "cadastro_max_tentativas_ip", 2)
     na_base_rh()
 
-    identificar(client, matricula="000801")
-    identificar(client, matricula="000802")
+    identificar(client, matricula="0801")
+    identificar(client, matricula="0802")
     resposta = identificar(client)
 
     assert resposta.status_code == 429
@@ -186,7 +186,7 @@ def test_matricula_com_senha_segue_para_informar_senha(
     client: TestClient, criar_usuario, na_base_rh
 ) -> None:
     na_base_rh()
-    criar_usuario(matricula="000777", nome="Ana Souza")
+    criar_usuario(matricula="0777", nome="Ana Souza")
 
     corpo = identificar(client).json()
 
@@ -195,9 +195,25 @@ def test_matricula_com_senha_segue_para_informar_senha(
     assert corpo["dados"] is None
 
 
+def test_prefixo_00_do_cracha_antigo_nao_cria_segunda_conta(
+    client: TestClient, db: Session, na_base_rh
+) -> None:
+    """Base com "000777" ou "0777", digitado de um jeito ou de outro: uma pessoa só."""
+    na_base_rh("000777")
+    assert db.query(BaseColaborador).one().matricula == "0777"
+
+    ficha = identificar(client, matricula="000777").json()["ficha"]
+    assert criar_senha(client, ficha).status_code == 201
+
+    # Volta digitando sem o "00": já tem conta, então só pede a senha.
+    assert identificar(client, matricula="0777").json()["etapa"] == "INFORMAR_SENHA"
+    assert identificar(client, matricula="000777").json()["etapa"] == "INFORMAR_SENHA"
+    assert db.query(Usuario).filter_by(matricula="0777").count() == 1
+
+
 def test_cadastro_desativado_e_recusado(client: TestClient, criar_usuario, na_base_rh) -> None:
     na_base_rh()
-    criar_usuario(matricula="000777", nome="Ana Souza", ativo=False)
+    criar_usuario(matricula="0777", nome="Ana Souza", ativo=False)
 
     resposta = identificar(client)
 
@@ -209,7 +225,7 @@ def test_campos_antigos_do_cadastro_sao_recusados(client: TestClient) -> None:
     """Nome e setor digitados não substituem mais a conferência do RH."""
     resposta = client.post(
         "/api/v1/auth/identificar",
-        json={"nome_completo": "Ana Souza", "matricula": "000777", "setor_id": 1, "turno_id": 1},
+        json={"nome_completo": "Ana Souza", "matricula": "0777", "setor_id": 1, "turno_id": 1},
     )
 
     assert resposta.status_code == 422
@@ -228,14 +244,14 @@ def test_cadastro_novo_usa_os_dados_da_base_e_ja_entra(
 
     assert resposta.status_code == 201, resposta.text
     assert resposta.json()["access_token"]
-    usuario = db.query(Usuario).filter_by(matricula="000777").one()
+    usuario = db.query(Usuario).filter_by(matricula="0777").one()
     assert usuario.nome_completo == "Ana Souza"
     assert usuario.setor.nome == "Produção"
     assert usuario.turno.nome == "1o Turno"
     assert usuario.perfil is PerfilUsuario.COLABORADOR
 
     # A senha é o início do CPF, e uma notificação sugere trocar.
-    login = client.post("/api/v1/auth/login", json={"matricula": "000777", "senha": CPF_INICIO})
+    login = client.post("/api/v1/auth/login", json={"matricula": "0777", "senha": CPF_INICIO})
     assert login.status_code == 200
     aviso = db.query(Notificacao).filter_by(usuario_id=usuario.id).one()
     assert aviso.tipo is TipoNotificacao.SEGURANCA_CONTA
@@ -257,7 +273,7 @@ def test_sem_turno_na_base_a_pessoa_escolhe(
 
     com_escolha = criar_senha(client, corpo["ficha"], turno_id=segundo.id)
     assert com_escolha.status_code == 201, com_escolha.text
-    assert db.query(Usuario).filter_by(matricula="000777").one().turno_id == segundo.id
+    assert db.query(Usuario).filter_by(matricula="0777").one().turno_id == segundo.id
 
 
 def test_pessoa_sempre_escolhe_o_turno_mesmo_com_ele_na_base(
@@ -273,7 +289,7 @@ def test_pessoa_sempre_escolhe_o_turno_mesmo_com_ele_na_base(
     assert sem_escolha.status_code == 409
     criar_senha(client, corpo["ficha"], turno_id=outro.id)
 
-    usuario = db.query(Usuario).filter_by(matricula="000777").one()
+    usuario = db.query(Usuario).filter_by(matricula="0777").one()
     assert usuario.turno.nome == "3o Turno"
 
 
@@ -286,7 +302,7 @@ def test_ficha_alterada_e_recusada(client: TestClient, db: Session, na_base_rh) 
     resposta = criar_senha(client, alterada)
 
     assert resposta.status_code == 409
-    assert db.query(Usuario).filter_by(matricula="000777").count() == 0
+    assert db.query(Usuario).filter_by(matricula="0777").count() == 0
 
 
 def test_ficha_vencida_e_recusada(client: TestClient, na_base_rh, monkeypatch) -> None:
@@ -317,8 +333,8 @@ def test_token_de_acesso_nao_serve_de_ficha(
     client: TestClient, criar_usuario, autenticar, na_base_rh
 ) -> None:
     na_base_rh()
-    criar_usuario(matricula="000123")
-    token = autenticar("000123")["Authorization"].removeprefix("Bearer ")
+    criar_usuario(matricula="0123")
+    token = autenticar("0123")["Authorization"].removeprefix("Bearer ")
 
     resposta = criar_senha(client, token)
 
@@ -330,13 +346,13 @@ def test_matricula_com_senha_nao_e_sobrescrita(
 ) -> None:
     na_base_rh()
     ficha = identificar(client).json()["ficha"]
-    criar_usuario(matricula="000777", nome="Ana Souza")
+    criar_usuario(matricula="0777", nome="Ana Souza")
 
     resposta = criar_senha(client, ficha)
 
     assert resposta.status_code == 409
     login = client.post(
-        "/api/v1/auth/login", json={"matricula": "000777", "senha": SENHA_PADRAO}
+        "/api/v1/auth/login", json={"matricula": "0777", "senha": SENHA_PADRAO}
     )
     assert login.status_code == 200
 
@@ -348,7 +364,7 @@ def test_cadastro_sem_senha_e_assumido_e_preserva_os_dados(
     na_base_rh()
     setor_original = criar_setor("Logística")
     existente = criar_usuario(
-        matricula="000777", nome="Ana S. Souza", ativado=False, setor_id=setor_original.id
+        matricula="0777", nome="Ana S. Souza", ativado=False, setor_id=setor_original.id
     )
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
     servico_usuarios.gerar_codigo(db, existente, gestor)
@@ -409,7 +425,7 @@ def test_cadastro_nao_cria_perfil_de_gestao(
     criar_senha(client, ficha, perfil="ADMIN")
 
     # Campo desconhecido é recusado; nada é criado.
-    assert db.query(Usuario).filter_by(matricula="000777").count() == 0
+    assert db.query(Usuario).filter_by(matricula="0777").count() == 0
 
 
 def test_cadastro_novo_ganha_passaporte_da_campanha_em_andamento(
@@ -422,7 +438,7 @@ def test_cadastro_novo_ganha_passaporte_da_campanha_em_andamento(
 
     criar_senha(client, identificar(client).json()["ficha"])
 
-    usuario = db.query(Usuario).filter_by(matricula="000777").one()
+    usuario = db.query(Usuario).filter_by(matricula="0777").one()
     assert db.query(Passaporte).filter_by(
         campanha_id=campanha.id, usuario_id=usuario.id
     ).count() == 1
@@ -485,7 +501,7 @@ def test_recuperacao_pelo_superadmin_volta_a_passar_pelo_cadastro(
     na_base_rh()
     criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
-    colaborador = criar_usuario(matricula="000777", nome="Ana Souza")
+    colaborador = criar_usuario(matricula="0777", nome="Ana Souza")
 
     pelo_gestor = client.post(
         f"/api/v1/usuarios/{colaborador.id}/codigo-ativacao", headers=autenticar("SGQ001")
@@ -512,14 +528,14 @@ def test_ativacao_antiga_por_codigo_tambem_inscreve(
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0, com_questoes=True)
     publicar(client, campanha.id, autenticar("SGQ001"))
 
-    novo = servico_usuarios.criar_usuario(db, matricula="000888", nome_completo="Carla Dias")
+    novo = servico_usuarios.criar_usuario(db, matricula="0888", nome_completo="Carla Dias")
     codigo, _ = servico_usuarios.gerar_codigo(db, novo, gestor)
     db.commit()
 
     resposta = client.post(
         "/api/v1/auth/ativacao/concluir",
         json={
-            "matricula": "000888",
+            "matricula": "0888",
             "codigo": codigo,
             "senha": SENHA_NOVA,
             "confirmacao_senha": SENHA_NOVA,
@@ -561,15 +577,15 @@ def test_o_navegador_nao_escolhe_a_senha_do_participante(
     cpf_errado = criar_senha(client, ficha, cpf_inicio="54321")
     assert sem_cpf.status_code == 409
     assert cpf_errado.status_code == 409
-    assert db.query(Usuario).filter_by(matricula="000777").count() == 0
+    assert db.query(Usuario).filter_by(matricula="0777").count() == 0
 
     certo = criar_senha(client, ficha, **com_senha())
     assert certo.status_code == 201, certo.text
     escolhida = client.post(
-        "/api/v1/auth/login", json={"matricula": "000777", "senha": SENHA_NOVA}
+        "/api/v1/auth/login", json={"matricula": "0777", "senha": SENHA_NOVA}
     )
     assert escolhida.status_code == 401
-    cpf = client.post("/api/v1/auth/login", json={"matricula": "000777", "senha": CPF_INICIO})
+    cpf = client.post("/api/v1/auth/login", json={"matricula": "0777", "senha": CPF_INICIO})
     assert cpf.status_code == 200
 
 
@@ -590,5 +606,5 @@ def test_pessoa_troca_a_senha_do_cpf_em_meu_perfil(
     )
 
     assert troca.status_code == 200, troca.text
-    login = client.post("/api/v1/auth/login", json={"matricula": "000777", "senha": SENHA_NOVA})
+    login = client.post("/api/v1/auth/login", json={"matricula": "0777", "senha": SENHA_NOVA})
     assert login.status_code == 200

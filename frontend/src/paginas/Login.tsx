@@ -64,7 +64,7 @@ export default function Login() {
               inputMode="text"
               required
               autoFocus
-              auxiliar="Informe exatamente como consta no crachá, inclusive os zeros à esquerda."
+              auxiliar="Como consta no crachá."
             />
 
             <Campo

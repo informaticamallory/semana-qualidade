@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.erros import Conflito, NaoEncontrado, SemPermissao
+from app.core.matricula import canonica
 from app.core.seguranca import gerar_codigo_ativacao, hash_opaco, normalizar_codigo
 from app.core.tempo import agora_utc, garantir_utc
 from app.models.enums import PerfilUsuario
@@ -17,7 +18,7 @@ from app.models.usuario import CodigoAtivacao, Usuario
 
 
 def buscar_por_matricula(db: Session, matricula: str) -> Usuario | None:
-    return db.scalar(select(Usuario).where(Usuario.matricula == matricula.strip().upper()))
+    return db.scalar(select(Usuario).where(Usuario.matricula == canonica(matricula)))
 
 
 def obter_ou_404(db: Session, usuario_id: int) -> Usuario:
@@ -73,7 +74,7 @@ def criar_usuario(
     validar_setor_turno(db, setor_id, turno_id)
 
     usuario = Usuario(
-        matricula=matricula.strip().upper(),
+        matricula=canonica(matricula),
         nome_completo=nome_completo,
         perfil=perfil,
         setor_id=setor_id,
@@ -238,7 +239,7 @@ def excluir(db: Session, *, autor: Usuario, usuario: Usuario, matricula_confirma
         raise Conflito("Você não pode excluir a própria conta.")
     if usuario.perfil is PerfilUsuario.ADMIN:
         raise Conflito("Conta de Superadmin não pode ser excluída. Rebaixe antes, se for o caso.")
-    if matricula_confirmada.strip().upper() != usuario.matricula:
+    if canonica(matricula_confirmada) != usuario.matricula:
         raise Conflito("Digite a matrícula da conta para confirmar a exclusão.")
 
     # Quem é o único responsável por uma campanha não sai sem passar o bastão:

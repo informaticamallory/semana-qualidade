@@ -55,8 +55,8 @@ def test_criar_campanha_vincula_o_autor_como_responsavel(
 
 
 def test_colaborador_nao_cria_campanha(client: TestClient, criar_usuario, autenticar) -> None:
-    criar_usuario(matricula="000123")
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123")
+    cabecalho = autenticar("0123")
 
     assert (
         client.post("/api/v1/campanhas", headers=cabecalho, json=_corpo_campanha()).status_code
@@ -102,9 +102,9 @@ def test_colaborador_nao_abre_nem_lista_campanhas_na_gestao(
     client: TestClient, criar_usuario, criar_campanha, autenticar
 ) -> None:
     dono = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(dono)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     assert client.get("/api/v1/campanhas", headers=cabecalho).status_code == 403
     assert client.get(f"/api/v1/campanhas/{campanha.id}", headers=cabecalho).status_code == 403
@@ -167,7 +167,7 @@ def test_colaborador_nao_pode_ser_gestor_de_campanha(
     client: TestClient, criar_usuario, criar_campanha, autenticar
 ) -> None:
     dono = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    colaborador = criar_usuario(matricula="000123")
+    colaborador = criar_usuario(matricula="0123")
     campanha = criar_campanha(dono)
 
     resposta = client.post(
@@ -263,9 +263,9 @@ def test_publicar_inscreve_os_ativos_e_cria_passaportes(
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
-    criar_usuario(matricula="000123", nome="Ana Souza")
-    criar_usuario(matricula="000124", nome="Bruno Lima")
-    criar_usuario(matricula="000125", nome="Inativo", ativo=False)
+    criar_usuario(matricula="0123", nome="Ana Souza")
+    criar_usuario(matricula="0124", nome="Bruno Lima")
+    criar_usuario(matricula="0125", nome="Inativo", ativo=False)
     campanha = criar_campanha(gestor, com_questoes=True)
 
     resposta = client.post(
@@ -281,7 +281,7 @@ def test_publicar_inscreve_os_ativos_e_cria_passaportes(
         item.usuario.matricula
         for item in db.query(Inscricao).filter_by(campanha_id=campanha.id)
     }
-    assert inscritos == {"000123", "000124"}
+    assert inscritos == {"0123", "0124"}
     assert db.query(Passaporte).filter_by(campanha_id=campanha.id).count() == 2
 
 
@@ -290,12 +290,12 @@ def test_sincronizar_inscricoes_nao_duplica_passaporte(
 ) -> None:
     """Seção 26.2: um passaporte por colaborador por campanha."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, com_questoes=True)
     cabecalho = autenticar("SGQ001")
 
     client.post(f"/api/v1/campanhas/{campanha.id}/publicar", headers=cabecalho)
-    criar_usuario(matricula="000999", nome="Contratado Depois")
+    criar_usuario(matricula="0999", nome="Contratado Depois")
 
     resposta = client.post(
         f"/api/v1/campanhas/{campanha.id}/inscricoes/sincronizar", headers=cabecalho

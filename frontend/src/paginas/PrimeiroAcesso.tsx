@@ -187,13 +187,13 @@ function TelaDados({
           value={matricula}
           onChange={(evento) => setMatricula(evento.target.value)}
           // Teclado numérico no celular. Continua campo de texto (não
-          // type="number") para não perder os zeros à esquerda do crachá.
+          // type="number") para não perder o zero à esquerda (0174).
           inputMode="numeric"
           autoComplete="username"
           required
           autoFocus
           className={CAMPO_GRANDE}
-          auxiliar="Como consta no crachá, inclusive os zeros à esquerda."
+          auxiliar="Como consta no crachá."
         />
         <Campo
           rotulo="Data de nascimento"

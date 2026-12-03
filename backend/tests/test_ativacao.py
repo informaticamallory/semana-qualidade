@@ -34,7 +34,7 @@ def test_fluxo_completo_de_primeiro_acesso(
     turno = criar_turno("1o Turno")
 
     novo = criar_usuario(
-        matricula="000456",
+        matricula="0456",
         nome="Bruno Lima",
         ativado=False,
         setor_id=setor.id,
@@ -47,11 +47,11 @@ def test_fluxo_completo_de_primeiro_acesso(
     # Etapa 1: conferir os dados
     verificacao = client.post(
         "/api/v1/auth/ativacao/verificar",
-        json={"matricula": "000456", "codigo": codigo},
+        json={"matricula": "0456", "codigo": codigo},
     )
     assert verificacao.status_code == 200
     assert verificacao.json() == {
-        "matricula": "000456",
+        "matricula": "0456",
         "nome_completo": "Bruno Lima",
         "setor": "Producao",
         "turno": "1o Turno",
@@ -61,7 +61,7 @@ def test_fluxo_completo_de_primeiro_acesso(
     conclusao = client.post(
         "/api/v1/auth/ativacao/concluir",
         json={
-            "matricula": "000456",
+            "matricula": "0456",
             "codigo": codigo,
             "senha": "MinhaSenha2026",
             "confirmacao_senha": "MinhaSenha2026",
@@ -73,7 +73,7 @@ def test_fluxo_completo_de_primeiro_acesso(
 
     # E consegue logar normalmente depois
     login = client.post(
-        "/api/v1/auth/login", json={"matricula": "000456", "senha": "MinhaSenha2026"}
+        "/api/v1/auth/login", json={"matricula": "0456", "senha": "MinhaSenha2026"}
     )
     assert login.status_code == 200
     assert admin.perfil is PerfilUsuario.ADMIN
@@ -82,11 +82,11 @@ def test_fluxo_completo_de_primeiro_acesso(
 def test_codigo_e_de_uso_unico(client: TestClient, criar_usuario, autenticar) -> None:
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
     cabecalho = autenticar("ADM001")
-    alvo = criar_usuario(matricula="000456", ativado=False)
+    alvo = criar_usuario(matricula="0456", ativado=False)
     codigo = _gerar_codigo(client, cabecalho, alvo.id)
 
     corpo = {
-        "matricula": "000456",
+        "matricula": "0456",
         "codigo": codigo,
         "senha": "MinhaSenha2026",
         "confirmacao_senha": "MinhaSenha2026",
@@ -102,7 +102,7 @@ def test_gerar_novo_codigo_invalida_o_anterior(
 ) -> None:
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
     cabecalho = autenticar("ADM001")
-    alvo = criar_usuario(matricula="000456", ativado=False)
+    alvo = criar_usuario(matricula="0456", ativado=False)
 
     primeiro = _gerar_codigo(client, cabecalho, alvo.id)
     segundo = _gerar_codigo(client, cabecalho, alvo.id)
@@ -110,13 +110,13 @@ def test_gerar_novo_codigo_invalida_o_anterior(
 
     antigo = client.post(
         "/api/v1/auth/ativacao/verificar",
-        json={"matricula": "000456", "codigo": primeiro},
+        json={"matricula": "0456", "codigo": primeiro},
     )
     assert antigo.status_code == 409
 
     novo = client.post(
         "/api/v1/auth/ativacao/verificar",
-        json={"matricula": "000456", "codigo": segundo},
+        json={"matricula": "0456", "codigo": segundo},
     )
     assert novo.status_code == 200
 
@@ -126,7 +126,7 @@ def test_codigo_expirado_e_recusado(
 ) -> None:
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
     cabecalho = autenticar("ADM001")
-    alvo = criar_usuario(matricula="000456", ativado=False)
+    alvo = criar_usuario(matricula="0456", ativado=False)
     codigo = _gerar_codigo(client, cabecalho, alvo.id)
 
     registro = db.query(CodigoAtivacao).filter_by(usuario_id=alvo.id).one()
@@ -135,7 +135,7 @@ def test_codigo_expirado_e_recusado(
 
     resposta = client.post(
         "/api/v1/auth/ativacao/verificar",
-        json={"matricula": "000456", "codigo": codigo},
+        json={"matricula": "0456", "codigo": codigo},
     )
     assert resposta.status_code == 409
 
@@ -143,12 +143,12 @@ def test_codigo_expirado_e_recusado(
 def test_codigo_errado_e_recusado(client: TestClient, criar_usuario, autenticar) -> None:
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
     cabecalho = autenticar("ADM001")
-    alvo = criar_usuario(matricula="000456", ativado=False)
+    alvo = criar_usuario(matricula="0456", ativado=False)
     _gerar_codigo(client, cabecalho, alvo.id)
 
     resposta = client.post(
         "/api/v1/auth/ativacao/verificar",
-        json={"matricula": "000456", "codigo": "XXXX-XXXX"},
+        json={"matricula": "0456", "codigo": "XXXX-XXXX"},
     )
     assert resposta.status_code == 409
 
@@ -158,14 +158,14 @@ def test_codigo_de_outro_colaborador_nao_serve(
 ) -> None:
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
     cabecalho = autenticar("ADM001")
-    primeiro = criar_usuario(matricula="000111", ativado=False)
-    criar_usuario(matricula="000222", ativado=False)
+    primeiro = criar_usuario(matricula="0111", ativado=False)
+    criar_usuario(matricula="0222", ativado=False)
 
     codigo = _gerar_codigo(client, cabecalho, primeiro.id)
 
     resposta = client.post(
         "/api/v1/auth/ativacao/verificar",
-        json={"matricula": "000222", "codigo": codigo},
+        json={"matricula": "0222", "codigo": codigo},
     )
     assert resposta.status_code == 409
 
@@ -175,14 +175,14 @@ def test_conta_ja_ativada_nao_refaz_o_primeiro_acesso(
 ) -> None:
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
     cabecalho = autenticar("ADM001")
-    alvo = criar_usuario(matricula="000456", ativado=True)
+    alvo = criar_usuario(matricula="0456", ativado=True)
 
     codigo = _gerar_codigo(client, cabecalho, alvo.id)
 
     # Gerar codigo para conta ativada = recuperacao: a senha anterior cai.
     assert (
         client.post(
-            "/api/v1/auth/login", json={"matricula": "000456", "senha": SENHA_PADRAO}
+            "/api/v1/auth/login", json={"matricula": "0456", "senha": SENHA_PADRAO}
         ).status_code
         == 401
     )
@@ -191,7 +191,7 @@ def test_conta_ja_ativada_nao_refaz_o_primeiro_acesso(
     conclusao = client.post(
         "/api/v1/auth/ativacao/concluir",
         json={
-            "matricula": "000456",
+            "matricula": "0456",
             "codigo": codigo,
             "senha": "OutraSenha2026",
             "confirmacao_senha": "OutraSenha2026",
@@ -205,7 +205,7 @@ def test_recuperacao_assistida_nao_revela_a_senha_anterior(
 ) -> None:
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
     cabecalho = autenticar("ADM001")
-    alvo = criar_usuario(matricula="000456", ativado=True)
+    alvo = criar_usuario(matricula="0456", ativado=True)
     hash_anterior = alvo.senha_hash
 
     resposta = client.post(
@@ -225,7 +225,7 @@ def test_recuperacao_assistida_nao_revela_a_senha_anterior(
     }
 
     db.expire_all()
-    atualizado = db.query(Usuario).filter_by(matricula="000456").one()
+    atualizado = db.query(Usuario).filter_by(matricula="0456").one()
     assert atualizado.senha_hash is None
 
 
@@ -234,7 +234,7 @@ def test_codigo_em_claro_nao_fica_no_banco(
 ) -> None:
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
     cabecalho = autenticar("ADM001")
-    alvo = criar_usuario(matricula="000456", ativado=False)
+    alvo = criar_usuario(matricula="0456", ativado=False)
 
     codigo = _gerar_codigo(client, cabecalho, alvo.id)
 
@@ -248,13 +248,13 @@ def test_confirmacao_de_senha_precisa_conferir(
 ) -> None:
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
     cabecalho = autenticar("ADM001")
-    alvo = criar_usuario(matricula="000456", ativado=False)
+    alvo = criar_usuario(matricula="0456", ativado=False)
     codigo = _gerar_codigo(client, cabecalho, alvo.id)
 
     resposta = client.post(
         "/api/v1/auth/ativacao/concluir",
         json={
-            "matricula": "000456",
+            "matricula": "0456",
             "codigo": codigo,
             "senha": "MinhaSenha2026",
             "confirmacao_senha": "OutraCoisa2026",

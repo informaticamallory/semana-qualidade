@@ -47,8 +47,8 @@ def cenario(client: TestClient, db: Session, criar_usuario, criar_campanha, aute
     """
     criar_usuario(matricula="ADM001", nome="Superadmin", perfil=PerfilUsuario.ADMIN)
     gestor = criar_usuario(matricula="SGQ001", nome="Gestora Qualidade", perfil=PerfilUsuario.SGQ)
-    ana = criar_usuario(matricula="000101", nome="Ana Souza")
-    bruno = criar_usuario(matricula="000102", nome="Bruno Lima")
+    ana = criar_usuario(matricula="0101", nome="Ana Souza")
+    bruno = criar_usuario(matricula="0102", nome="Bruno Lima")
 
     campanha = criar_campanha(gestor, estacoes=2, hora_local=0)
     objetiva = adicionar_questao(
@@ -96,10 +96,10 @@ def ranking(client: TestClient, campanha_id: int, cabecalho: dict) -> dict:
 def test_01_novo_cadastro_recebe_perfil_participante(
     client: TestClient, db: Session, na_base_rh, cenario
 ) -> None:
-    na_base_rh("000103", "Carla Dias")
+    na_base_rh("0103", "Carla Dias")
     ficha = client.post(
         "/api/v1/auth/identificar",
-        json={"matricula": "000103", "data_nascimento": NASCIMENTO_TESTE, "cpf_inicio": "12345"},
+        json={"matricula": "0103", "data_nascimento": NASCIMENTO_TESTE, "cpf_inicio": "12345"},
     ).json()["ficha"]
     # A segunda tela reenvia a data e o CPF; a senha passa a ser o início do CPF.
     turno = client.get("/api/v1/auth/opcoes-cadastro").json()["turnos"][0]["id"]
@@ -133,7 +133,7 @@ def test_01_novo_cadastro_recebe_perfil_participante(
 def test_02_participante_nao_altera_o_proprio_perfil(
     client: TestClient, db: Session, autenticar, cenario
 ) -> None:
-    cabecalho = autenticar("000101")
+    cabecalho = autenticar("0101")
     ana = cenario["ana"]
 
     # Pela edição do próprio perfil: o campo não existe e é ignorado.
@@ -165,7 +165,7 @@ def test_03_superadmin_promove_participante_a_gestor(
     assert resposta.status_code == 200, resposta.text
     assert resposta.json()["perfil"] == "SGQ"
     # Passa a administrar campanhas...
-    assert client.get("/api/v1/campanhas", headers=autenticar("000101")).status_code == 200
+    assert client.get("/api/v1/campanhas", headers=autenticar("0101")).status_code == 200
     # ...e deixa de participar.
     db.expire_all()
     inscricao = db.query(Inscricao).filter_by(usuario_id=ana.id).one()
@@ -212,7 +212,7 @@ def test_05_gestor_nao_administra_usuarios(
         client.post(
             "/api/v1/usuarios",
             headers=cabecalho,
-            json={"matricula": "000999", "nome_completo": "Conta Nova"},
+            json={"matricula": "0999", "nome_completo": "Conta Nova"},
         ).status_code
         in (403, 405)
     )
@@ -285,7 +285,7 @@ def test_07b_campanha_com_participacao_nao_e_excluida_e_pode_ser_arquivada(
 ) -> None:
     campanha = cenario["campanha"]
     cabecalho = autenticar("SGQ001")
-    assert responder_objetiva(client, db, cenario["objetiva"], autenticar("000101")).status_code == 201
+    assert responder_objetiva(client, db, cenario["objetiva"], autenticar("0101")).status_code == 201
 
     # Publicada: não exclui.
     publicada = client.delete(
@@ -404,7 +404,7 @@ def test_10_gestor_define_o_periodo_de_disponibilidade(
     assert janela.json()["estado"]["situacao"] == "ENCERRADO"
     assert janela.json()["estado"]["aceita_resposta"] is False
 
-    fora_do_prazo = responder_objetiva(client, db, cenario["objetiva"], autenticar("000101"))
+    fora_do_prazo = responder_objetiva(client, db, cenario["objetiva"], autenticar("0101"))
     assert fora_do_prazo.status_code == 409
 
 
@@ -414,7 +414,7 @@ def test_11_gestor_avalia_respostas(
     campanha = cenario["campanha"]
     envio = client.post(
         f"/api/v1/jornada/questoes/{cenario['descritiva'].id}/responder",
-        headers=autenticar("000101"),
+        headers=autenticar("0101"),
         json={"conteudo": {"texto": "Eu conferiria o registro antes de liberar o lote."}},
     )
     assert envio.status_code == 201, envio.text
@@ -445,8 +445,8 @@ def test_12_gestor_nao_aparece_no_ranking(
 ) -> None:
     """Nem quem já tinha pontos e foi promovido aparece."""
     campanha = cenario["campanha"]
-    assert responder_objetiva(client, db, cenario["objetiva"], autenticar("000101")).status_code == 201
-    assert responder_objetiva(client, db, cenario["objetiva"], autenticar("000102")).status_code == 201
+    assert responder_objetiva(client, db, cenario["objetiva"], autenticar("0101")).status_code == 201
+    assert responder_objetiva(client, db, cenario["objetiva"], autenticar("0102")).status_code == 201
 
     # Ana, que já pontuou, vira gestora.
     client.put(
@@ -500,7 +500,7 @@ def test_14_gestor_acompanha_todas_as_jornadas(
     client: TestClient, db: Session, autenticar, cenario
 ) -> None:
     campanha = cenario["campanha"]
-    assert responder_objetiva(client, db, cenario["objetiva"], autenticar("000101")).status_code == 201
+    assert responder_objetiva(client, db, cenario["objetiva"], autenticar("0101")).status_code == 201
 
     corpo = client.get(
         f"/api/v1/campanhas/{campanha.id}/acompanhamento", headers=autenticar("SGQ001")
@@ -526,7 +526,7 @@ def test_14_gestor_acompanha_todas_as_jornadas(
     # Participante não usa a visão da gestão.
     assert (
         client.get(
-            f"/api/v1/campanhas/{campanha.id}/acompanhamento", headers=autenticar("000101")
+            f"/api/v1/campanhas/{campanha.id}/acompanhamento", headers=autenticar("0101")
         ).status_code
         == 403
     )
@@ -537,13 +537,13 @@ def test_15_gestor_configura_o_podio(
 ) -> None:
     campanha = cenario["campanha"]
     for indice in range(3, 8):
-        criar_usuario(matricula=f"00010{indice}", nome=f"Participante {indice}")
+        criar_usuario(matricula=f"010{indice}", nome=f"Participante {indice}")
     client.post(
         f"/api/v1/campanhas/{campanha.id}/inscricoes/sincronizar", headers=autenticar("SGQ001")
     )
     # Pontuações diferentes para seis pessoas: 6 colocações distintas.
     for posicao, matricula in enumerate(
-        ["000101", "000102", "000103", "000104", "000105", "000106"]
+        ["0101", "0102", "0103", "0104", "0105", "0106"]
     ):
         usuario = db.query(Usuario).filter_by(matricula=matricula).one()
         client.post(
@@ -590,16 +590,16 @@ def test_16_indicadores_apresentam_os_numeros_corretos(
     client: TestClient, db: Session, criar_usuario, autenticar, cenario
 ) -> None:
     campanha = cenario["campanha"]
-    criar_usuario(matricula="000103", nome="Carla Dias")
+    criar_usuario(matricula="0103", nome="Carla Dias")
     client.post(
         f"/api/v1/campanhas/{campanha.id}/inscricoes/sincronizar", headers=autenticar("SGQ001")
     )
 
     # Ana responde e conclui; Bruno só abre a estação (não conta como início);
     # Carla não faz nada. Superadmin e gestor não entram em nenhum número.
-    assert responder_objetiva(client, db, cenario["objetiva"], autenticar("000101")).status_code == 201
+    assert responder_objetiva(client, db, cenario["objetiva"], autenticar("0101")).status_code == 201
     estacao = estacao_de(db, campanha.id)
-    aberta = client.get(f"/api/v1/jornada/estacoes/{estacao.id}", headers=autenticar("000102"))
+    aberta = client.get(f"/api/v1/jornada/estacoes/{estacao.id}", headers=autenticar("0102"))
     assert aberta.status_code == 200
 
     passaporte = db.query(Passaporte).filter_by(usuario_id=cenario["ana"].id).one()
@@ -619,7 +619,7 @@ def test_17_cards_consultam_os_participantes(
     client: TestClient, db: Session, autenticar, cenario
 ) -> None:
     campanha = cenario["campanha"]
-    assert responder_objetiva(client, db, cenario["objetiva"], autenticar("000101")).status_code == 201
+    assert responder_objetiva(client, db, cenario["objetiva"], autenticar("0101")).status_code == 201
     url = f"/api/v1/campanhas/{campanha.id}/relatorios/participacao"
     cabecalho = autenticar("SGQ001")
 
@@ -627,8 +627,8 @@ def test_17_cards_consultam_os_participantes(
     iniciaram = client.get(url, headers=cabecalho, params={"situacao": "INICIOU"}).json()
     concluiram = client.get(url, headers=cabecalho, params={"situacao": "CONCLUIDA"}).json()
 
-    assert {linha["matricula"] for linha in inscritos} == {"000101", "000102"}
-    assert {linha["matricula"] for linha in iniciaram} == {"000101"}
+    assert {linha["matricula"] for linha in inscritos} == {"0101", "0102"}
+    assert {linha["matricula"] for linha in iniciaram} == {"0101"}
     assert concluiram == []
 
 
@@ -652,7 +652,7 @@ def test_18_importacao_nao_existe_mais(client: TestClient, autenticar, cenario) 
 def test_19_colaborador_continua_participando_normalmente(
     client: TestClient, db: Session, autenticar, cenario
 ) -> None:
-    cabecalho = autenticar("000101")
+    cabecalho = autenticar("0101")
 
     jornada = client.get("/api/v1/jornada/minha", headers=cabecalho)
     assert jornada.status_code == 200
@@ -722,7 +722,7 @@ def test_20_apis_respeitam_todas_as_permissoes(
     client: TestClient, autenticar, cenario
 ) -> None:
     ids = {"c": cenario["campanha"].id, "u": cenario["bruno"].id}
-    participante = autenticar("000101")
+    participante = autenticar("0101")
     gestor = autenticar("SGQ001")
 
     falhas: list[str] = []

@@ -497,7 +497,8 @@ function ImportarPlanilha({
         </p>
         <p className="mt-1.5 text-xs text-slate-500">
           Formate a coluna de matrícula como <strong>texto</strong> no Excel: como número, ela
-          perde os zeros à esquerda. A planilha é lida e descartada; só fica um código de
+          perde os zeros à esquerda (0174 viraria 174). O “00” do crachá antigo sai sozinho:
+          000174 é gravado como 0174. A planilha é lida e descartada; só fica um código de
           conferência.
         </p>
       </div>

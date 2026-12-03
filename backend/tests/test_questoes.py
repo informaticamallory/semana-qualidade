@@ -121,11 +121,11 @@ def test_colaborador_nao_acessa_o_banco_de_questoes(
     client: TestClient, criar_usuario, criar_campanha, autenticar
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1)
 
     resposta = client.get(
-        f"/api/v1/campanhas/{campanha.id}/questoes", headers=autenticar("000123")
+        f"/api/v1/campanhas/{campanha.id}/questoes", headers=autenticar("0123")
     )
 
     assert resposta.status_code == 403
@@ -673,7 +673,7 @@ def test_alteracao_estrutural_com_respostas_cria_nova_versao(
 ) -> None:
     """Seção 19.1: quem já respondeu continua vinculado à versão que respondeu."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1)
     cabecalho = autenticar("SGQ001")
     estacao_id = primeira_estacao(client, cabecalho, campanha.id)
@@ -702,7 +702,7 @@ def test_alteracao_de_gabarito_com_respostas_cria_nova_versao(
 ) -> None:
     """Seção 15.9: o gestor não altera silenciosamente gabarito já respondido."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1)
     cabecalho = autenticar("SGQ001")
     estacao_id = primeira_estacao(client, cabecalho, campanha.id)
@@ -734,7 +734,7 @@ def test_alteracao_cosmetica_com_respostas_nao_cria_versao(
 ) -> None:
     """Corrigir um feedback não muda o que foi perguntado."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1)
     cabecalho = autenticar("SGQ001")
     estacao_id = primeira_estacao(client, cabecalho, campanha.id)
@@ -756,7 +756,7 @@ def test_historico_de_versoes(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1)
     cabecalho = autenticar("SGQ001")
     estacao_id = primeira_estacao(client, cabecalho, campanha.id)
@@ -787,7 +787,7 @@ def test_trocar_imagem_com_respostas_cria_nova_versao(
     respondida intacta. Os detalhes estão em ``test_troca_imagem``.
     """
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1)
     cabecalho = autenticar("SGQ001")
     estacao_id = primeira_estacao(client, cabecalho, campanha.id)

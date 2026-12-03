@@ -24,6 +24,7 @@ import typer
 from sqlalchemy import select
 
 from app.core.erros import Conflito
+from app.core.matricula import canonica
 from app.core.seguranca import gerar_hash_senha, validar_forca_senha
 from app.core.tempo import agora_utc
 from app.db.session import SessionLocal
@@ -67,7 +68,7 @@ def criar_admin(
             typer.secho(f"  - {problema}", fg=typer.colors.RED)
         raise typer.Exit(code=1)
 
-    matricula_limpa = matricula.strip().upper()
+    matricula_limpa = canonica(matricula)
     if not matricula_limpa.isalnum():
         typer.secho("A matrícula deve conter apenas letras e números.", fg=typer.colors.RED)
         raise typer.Exit(code=1)

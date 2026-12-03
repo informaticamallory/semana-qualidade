@@ -57,10 +57,10 @@ def test_so_o_superadmin_acessa(
     client: TestClient, criar_usuario, autenticar, db: Session
 ) -> None:
     criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     arquivo = csv("000777;Ana Souza;Produção;1º Turno;17/05/1990;12345678901")
 
-    for matricula in ("SGQ001", "000123"):
+    for matricula in ("SGQ001", "0123"):
         cabecalho = autenticar(matricula)
         assert client.get(URL, headers=cabecalho).status_code == 403
         assert enviar(client, cabecalho, arquivo).status_code == 403
@@ -112,7 +112,7 @@ def test_importar_grava_e_o_primeiro_acesso_confere(
     assert "pela tela (complemento)" in registro.descricao
     assert "1990" not in registro.descricao and "12345" not in registro.descricao
 
-    assert identificar(client, "000777", "1990-05-17", "12345").status_code == 200
+    assert identificar(client, "0777", "1990-05-17", "12345").status_code == 200
 
 
 def test_arquivo_com_erro_nao_grava_nada(
@@ -128,7 +128,7 @@ def test_arquivo_com_erro_nao_grava_nada(
         resposta = enviar(client, cabecalho, arquivo, acao=acao)
         assert resposta.status_code == 409
         detalhe = resposta.json()["detail"]
-        assert "linha 3 (matrícula 000778)" in detalhe
+        assert "linha 3 (matrícula 0778)" in detalhe
         assert "1985" not in detalhe and "98765" not in detalhe
 
     db.expire_all()
@@ -156,7 +156,7 @@ def test_planilha_excel_com_data_e_cpf_numericos(
     livro = Workbook()
     aba = livro.active
     aba.append(["Matrícula", "Nome", "Setor", "Turno", "Data de nascimento", "CPF"])
-    aba.append(["000777", "Ana Souza", "Produção", "1º Turno", date(1990, 5, 17), 1234567890])
+    aba.append(["0777", "Ana Souza", "Produção", "1º Turno", date(1990, 5, 17), 1234567890])
     aba.append([None, None, None, None, None, None])  # linha em branco no fim
     saida = io.BytesIO()
     livro.save(saida)
@@ -166,7 +166,7 @@ def test_planilha_excel_com_data_e_cpf_numericos(
     assert resposta.status_code == 200, resposta.text
     assert resposta.json()["lidas"] == 1
     # CPF 012.345.678-90 virou o número 1234567890; os 5 primeiros são 01234.
-    assert identificar(client, "000777", "1990-05-17", "01234").status_code == 200
+    assert identificar(client, "0777", "1990-05-17", "01234").status_code == 200
 
 
 def test_carga_completa_desativa_quem_nao_veio(
@@ -191,7 +191,7 @@ def test_carga_completa_desativa_quem_nao_veio(
     assert previa.json()["desativados"] == 1
     assert completa.json()["desativados"] == 1
     db.expire_all()
-    bruno = db.query(BaseColaborador).filter_by(matricula="000778").one()
+    bruno = db.query(BaseColaborador).filter_by(matricula="0778").one()
     assert bruno.ativo is False
     assert "pela tela (completa)" in (
         db.query(LogAuditoria).filter_by(acao="BASE_RH_CARREGADA").order_by(LogAuditoria.id.desc())
@@ -204,9 +204,9 @@ def test_lista_filtra_e_mostra_quem_ja_criou_a_senha(
     client: TestClient, criar_usuario, autenticar, db: Session, na_base_rh
 ) -> None:
     cabecalho = admin(criar_usuario, autenticar)
-    na_base_rh("000777", "Ana Souza")
-    na_base_rh("000778", "Bruno Lima")
-    criar_usuario(matricula="000777", nome="Ana Souza")  # já tem senha
+    na_base_rh("0777", "Ana Souza")
+    na_base_rh("0778", "Bruno Lima")
+    criar_usuario(matricula="0777", nome="Ana Souza")  # já tem senha
 
     tudo = client.get(URL, headers=cabecalho).json()
     pendentes = client.get(URL, headers=cabecalho, params={"conta": "pendente"}).json()
@@ -215,10 +215,10 @@ def test_lista_filtra_e_mostra_quem_ja_criou_a_senha(
     assert tudo["total"] == 2
     assert tudo["resumo"] == {"total": 2, "ativos": 2, "contas_criadas": 1}
     assert {item["matricula"]: item["conta_criada"] for item in tudo["itens"]} == {
-        "000777": True,
-        "000778": False,
+        "0777": True,
+        "0778": False,
     }
-    assert [item["matricula"] for item in pendentes["itens"]] == ["000778"]
+    assert [item["matricula"] for item in pendentes["itens"]] == ["0778"]
     assert [item["nome_completo"] for item in busca["itens"]] == ["Bruno Lima"]
     # Nada de data, CPF ou código de conferência na lista.
     assert "verificador" not in str(tudo) and "1990" not in str(tudo)
@@ -228,12 +228,12 @@ def test_desativar_reativar_e_liberar_tentativas(
     client: TestClient, criar_usuario, autenticar, db: Session, na_base_rh
 ) -> None:
     cabecalho = admin(criar_usuario, autenticar)
-    na_base_rh("000777", "Ana Souza")
-    pessoa = db.query(BaseColaborador).filter_by(matricula="000777").one()
+    na_base_rh("0777", "Ana Souza")
+    pessoa = db.query(BaseColaborador).filter_by(matricula="0777").one()
 
     desativada = client.post(f"{URL}/{pessoa.id}/desativar", headers=cabecalho)
     assert desativada.status_code == 200 and desativada.json()["ativo"] is False
-    assert identificar(client, "000777", "1990-05-17", "12345").status_code == 409
+    assert identificar(client, "0777", "1990-05-17", "12345").status_code == 409
     assert client.post(f"{URL}/{pessoa.id}/desativar", headers=cabecalho).status_code == 409
 
     reativada = client.post(f"{URL}/{pessoa.id}/reativar", headers=cabecalho)
@@ -262,8 +262,8 @@ def test_apagar_exige_a_palavra_e_mantem_as_contas(
     client: TestClient, criar_usuario, autenticar, db: Session, na_base_rh
 ) -> None:
     cabecalho = admin(criar_usuario, autenticar)
-    na_base_rh("000777", "Ana Souza")
-    criar_usuario(matricula="000777", nome="Ana Souza")
+    na_base_rh("0777", "Ana Souza")
+    criar_usuario(matricula="0777", nome="Ana Souza")
 
     errado = client.post(f"{URL}/apagar", headers=cabecalho, json={"confirmacao": "sim"})
     assert errado.status_code == 409
@@ -275,4 +275,4 @@ def test_apagar_exige_a_palavra_e_mantem_as_contas(
     assert db.query(BaseColaborador).count() == 0
     assert db.query(LogAuditoria).filter_by(acao="BASE_RH_LIMPA").count() == 1
     # A conta já criada continua entrando.
-    assert autenticar("000777")
+    assert autenticar("0777")

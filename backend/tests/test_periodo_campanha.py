@@ -41,7 +41,7 @@ def preparar(
 ):
     """Campanha publicada que começou há 5 dias e terminou há `fim_ha_dias`."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123", nome="Ana Souza")
+    criar_usuario(matricula="0123", nome="Ana Souza")
 
     hoje = hoje_local()
     campanha = criar_campanha(
@@ -74,7 +74,7 @@ def test_resposta_depois_do_fim_da_campanha_e_recusada(
         client, db, criar_usuario, criar_campanha, autenticar, fim_ha_dias=1
     )
 
-    resposta = responder(client, db, questao, autenticar("000123"))
+    resposta = responder(client, db, questao, autenticar("0123"))
 
     assert resposta.status_code == 409
     assert "encerrad" in resposta.json()["detail"]
@@ -89,7 +89,7 @@ def test_resposta_no_ultimo_dia_da_campanha_e_aceita(
         client, db, criar_usuario, criar_campanha, autenticar, fim_ha_dias=0
     )
 
-    resposta = responder(client, db, questao, autenticar("000123"))
+    resposta = responder(client, db, questao, autenticar("0123"))
 
     assert resposta.status_code == 201, resposta.text
 
@@ -103,7 +103,7 @@ def test_conteudo_segue_consultavel_depois_do_fim(
     estacao = estacao_de(db, campanha.id)
 
     resposta = client.get(
-        f"/api/v1/jornada/estacoes/{estacao.id}", headers=autenticar("000123")
+        f"/api/v1/jornada/estacoes/{estacao.id}", headers=autenticar("0123")
     )
 
     assert resposta.status_code == 200
@@ -119,7 +119,7 @@ def test_sugestao_depois_do_fim_da_campanha_e_recusada(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123", nome="Ana Souza")
+    criar_usuario(matricula="0123", nome="Ana Souza")
     hoje = hoje_local()
     campanha = criar_campanha(
         gestor,
@@ -135,7 +135,7 @@ def test_sugestao_depois_do_fim_da_campanha_e_recusada(
 
     resposta = client.post(
         "/api/v1/jornada/sugestoes",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={
             "descricao": "Revisar o checklist de liberação de lote a cada turno.",
             "beneficios": ["EVITAR_ERROS"],

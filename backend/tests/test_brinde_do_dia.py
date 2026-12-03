@@ -14,7 +14,7 @@ from tests.test_respostas import adicionar_questao, estacao_de, id_correta, publ
 
 def preparar(client, db, criar_usuario, criar_campanha, autenticar):
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    for matricula, nome in (("000001", "Ana Souza"), ("000002", "Bruno Lima"), ("000003", "Carla")):
+    for matricula, nome in (("0001", "Ana Souza"), ("0002", "Bruno Lima"), ("0003", "Carla")):
         criar_usuario(matricula=matricula, nome=nome)
     campanha = criar_campanha(
         gestor, estacoes=3, hora_local=0, inicio=hoje_local() - timedelta(days=2)
@@ -46,9 +46,9 @@ def test_concorre_quem_iniciou_todas_as_estacoes_do_dia(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
     campanha, ontem = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    comecar(client, db, campanha.id, 2, "000001", autenticar)
-    comecar(client, db, campanha.id, 3, "000001", autenticar)
-    comecar(client, db, campanha.id, 2, "000002", autenticar)  # faltou a estação 3
+    comecar(client, db, campanha.id, 2, "0001", autenticar)
+    comecar(client, db, campanha.id, 3, "0001", autenticar)
+    comecar(client, db, campanha.id, 2, "0002", autenticar)  # faltou a estação 3
 
     corpo = client.get(
         f"/api/v1/campanhas/{campanha.id}/premiacao/brinde-do-dia",
@@ -60,14 +60,14 @@ def test_concorre_quem_iniciou_todas_as_estacoes_do_dia(
     assert corpo["total"] == 1
     [pessoa] = corpo["participantes"]
     assert pessoa["nome_completo"] == "Ana Souza"
-    assert pessoa["matricula"] == "000001"
+    assert pessoa["matricula"] == "0001"
 
 
 def test_melhoria_do_dia_exige_o_jogo_e_a_ideia(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    for matricula, nome in (("000001", "Ana Souza"), ("000002", "Bruno Lima"), ("000003", "Carla")):
+    for matricula, nome in (("0001", "Ana Souza"), ("0002", "Bruno Lima"), ("0003", "Carla")):
         criar_usuario(matricula=matricula, nome=nome)
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0, inicio=hoje_local())
     melhorar = estacao_de(db, campanha.id, 1)
@@ -83,18 +83,18 @@ def test_melhoria_do_dia_exige_o_jogo_e_a_ideia(
     }
 
     # Melhoria sem jogo: a parte 1 conta com a resposta, não com o "Começar".
-    comecar(client, db, campanha.id, 1, "000001", autenticar)
+    comecar(client, db, campanha.id, 1, "0001", autenticar)
     respondida = client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
-        headers=autenticar("000001"),
+        headers=autenticar("0001"),
         json={"conteudo": {"alternativa_id": id_correta(db, questao.id)}},
     )
     assert respondida.status_code in (200, 201), respondida.text
-    enviada = client.post("/api/v1/jornada/sugestoes", headers=autenticar("000001"), json=ideia)
+    enviada = client.post("/api/v1/jornada/sugestoes", headers=autenticar("0001"), json=ideia)
     assert enviada.status_code == 201, enviada.text
-    comecar(client, db, campanha.id, 1, "000002", autenticar)  # nem respondeu
+    comecar(client, db, campanha.id, 1, "0002", autenticar)  # nem respondeu
     # Só a ideia: ela abre a partida, mas a parte 1 não foi começada.
-    enviada = client.post("/api/v1/jornada/sugestoes", headers=autenticar("000003"), json=ideia)
+    enviada = client.post("/api/v1/jornada/sugestoes", headers=autenticar("0003"), json=ideia)
     assert enviada.status_code == 201, enviada.text
 
     corpo = client.get(
@@ -103,7 +103,7 @@ def test_melhoria_do_dia_exige_o_jogo_e_a_ideia(
         params={"dia": hoje_local().isoformat()},
     ).json()
 
-    assert [pessoa["matricula"] for pessoa in corpo["participantes"]] == ["000001"]
+    assert [pessoa["matricula"] for pessoa in corpo["participantes"]] == ["0001"]
 
 
 def test_dia_sem_estacao_nao_tem_brinde(
@@ -132,7 +132,7 @@ def test_planilha_do_brinde_e_so_da_gestao(
     url = f"/api/v1/campanhas/{campanha.id}/premiacao/brinde-do-dia.xlsx"
 
     planilha = client.get(url, headers=autenticar("SGQ001"), params={"dia": ontem.isoformat()})
-    participante = client.get(url, headers=autenticar("000001"))
+    participante = client.get(url, headers=autenticar("0001"))
 
     assert planilha.status_code == 200
     assert planilha.content.startswith(b"PK")  # xlsx é um zip

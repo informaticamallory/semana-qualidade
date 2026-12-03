@@ -177,6 +177,18 @@ Matrículas chegam de planilhas como `float` (`1234.0`). A leitura converte
 inteiros de volta para texto; zeros à esquerda só sobrevivem se a célula estiver
 formatada como texto, e é isso que o modelo `.xlsx` baixável já faz.
 
+**Prefixo "00" do crachá antigo.** O crachá novo não traz mais o "00" na
+frente: "000174" passou a ser "0174". `app.core.matricula.canonica` guarda a
+matrícula nessa forma: RE numérico de **6 dígitos começando com "00"** perde
+esses dois caracteres; nenhum outro zero sai ("0017", "0174" e "174" ficam como
+estão, e "0174" e "174" continuam sendo pessoas diferentes). A regra vale no
+login, no primeiro acesso, na ativação, na carga da base, na exclusão e no
+`criar-admin`, então quem digita do jeito antigo ou do novo chega à mesma conta.
+A migração `0010_matricula_sem_prefixo_00` levou os dados existentes para essa
+forma sem apagar nada: a conta segue a mesma (tudo é ligado pelo id); se a
+forma curta já existia, a linha antiga da base é desativada e a conta antiga em
+`usuarios` fica como estava, com aviso no log para conferir à mão.
+
 ### 3.12 Tolerância na rotação do refresh token
 
 Rotação com detecção de reuso tem um efeito colateral conhecido: duas chamadas
@@ -756,7 +768,8 @@ no sistema de sorteios. A tela **Base do RH** (`/admin/base-rh`, rotas em
 - **.xlsx e .csv.** No Excel a data vem como data e o CPF pode vir como
   número sem o zero da frente: com 9 ou 10 dígitos ele é completado até 11. A
   matrícula numérica perde os zeros à esquerda sem como recuperar; a tela
-  orienta a formatar a coluna como texto. Limite de 20 000 linhas e do
+  orienta a formatar a coluna como texto. O "00" do crachá antigo sai sozinho
+  ("000174" é gravado como "0174", ver 3.11). Limite de 20 000 linhas e do
   `MAX_UPLOAD_MB`.
 - **Tempo.** O código de conferência é Argon2 (~60 ms e 64 MiB cada). A carga
   calcula 4 em paralelo (o Argon2 solta o GIL; a sessão do banco fica na
@@ -945,7 +958,7 @@ aparecendo como "—" nas respostas e telas mortas.
 
 | Restrição | Regra do escopo |
 |---|---|
-| `usuarios.matricula` único (texto) | 26.1 — uma matrícula, um colaborador; zeros à esquerda preservados |
+| `usuarios.matricula` único (texto) | 26.1 — uma matrícula, um colaborador; zeros à esquerda preservados, exceto o prefixo "00" do crachá antigo |
 | `UNIQUE (campanha, usuario)` em `passaportes` | 26.2 — um passaporte por campanha |
 | `UNIQUE (campanha, usuario, questao)` em `respostas` | 15.2 — a primeira resposta é a que vale |
 | Índice único parcial em `lancamentos_pontos` | 15.5 — sem pontuação duplicada |

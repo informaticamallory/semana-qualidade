@@ -35,8 +35,8 @@ def test_exclui_conta_sem_participacao_e_a_pessoa_cadastra_de_novo(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar, na_base_rh
 ) -> None:
     admin, cabecalho = superadmin(criar_usuario, autenticar)
-    na_base_rh("000777", "Ana Souza")
-    pessoa = criar_usuario(matricula="000777", nome="Ana Souza")
+    na_base_rh("0777", "Ana Souza")
+    pessoa = criar_usuario(matricula="0777", nome="Ana Souza")
     criar_campanha(criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ))
     pessoa_id = pessoa.id
 
@@ -49,7 +49,7 @@ def test_exclui_conta_sem_participacao_e_a_pessoa_cadastra_de_novo(
     registro = db.query(LogAuditoria).filter_by(acao="USUARIO_EXCLUIDO").one()
     assert registro.usuario_id == admin.id
     assert registro.entidade_id == pessoa_id
-    assert registro.dados_anteriores["matricula"] == "000777"
+    assert registro.dados_anteriores["matricula"] == "0777"
     assert "Ana Souza" in registro.descricao
 
     # Está na base do RH: pode fazer o primeiro acesso de novo, do zero.
@@ -62,7 +62,7 @@ def test_quem_participou_so_pode_ser_bloqueado(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
     _, cabecalho = superadmin(criar_usuario, autenticar)
-    pessoa = criar_usuario(matricula="000777", nome="Ana Souza")
+    pessoa = criar_usuario(matricula="0777", nome="Ana Souza")
     campanha = criar_campanha(criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ))
     lancar(db, campanha.id, pessoa.id, "20.00")
     db.commit()
@@ -81,7 +81,7 @@ def test_so_abrir_a_estacao_nao_e_participar(
 ) -> None:
     """Abrir a estação cria um progresso vazio; responder é que conta."""
     _, cabecalho = superadmin(criar_usuario, autenticar)
-    pessoa = criar_usuario(matricula="000777", nome="Ana Souza")
+    pessoa = criar_usuario(matricula="0777", nome="Ana Souza")
     campanha = criar_campanha(criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ))
     estacao = db.query(Estacao).filter_by(campanha_id=campanha.id, ordem=1).one()
     db.add(
@@ -104,11 +104,11 @@ def test_nao_exclui_superadmin_a_si_mesmo_nem_sem_confirmar(
 ) -> None:
     admin, cabecalho = superadmin(criar_usuario, autenticar)
     outro_admin = criar_usuario(matricula="ADM002", perfil=PerfilUsuario.ADMIN)
-    pessoa = criar_usuario(matricula="000777")
+    pessoa = criar_usuario(matricula="0777")
 
     assert excluir(client, cabecalho, admin).status_code == 409
     assert excluir(client, cabecalho, outro_admin).status_code == 409
-    errada = excluir(client, cabecalho, pessoa, matricula="000778")
+    errada = excluir(client, cabecalho, pessoa, matricula="0778")
     assert errada.status_code == 409
     assert "matrícula" in errada.json()["detail"]
     db.expire_all()
@@ -118,10 +118,10 @@ def test_nao_exclui_superadmin_a_si_mesmo_nem_sem_confirmar(
 
 def test_so_o_superadmin_exclui(client: TestClient, db: Session, criar_usuario, autenticar) -> None:
     criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
-    pessoa = criar_usuario(matricula="000777")
+    criar_usuario(matricula="0123")
+    pessoa = criar_usuario(matricula="0777")
 
-    for matricula in ("SGQ001", "000123"):
+    for matricula in ("SGQ001", "0123"):
         assert excluir(client, autenticar(matricula), pessoa).status_code == 403
     db.expire_all()
     assert db.get(Usuario, pessoa.id) is not None

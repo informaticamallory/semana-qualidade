@@ -6,18 +6,23 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
+from app.core.matricula import canonica
 from app.models.enums import PerfilUsuario
 from app.schemas.comum import SchemaBase
 
 
 def _normalizar_matricula(valor: str) -> str:
-    """Matricula e texto: zeros a esquerda sao preservados (secao 4)."""
+    """Matricula e texto: zeros a esquerda contam (secao 4).
+
+    So o prefixo "00" do cracha antigo sai ("000174" vira "0174"); ver
+    ``app.core.matricula``.
+    """
     limpo = valor.strip()
     if not limpo:
         raise ValueError("Informe a matrícula.")
     if not limpo.isalnum():
         raise ValueError("A matrícula deve conter apenas letras e números.")
-    return limpo.upper()
+    return canonica(limpo)
 
 
 # --------------------------------------------------------------------------

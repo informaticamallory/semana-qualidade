@@ -34,6 +34,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.core.armazenamento import garantir_pastas  # noqa: E402
+from app.core.matricula import canonica  # noqa: E402
 from app.core.seguranca import gerar_hash_senha  # noqa: E402
 from app.core.tempo import FUSO_LOCAL, agora_utc, hoje_local  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
@@ -107,7 +108,9 @@ def criar_usuario(db: Session):
         turno_id: int | None = None,
     ) -> Usuario:
         usuario = Usuario(
-            matricula=matricula.upper(),
+            # Grava como o sistema grava: "000123" vira "0123" (sem o "00"
+            # do crachá antigo).
+            matricula=canonica(matricula),
             nome_completo=nome,
             perfil=perfil,
             ativo=ativo,

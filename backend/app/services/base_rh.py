@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.erros import Conflito, ExcessoDeTentativas
+from app.core.matricula import canonica
 from app.core.seguranca import conferir_verificador, gerar_verificador
 from app.core.tempo import agora_utc, garantir_utc
 from app.models.base_rh import BaseColaborador, TentativaIdentificacao
@@ -507,7 +508,9 @@ def limpar(db: Session) -> int:
 # Conferência no primeiro acesso
 # --------------------------------------------------------------------------
 def obter_ativo(db: Session, matricula: str) -> BaseColaborador | None:
-    pessoa = db.scalar(select(BaseColaborador).where(BaseColaborador.matricula == matricula))
+    pessoa = db.scalar(
+        select(BaseColaborador).where(BaseColaborador.matricula == canonica(matricula))
+    )
     return pessoa if pessoa is not None and pessoa.ativo else None
 
 
@@ -564,7 +567,9 @@ def conferir_identidade(
     agora = agora_utc()
     _limitar_aparelho(db, ip, agora)
 
-    pessoa = db.scalar(select(BaseColaborador).where(BaseColaborador.matricula == matricula))
+    pessoa = db.scalar(
+        select(BaseColaborador).where(BaseColaborador.matricula == canonica(matricula))
+    )
     if (
         pessoa is not None
         and pessoa.bloqueado_ate is not None

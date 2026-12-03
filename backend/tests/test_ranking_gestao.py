@@ -51,8 +51,8 @@ def test_gestao_ve_qualquer_setor_e_sempre_com_o_nome(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     producao, qualidade = setor(db, "Produção"), setor(db, "Qualidade")
-    um = criar_usuario(matricula="000001", nome="Da Produção", setor_id=producao.id)
-    dois = criar_usuario(matricula="000002", nome="Da Qualidade", setor_id=qualidade.id)
+    um = criar_usuario(matricula="0001", nome="Da Produção", setor_id=producao.id)
+    dois = criar_usuario(matricula="0002", nome="Da Qualidade", setor_id=qualidade.id)
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     lancar(db, campanha.id, um.id, "10.00")
     lancar(db, campanha.id, dois.id, "90.00")
@@ -75,7 +75,7 @@ def test_gestao_ve_qualquer_setor_e_sempre_com_o_nome(
     assert corpo["itens"][0]["posicao"] == 1
     assert {item["participante"]["setor"] for item in geral["itens"]} == {"Produção", "Qualidade"}
     # Para o participante, a preferência da campanha continua valendo.
-    do_participante = client.get(url, headers=autenticar("000001")).json()
+    do_participante = client.get(url, headers=autenticar("0001")).json()
     assert do_participante["itens"][0]["participante"]["setor"] is None
 
 
@@ -94,24 +94,24 @@ def test_comparacao_agrupa_setores_em_areas_pela_participacao(
 ) -> None:
     # Produção: 4 na base do RH e mais 1 cadastrado fora dela = 5 colaboradores.
     for matricula, nome in (
-        ("000001", "Ana"),
-        ("000002", "Bruno"),
-        ("000003", "Caio"),
-        ("000004", "Duda"),
+        ("0001", "Ana"),
+        ("0002", "Bruno"),
+        ("0003", "Caio"),
+        ("0004", "Duda"),
     ):
         na_base_rh(matricula, nome, setor="Produção", turno="")
-    na_base_rh("000005", "Eva", setor="Qualidade", turno="")
-    na_base_rh("000007", "Gil", setor="Compras", turno="")
+    na_base_rh("0005", "Eva", setor="Qualidade", turno="")
+    na_base_rh("0007", "Gil", setor="Compras", turno="")
     producao = setor(db, "Produção")
     qualidade = setor(db, "Qualidade")
     compras = setor(db, "Compras")
     area(db, "Fábrica", producao, qualidade)  # Compras fica sem área
 
-    ana = criar_usuario(matricula="000001", nome="Ana", setor_id=producao.id)
-    criar_usuario(matricula="000002", nome="Bruno", setor_id=producao.id)
-    fabio = criar_usuario(matricula="000006", nome="Fábio", setor_id=producao.id)
-    eva = criar_usuario(matricula="000005", nome="Eva", setor_id=qualidade.id)
-    gil = criar_usuario(matricula="000007", nome="Gil", setor_id=compras.id)
+    ana = criar_usuario(matricula="0001", nome="Ana", setor_id=producao.id)
+    criar_usuario(matricula="0002", nome="Bruno", setor_id=producao.id)
+    fabio = criar_usuario(matricula="0006", nome="Fábio", setor_id=producao.id)
+    eva = criar_usuario(matricula="0005", nome="Eva", setor_id=qualidade.id)
+    gil = criar_usuario(matricula="0007", nome="Gil", setor_id=compras.id)
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     for pessoa in (ana, fabio, eva, gil):
@@ -158,8 +158,8 @@ def test_areas_empatadas_dividem_a_posicao(
     producao, qualidade = setor(db, "Produção"), setor(db, "Qualidade")
     area(db, "Fábrica", producao)
     area(db, "Administrativo", qualidade)
-    criar_usuario(matricula="000001", nome="Ana", setor_id=producao.id)
-    criar_usuario(matricula="000002", nome="Bia", setor_id=qualidade.id)
+    criar_usuario(matricula="0001", nome="Ana", setor_id=producao.id)
+    criar_usuario(matricula="0002", nome="Bia", setor_id=qualidade.id)
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     areas = client.get(
@@ -179,9 +179,9 @@ def test_ranking_de_pessoas_por_area(
     qualidade = setor(db, "Qualidade")
     compras = setor(db, "Compras")
     fabrica = area(db, "Fábrica", producao, qualidade)
-    um = criar_usuario(matricula="000001", nome="Da Produção", setor_id=producao.id)
-    dois = criar_usuario(matricula="000002", nome="Da Qualidade", setor_id=qualidade.id)
-    criar_usuario(matricula="000003", nome="Das Compras", setor_id=compras.id)
+    um = criar_usuario(matricula="0001", nome="Da Produção", setor_id=producao.id)
+    dois = criar_usuario(matricula="0002", nome="Da Qualidade", setor_id=qualidade.id)
+    criar_usuario(matricula="0003", nome="Das Compras", setor_id=compras.id)
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     lancar(db, campanha.id, um.id, "10.00")
     lancar(db, campanha.id, dois.id, "90.00")
@@ -189,16 +189,16 @@ def test_ranking_de_pessoas_por_area(
     url = f"/api/v1/campanhas/{campanha.id}/ranking"
 
     # Participante: a área é a do setor dele, sem escolher outra.
-    minha = client.get(url, headers=autenticar("000001"), params={"escopo": "area"}).json()
+    minha = client.get(url, headers=autenticar("0001"), params={"escopo": "area"}).json()
     assert [item["participante"]["nome_completo"] for item in minha["itens"]] == [
         "Da Qualidade",
         "Da Produção",
     ]
     outra = client.get(
-        url, headers=autenticar("000001"), params={"escopo": "area", "area_id": 999}
+        url, headers=autenticar("0001"), params={"escopo": "area", "area_id": 999}
     ).json()
     assert outra["total_participantes"] == 2
-    sem_area = client.get(url, headers=autenticar("000003"), params={"escopo": "area"})
+    sem_area = client.get(url, headers=autenticar("0003"), params={"escopo": "area"})
     assert sem_area.status_code == 409
     assert "área" in sem_area.json()["detail"]
 
@@ -262,10 +262,10 @@ def test_superadmin_monta_as_areas_e_gestor_so_consulta(
 def test_ranking_de_areas_e_so_da_gestao(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
-    criar_usuario(matricula="000001", nome="Ana")
+    criar_usuario(matricula="0001", nome="Ana")
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     url = f"/api/v1/campanhas/{campanha.id}/ranking-areas"
 
-    assert client.get(url, headers=autenticar("000001")).status_code == 403
+    assert client.get(url, headers=autenticar("0001")).status_code == 403
     assert client.get(url, headers=autenticar("ADM001")).status_code == 200

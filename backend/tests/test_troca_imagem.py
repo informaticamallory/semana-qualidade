@@ -60,7 +60,7 @@ def arquivo_de(db: Session, questao_id: int):
 
 
 def responder(db: Session, criar_usuario, campanha, questao) -> None:
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     registrar_resposta(db, campanha.id, participante.id, questao)
 
 

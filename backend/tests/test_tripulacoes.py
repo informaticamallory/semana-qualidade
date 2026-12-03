@@ -53,15 +53,15 @@ def test_classifica_pela_media_por_integrante(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session, na_base_rh
 ) -> None:
     # Ferramentaria: 4 integrantes, 120 pontos → média 30.
-    for matricula, nome in (("000001", "Ana"), ("000002", "Bia"), ("000003", "Caio")):
+    for matricula, nome in (("0001", "Ana"), ("0002", "Bia"), ("0003", "Caio")):
         na_base_rh(matricula, nome, setor="FERRAMENTARIA", turno="Comercial")
-    na_base_rh("000004", "Duda", setor="FERRAMENTARIA", turno="1º Turno")
+    na_base_rh("0004", "Duda", setor="FERRAMENTARIA", turno="1º Turno")
     # Manutenção: 1 integrante, 50 pontos → média 50, mesmo somando menos.
-    na_base_rh("000005", "Eva", setor="Manutenção", turno="2º Turno")
+    na_base_rh("0005", "Eva", setor="Manutenção", turno="2º Turno")
     # Injeção do 1º turno e quem não se encaixa (Injeção comercial, Qualidade).
-    na_base_rh("000006", "Fábio", setor="INJEÇÃO", turno="1º Turno")
-    na_base_rh("000007", "Gil", setor="INJEÇÃO", turno="Comercial")
-    na_base_rh("000008", "Hugo", setor="Qualidade", turno="1º Turno")
+    na_base_rh("0006", "Fábio", setor="INJEÇÃO", turno="1º Turno")
+    na_base_rh("0007", "Gil", setor="INJEÇÃO", turno="Comercial")
+    na_base_rh("0008", "Hugo", setor="Qualidade", turno="1º Turno")
 
     from app.models import BaseColaborador
 
@@ -71,7 +71,7 @@ def test_classifica_pela_media_por_integrante(
             matricula=matricula, nome=nome, setor_id=pessoa.setor_id, turno_id=pessoa.turno_id
         )
 
-    ana, bia, eva = conta("000001", "Ana"), conta("000002", "Bia"), conta("000005", "Eva")
+    ana, bia, eva = conta("0001", "Ana"), conta("0002", "Bia"), conta("0005", "Eva")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     # A gestora também está na base do RH, mas não conta como integrante.
     na_base_rh("SGQ001", "Gestora", setor="FERRAMENTARIA", turno="Comercial")
@@ -119,8 +119,8 @@ def test_classifica_pela_media_por_integrante(
 def test_tripulacoes_empatadas_dividem_a_posicao(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session, na_base_rh
 ) -> None:
-    na_base_rh("000001", "Ana", setor="FERRAMENTARIA", turno="")
-    na_base_rh("000002", "Bia", setor="Manutenção", turno="")
+    na_base_rh("0001", "Ana", setor="FERRAMENTARIA", turno="")
+    na_base_rh("0002", "Bia", setor="Manutenção", turno="")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     corpo = client.get(
@@ -136,12 +136,12 @@ def test_tripulacoes_empatadas_dividem_a_posicao(
 def test_ranking_de_tripulacoes_e_so_da_gestao(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
-    criar_usuario(matricula="000001", nome="Ana")
+    criar_usuario(matricula="0001", nome="Ana")
     criar_usuario(matricula="ADM001", nome="Admin", perfil=PerfilUsuario.ADMIN)
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     url = f"/api/v1/campanhas/{campanha.id}/ranking-tripulacoes"
 
-    assert client.get(url, headers=autenticar("000001")).status_code == 403
+    assert client.get(url, headers=autenticar("0001")).status_code == 403
     assert client.get(url).status_code == 401
     assert client.get(url, headers=autenticar("ADM001")).status_code == 200
 
@@ -166,8 +166,8 @@ def _por_codigo(client: TestClient, autenticar, campanha_id: int) -> dict:
 def test_gestao_move_setor_e_renomeia_tripulacao(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session, na_base_rh
 ) -> None:
-    na_base_rh("000001", "Ana", setor="T.I", turno="Comercial")
-    na_base_rh("000002", "Bia", setor="INFORMÁTICA", turno="Comercial")
+    na_base_rh("0001", "Ana", setor="T.I", turno="Comercial")
+    na_base_rh("0002", "Bia", setor="INFORMÁTICA", turno="Comercial")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     ti = _setor(client, autenticar, "T.I")
@@ -210,7 +210,7 @@ def test_gestao_move_setor_e_renomeia_tripulacao(
 def test_setor_sai_da_tripulacao_e_volta_para_a_arte(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session, na_base_rh
 ) -> None:
-    na_base_rh("000001", "Ana", setor="Manutenção", turno="Comercial")
+    na_base_rh("0001", "Ana", setor="Manutenção", turno="Comercial")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     setor = _setor(client, autenticar, "Manutenção")
     url = f"/api/v1/tripulacoes/setores/{setor['id']}"
@@ -233,7 +233,7 @@ def test_setor_sai_da_tripulacao_e_volta_para_a_arte(
 def test_setor_dividido_por_turno_nao_tem_escolha(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session, na_base_rh
 ) -> None:
-    na_base_rh("000001", "Ana", setor="INJEÇÃO", turno="1º Turno")
+    na_base_rh("0001", "Ana", setor="INJEÇÃO", turno="1º Turno")
     preparar(client, db, criar_usuario, criar_campanha, autenticar)
     injecao = _setor(client, autenticar, "INJEÇÃO")
     assert injecao["por_turno"] is True
@@ -275,12 +275,12 @@ def test_nome_da_tripulacao_e_validado(
 def test_ajuste_das_tripulacoes_e_so_da_gestao(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session, na_base_rh
 ) -> None:
-    na_base_rh("000001", "Ana", setor="Manutenção", turno="Comercial")
-    criar_usuario(matricula="000001", nome="Ana")
+    na_base_rh("0001", "Ana", setor="Manutenção", turno="Comercial")
+    criar_usuario(matricula="0001", nome="Ana")
     criar_usuario(matricula="ADM001", nome="Admin", perfil=PerfilUsuario.ADMIN)
     preparar(client, db, criar_usuario, criar_campanha, autenticar)
     setor = _setor(client, autenticar, "Manutenção")
-    colaborador = autenticar("000001")
+    colaborador = autenticar("0001")
 
     assert client.get("/api/v1/tripulacoes/configuracao", headers=colaborador).status_code == 403
     assert (

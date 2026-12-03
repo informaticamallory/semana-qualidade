@@ -121,11 +121,11 @@ def test_colaborador_nao_cria_estacoes(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
     campanha = campanha_vazia(db, criar_usuario, criar_campanha)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
 
     resposta = client.post(
         f"/api/v1/campanhas/{campanha.id}/estacoes/padrao",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={},
     )
 
@@ -342,11 +342,11 @@ def test_colaborador_nao_usa_o_modo_de_teste(
     campanha, questao, _ = preparar_questao(
         client, criar_usuario, criar_campanha, autenticar
     )
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
 
     resposta = client.post(
         f"/api/v1/campanhas/{campanha.id}/questoes/{questao['id']}/testar",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"conteudo": {"alternativa_id": 1}},
     )
 
@@ -463,7 +463,7 @@ def test_pergunta_respondida_nao_e_excluida(
     campanha, questao, cabecalho = preparar_questao(
         client, criar_usuario, criar_campanha, autenticar
     )
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     registrar_resposta(db, campanha.id, participante.id, questao)
 
     resposta = client.delete(
@@ -483,7 +483,7 @@ def test_versao_nova_nao_e_excluida(
     campanha, questao, cabecalho = preparar_questao(
         client, criar_usuario, criar_campanha, autenticar
     )
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     registrar_resposta(db, campanha.id, participante.id, questao)
 
     nova = client.patch(
@@ -506,11 +506,11 @@ def test_colaborador_nao_exclui_pergunta(
     campanha, questao, _ = preparar_questao(
         client, criar_usuario, criar_campanha, autenticar
     )
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
 
     resposta = client.delete(
         f"/api/v1/campanhas/{campanha.id}/questoes/{questao['id']}",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
     )
 
     assert resposta.status_code == 403
@@ -522,8 +522,8 @@ def test_colaborador_nao_exclui_pergunta(
 def responder_de_verdade(client, db, criar_usuario, criar_campanha, autenticar):
     """Campanha publicada com duas respostas reais: uma certa e uma errada."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000101", nome="Ana Souza")
-    criar_usuario(matricula="000102", nome="Bruno Lima")
+    criar_usuario(matricula="0101", nome="Ana Souza")
+    criar_usuario(matricula="0102", nome="Bruno Lima")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     questao = adicionar_questao(
         db, campanha.id, estacao_de(db, campanha.id).id, titulo="Qual revisão?"
@@ -532,8 +532,8 @@ def responder_de_verdade(client, db, criar_usuario, criar_campanha, autenticar):
 
     url = f"/api/v1/jornada/questoes/{questao.id}/responder"
     for matricula, alternativa in (
-        ("000101", id_correta(db, questao.id)),
-        ("000102", id_errada(db, questao.id)),
+        ("0101", id_correta(db, questao.id)),
+        ("0102", id_errada(db, questao.id)),
     ):
         envio = client.post(
             url,
@@ -570,7 +570,7 @@ def test_respostas_recebidas_filtram_por_situacao_e_nome(
 
     erradas = client.get(url, headers=cabecalho, params={"situacao": "INCORRETA"}).json()
     da_ana = client.get(url, headers=cabecalho, params={"busca": "ana"}).json()
-    pela_matricula = client.get(url, headers=cabecalho, params={"busca": "000102"}).json()
+    pela_matricula = client.get(url, headers=cabecalho, params={"busca": "0102"}).json()
 
     assert [item["nome_completo"] for item in erradas["itens"]] == ["Bruno Lima"]
     assert [item["nome_completo"] for item in da_ana["itens"]] == ["Ana Souza"]
@@ -598,7 +598,7 @@ def test_colaborador_nao_ve_respostas_recebidas(
     campanha = responder_de_verdade(client, db, criar_usuario, criar_campanha, autenticar)
 
     resposta = client.get(
-        f"/api/v1/campanhas/{campanha.id}/respostas", headers=autenticar("000101")
+        f"/api/v1/campanhas/{campanha.id}/respostas", headers=autenticar("0101")
     )
 
     assert resposta.status_code == 403

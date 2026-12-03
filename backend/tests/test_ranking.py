@@ -95,15 +95,15 @@ def preparar(client: TestClient, db: Session, criar_usuario, criar_campanha, aut
 def test_ranking_ordena_por_pontos(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
-    primeiro = criar_usuario(matricula="000001", nome="Ana Souza")
-    segundo = criar_usuario(matricula="000002", nome="Bruno Lima")
+    primeiro = criar_usuario(matricula="0001", nome="Ana Souza")
+    segundo = criar_usuario(matricula="0002", nome="Bruno Lima")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     lancar(db, campanha.id, primeiro.id, "30.00")
     lancar(db, campanha.id, segundo.id, "80.00")
 
     corpo = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("000001")
+        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("0001")
     ).json()
 
     assert corpo["itens"][0]["participante"]["nome_completo"] == "Bruno Lima"
@@ -128,8 +128,8 @@ def test_desempate_por_estacoes_concluidas(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     """Dossiê SDQ26, critério 1 depois dos pontos: mais estações concluídas."""
-    mais = criar_usuario(matricula="000001", nome="Duas Estações")
-    menos = criar_usuario(matricula="000002", nome="Uma Estação")
+    mais = criar_usuario(matricula="0001", nome="Duas Estações")
+    menos = criar_usuario(matricula="0002", nome="Uma Estação")
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
     campanha = criar_campanha(gestor, estacoes=2, hora_local=0, com_questoes=True)
     publicar(client, campanha.id, autenticar("SGQ001"))
@@ -156,16 +156,16 @@ def test_desempate_por_notas_maximas(
 ) -> None:
     """Critério seguinte: mais estações com a pontuação máxima ("100")."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000001", nome="Acertou Tudo")
-    errou = criar_usuario(matricula="000002", nome="Errou e Ganhou Ajuste")
+    criar_usuario(matricula="0001", nome="Acertou Tudo")
+    errou = criar_usuario(matricula="0002", nome="Errou e Ganhou Ajuste")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
     questao = adicionar_questao(db, campanha.id, estacao.id, pontos="20.00")
     publicar(client, campanha.id, autenticar("SGQ001"))
 
     for matricula, alternativa in (
-        ("000001", id_correta(db, questao.id)),
-        ("000002", id_errada(db, questao.id)),
+        ("0001", id_correta(db, questao.id)),
+        ("0002", id_errada(db, questao.id)),
     ):
         envio = client.post(
             f"/api/v1/jornada/questoes/{questao.id}/responder",
@@ -191,8 +191,8 @@ def test_quem_concluiu_primeiro_nao_desempata(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     """O dossiê proíbe o critério de tempo: penalizaria os turnos da fábrica."""
-    cedo = criar_usuario(matricula="000001", nome="Concluiu Cedo")
-    tarde = criar_usuario(matricula="000002", nome="Concluiu Tarde")
+    cedo = criar_usuario(matricula="0001", nome="Concluiu Cedo")
+    tarde = criar_usuario(matricula="0002", nome="Concluiu Tarde")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     lancar(db, campanha.id, cedo.id, "50.00")
@@ -211,8 +211,8 @@ def test_natureza_do_ponto_nao_desempata(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     """Ponto de pergunta e ponto de sugestão valem o mesmo no desempate."""
-    objetiva = criar_usuario(matricula="000001", nome="Objetiva")
-    sugestiva = criar_usuario(matricula="000002", nome="Sugestiva")
+    objetiva = criar_usuario(matricula="0001", nome="Objetiva")
+    sugestiva = criar_usuario(matricula="0002", nome="Sugestiva")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     lancar(db, campanha.id, objetiva.id, "70.00")
@@ -230,9 +230,9 @@ def test_empate_total_divide_a_colocacao(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     """Seção 15.1, critério 4: persistindo o empate, mesma colocação."""
-    um = criar_usuario(matricula="000001", nome="Empatado Um")
-    dois = criar_usuario(matricula="000002", nome="Empatado Dois")
-    tres = criar_usuario(matricula="000003", nome="Terceiro")
+    um = criar_usuario(matricula="0001", nome="Empatado Um")
+    dois = criar_usuario(matricula="0002", nome="Empatado Dois")
+    tres = criar_usuario(matricula="0003", nome="Terceiro")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     lancar(db, campanha.id, um.id, "50.00")
@@ -255,7 +255,7 @@ def test_ajuste_herda_a_natureza_do_que_corrige(
     Sem isso, revisar uma nota mudaria o critério de desempate do participante.
     """
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123", nome="Ajustado")
+    participante = criar_usuario(matricula="0123", nome="Ajustado")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
     questao = adicionar_questao(db, campanha.id, estacao.id, pontos="40.00")
@@ -263,7 +263,7 @@ def test_ajuste_herda_a_natureza_do_que_corrige(
 
     client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"conteudo": {"alternativa_id": id_correta(db, questao.id)}},
     )
     resposta = db.query(Resposta).filter_by(usuario_id=participante.id).one()
@@ -288,12 +288,12 @@ def test_participante_sem_pontos_aparece_no_ranking(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     """Seção 14.2: o usuário precisa ver a própria posição real."""
-    criar_usuario(matricula="000001", nome="Ana Souza")
-    criar_usuario(matricula="000002", nome="Sem Pontos")
+    criar_usuario(matricula="0001", nome="Ana Souza")
+    criar_usuario(matricula="0002", nome="Sem Pontos")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     corpo = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("000002")
+        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("0002")
     ).json()
 
     assert corpo["minha_colocacao"] is not None
@@ -304,15 +304,15 @@ def test_distancia_para_a_posicao_superior(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     """Seção 14.1: 'faltam N pontos para alcançar a posição acima'."""
-    lider = criar_usuario(matricula="000001", nome="Líder")
-    seguidor = criar_usuario(matricula="000002", nome="Seguidor")
+    lider = criar_usuario(matricula="0001", nome="Líder")
+    seguidor = criar_usuario(matricula="0002", nome="Seguidor")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     lancar(db, campanha.id, lider.id, "100.00")
     lancar(db, campanha.id, seguidor.id, "65.00")
 
     corpo = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("000002")
+        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("0002")
     ).json()
 
     assert corpo["minha_colocacao"]["posicao"] == 2
@@ -323,13 +323,13 @@ def test_distancia_para_a_posicao_superior(
 def test_lider_nao_tem_distancia_para_subir(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
-    lider = criar_usuario(matricula="000001", nome="Líder")
-    criar_usuario(matricula="000002", nome="Seguidor")
+    lider = criar_usuario(matricula="0001", nome="Líder")
+    criar_usuario(matricula="0002", nome="Seguidor")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     lancar(db, campanha.id, lider.id, "100.00")
 
     corpo = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("000001")
+        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("0001")
     ).json()
 
     assert corpo["minha_colocacao"]["posicao"] == 1
@@ -340,14 +340,14 @@ def test_podio_traz_os_tres_primeiros(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     usuarios = [
-        criar_usuario(matricula=f"00000{n}", nome=f"Participante {n}") for n in range(1, 6)
+        criar_usuario(matricula=f"000{n}", nome=f"Participante {n}") for n in range(1, 6)
     ]
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     for indice, usuario in enumerate(usuarios):
         lancar(db, campanha.id, usuario.id, f"{100 - indice * 10}.00")
 
     corpo = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("000001")
+        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("0001")
     ).json()
 
     assert len(corpo["podio"]) == 3
@@ -362,11 +362,11 @@ def test_ranking_nao_expoe_matricula(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     """Seções 14.2 e 16: dado de cadastro não entra no ranking."""
-    criar_usuario(matricula="000001", nome="Ana Souza")
+    criar_usuario(matricula="0001", nome="Ana Souza")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     corpo = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("000001")
+        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("0001")
     ).json()
 
     assert "matricula" not in str(corpo)
@@ -383,14 +383,14 @@ def test_quem_oculta_a_foto_aparece_sem_ela(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     """Seção 5.1: opção de ocultar a foto do ranking público."""
-    participante = criar_usuario(matricula="000001", nome="Ana Souza")
+    participante = criar_usuario(matricula="0001", nome="Ana Souza")
     participante.foto_path = "fotos/1/qualquer.webp"
     participante.ocultar_foto_ranking = True
     db.commit()
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     corpo = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("000001")
+        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("0001")
     ).json()
 
     assert corpo["itens"][0]["participante"]["foto_url"] is None
@@ -402,13 +402,13 @@ def test_setor_some_quando_a_campanha_desabilita(
     setor = Setor(nome="Produção", ativo=True)
     db.add(setor)
     db.commit()
-    criar_usuario(matricula="000001", nome="Ana Souza", setor_id=setor.id)
+    criar_usuario(matricula="0001", nome="Ana Souza", setor_id=setor.id)
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     db.query(Campanha).filter_by(id=campanha.id).update({"exibe_setor_no_ranking": False})
     db.commit()
 
     corpo = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("000001")
+        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("0001")
     ).json()
 
     assert corpo["itens"][0]["participante"]["setor"] is None
@@ -418,10 +418,10 @@ def test_quem_nao_participa_nao_ve_o_ranking(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    criar_usuario(matricula="000999", nome="De Fora")
+    criar_usuario(matricula="0999", nome="De Fora")
 
     resposta = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("000999")
+        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("0999")
     )
 
     assert resposta.status_code == 403
@@ -438,15 +438,15 @@ def test_ranking_por_setor_filtra(
     db.add_all([producao, qualidade])
     db.commit()
 
-    um = criar_usuario(matricula="000001", nome="Da Produção", setor_id=producao.id)
-    dois = criar_usuario(matricula="000002", nome="Da Qualidade", setor_id=qualidade.id)
+    um = criar_usuario(matricula="0001", nome="Da Produção", setor_id=producao.id)
+    dois = criar_usuario(matricula="0002", nome="Da Qualidade", setor_id=qualidade.id)
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     lancar(db, campanha.id, um.id, "10.00")
     lancar(db, campanha.id, dois.id, "90.00")
 
     corpo = client.get(
         f"/api/v1/campanhas/{campanha.id}/ranking",
-        headers=autenticar("000001"),
+        headers=autenticar("0001"),
         params={"escopo": "setor"},
     ).json()
 
@@ -457,14 +457,14 @@ def test_ranking_por_setor_filtra(
 def test_ranking_por_setor_desabilitado_e_recusado(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
-    criar_usuario(matricula="000001", nome="Ana Souza")
+    criar_usuario(matricula="0001", nome="Ana Souza")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     db.query(Campanha).filter_by(id=campanha.id).update({"ranking_por_setor": False})
     db.commit()
 
     resposta = client.get(
         f"/api/v1/campanhas/{campanha.id}/ranking",
-        headers=autenticar("000001"),
+        headers=autenticar("0001"),
         params={"escopo": "setor"},
     )
 
@@ -514,7 +514,7 @@ def test_primeira_resposta_concede_medalhas(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123", nome="Ana Souza")
+    participante = criar_usuario(matricula="0123", nome="Ana Souza")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
     questao = adicionar_questao(db, campanha.id, estacao.id)
@@ -522,7 +522,7 @@ def test_primeira_resposta_concede_medalhas(
 
     client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"conteudo": {"alternativa_id": id_correta(db, questao.id)}},
     )
 
@@ -544,7 +544,7 @@ def test_medalha_nao_soma_pontos_por_padrao(
 ) -> None:
     """Seção 14.7: medalhas são reconhecimento visual."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
     questao = adicionar_questao(db, campanha.id, estacao.id, pontos="20.00")
@@ -552,7 +552,7 @@ def test_medalha_nao_soma_pontos_por_padrao(
 
     client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"conteudo": {"alternativa_id": id_correta(db, questao.id)}},
     )
 
@@ -564,13 +564,13 @@ def test_conquista_nao_e_concedida_duas_vezes(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
     primeira = adicionar_questao(db, campanha.id, estacao.id, titulo="Uma")
     segunda = adicionar_questao(db, campanha.id, estacao.id, titulo="Outra")
     publicar(client, campanha.id, autenticar("SGQ001"))
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     for questao in (primeira, segunda):
         client.post(
@@ -596,7 +596,7 @@ def test_conquista_gera_notificacao(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
     questao = adicionar_questao(db, campanha.id, estacao.id)
@@ -604,7 +604,7 @@ def test_conquista_gera_notificacao(
 
     client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"conteudo": {"alternativa_id": id_correta(db, questao.id)}},
     )
 
@@ -621,12 +621,12 @@ def test_minha_gamificacao_reune_os_numeros(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123", nome="Ana Souza")
+    criar_usuario(matricula="0123", nome="Ana Souza")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
     questao = adicionar_questao(db, campanha.id, estacao.id, pontos="20.00")
     publicar(client, campanha.id, autenticar("SGQ001"))
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
@@ -651,12 +651,12 @@ def test_listar_e_marcar_notificacoes(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
     questao = adicionar_questao(db, campanha.id, estacao.id)
     publicar(client, campanha.id, autenticar("SGQ001"))
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
@@ -677,8 +677,8 @@ def test_nao_leio_notificacao_de_outro(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    alvo = criar_usuario(matricula="000123")
-    criar_usuario(matricula="000124")
+    alvo = criar_usuario(matricula="0123")
+    criar_usuario(matricula="0124")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
     questao = adicionar_questao(db, campanha.id, estacao.id)
@@ -686,13 +686,13 @@ def test_nao_leio_notificacao_de_outro(
 
     client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"conteudo": {"alternativa_id": id_correta(db, questao.id)}},
     )
     notificacao = db.query(Notificacao).filter_by(usuario_id=alvo.id).first()
 
     resposta = client.post(
-        f"/api/v1/jornada/notificacoes/{notificacao.id}/ler", headers=autenticar("000124")
+        f"/api/v1/jornada/notificacoes/{notificacao.id}/ler", headers=autenticar("0124")
     )
 
     assert resposta.status_code == 404
@@ -704,12 +704,12 @@ def test_nao_leio_notificacao_de_outro(
 def test_telao_traz_podio_sem_dado_administrativo(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
-    participante = criar_usuario(matricula="000001", nome="Ana Souza")
+    participante = criar_usuario(matricula="0001", nome="Ana Souza")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     lancar(db, campanha.id, participante.id, "90.00")
 
     corpo = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking/telao", headers=autenticar("000001")
+        f"/api/v1/campanhas/{campanha.id}/ranking/telao", headers=autenticar("0001")
     ).json()
 
     assert corpo["campanha"] == campanha.nome
@@ -723,10 +723,10 @@ def test_telao_publico_dispensa_vinculo_com_a_campanha(
 ) -> None:
     """Seção 16: modo público explicitamente habilitado pelo SGQ."""
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    criar_usuario(matricula="000999", nome="De Fora")
+    criar_usuario(matricula="0999", nome="De Fora")
 
     bloqueado = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking/telao", headers=autenticar("000999")
+        f"/api/v1/campanhas/{campanha.id}/ranking/telao", headers=autenticar("0999")
     )
     assert bloqueado.status_code == 403
 
@@ -734,7 +734,7 @@ def test_telao_publico_dispensa_vinculo_com_a_campanha(
     db.commit()
 
     liberado = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking/telao", headers=autenticar("000999")
+        f"/api/v1/campanhas/{campanha.id}/ranking/telao", headers=autenticar("0999")
     )
     assert liberado.status_code == 200
 
@@ -746,7 +746,7 @@ def test_homologar_bloqueado_com_avaliacoes_pendentes(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
     questao = adicionar_questao(
@@ -757,7 +757,7 @@ def test_homologar_bloqueado_com_avaliacoes_pendentes(
 
     client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"conteudo": {"texto": "Uma proposta de melhoria."}},
     )
 
@@ -774,7 +774,7 @@ def test_homologar_bloqueado_com_avaliacoes_pendentes(
 def test_homologar_congela_a_classificacao(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
-    participante = criar_usuario(matricula="000001", nome="Ana Souza")
+    participante = criar_usuario(matricula="0001", nome="Ana Souza")
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
     campanha = criar_campanha(
         gestor,
@@ -803,8 +803,8 @@ def test_homologar_congela_a_classificacao(
 def _campanha_encerrada_com_empate(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ):
-    ana = criar_usuario(matricula="000001", nome="Ana Souza")
-    bruno = criar_usuario(matricula="000002", nome="Bruno Lima")
+    ana = criar_usuario(matricula="0001", nome="Ana Souza")
+    bruno = criar_usuario(matricula="0002", nome="Bruno Lima")
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
     campanha = criar_campanha(
         gestor,
@@ -877,7 +877,7 @@ def test_sorteio_que_nao_bate_com_o_empate_e_recusado(
     campanha, ana, _, cabecalho = _campanha_encerrada_com_empate(
         client, criar_usuario, criar_campanha, autenticar, db
     )
-    estranho = criar_usuario(matricula="000003", nome="Fora do Empate")
+    estranho = criar_usuario(matricula="0003", nome="Fora do Empate")
 
     resposta = client.post(
         f"/api/v1/campanhas/{campanha.id}/homologar",
@@ -894,8 +894,8 @@ def test_empate_sem_pontos_nao_pede_sorteio(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     """Dividir a colocação com zero ponto não decide prêmio."""
-    criar_usuario(matricula="000001", nome="Ana Souza")
-    criar_usuario(matricula="000002", nome="Bruno Lima")
+    criar_usuario(matricula="0001", nome="Ana Souza")
+    criar_usuario(matricula="0002", nome="Bruno Lima")
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
     campanha = criar_campanha(
         gestor,
@@ -917,7 +917,7 @@ def test_homologado_bloqueia_ajuste_de_pontos(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     """Seção 15.2: depois da homologação a pontuação não muda."""
-    participante = criar_usuario(matricula="000001", nome="Ana Souza")
+    participante = criar_usuario(matricula="0001", nome="Ana Souza")
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
     campanha = criar_campanha(
         gestor,
@@ -947,7 +947,7 @@ def test_homologado_bloqueia_ajuste_de_pontos(
 def test_somente_admin_reabre_o_ranking(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
-    criar_usuario(matricula="000001", nome="Ana Souza")
+    criar_usuario(matricula="0001", nome="Ana Souza")
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
     campanha = criar_campanha(
@@ -980,8 +980,8 @@ def test_fotografia_vira_posicao_anterior(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     """Seção 14.2: indicador de evolução de posição."""
-    um = criar_usuario(matricula="000001", nome="Primeiro")
-    dois = criar_usuario(matricula="000002", nome="Segundo")
+    um = criar_usuario(matricula="0001", nome="Primeiro")
+    dois = criar_usuario(matricula="0002", nome="Segundo")
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     lancar(db, campanha.id, um.id, "100.00")
     lancar(db, campanha.id, dois.id, "10.00")
@@ -994,7 +994,7 @@ def test_fotografia_vira_posicao_anterior(
     lancar(db, campanha.id, dois.id, "200.00")
 
     corpo = client.get(
-        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("000002")
+        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("0002")
     ).json()
     linha = next(item for item in corpo["itens"] if item["eu"])
 
@@ -1008,7 +1008,7 @@ def test_estacoes_ativas_contam_no_passaporte(
 ) -> None:
     """Estação desativada não trava a conclusão da jornada."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=2, hora_local=0)
     primeira = estacao_de(db, campanha.id, 1)
     segunda = estacao_de(db, campanha.id, 2)
@@ -1021,7 +1021,7 @@ def test_estacoes_ativas_contam_no_passaporte(
 
     corpo = client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"conteudo": {"alternativa_id": id_correta(db, questao.id)}},
     ).json()
 

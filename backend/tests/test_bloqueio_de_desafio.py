@@ -25,7 +25,7 @@ def _cenario(client, db, criar_usuario, criar_campanha, autenticar, *, dias_atra
     """Campanha publicada; a estação 1 é programada ``dias_atras`` dias antes de hoje
     e a estação 2 para o dia seguinte a ela."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    ana = criar_usuario(matricula="000101", nome="Ana Souza")
+    ana = criar_usuario(matricula="0101", nome="Ana Souza")
     campanha = criar_campanha(
         gestor, estacoes=2, hora_local=0, inicio=hoje_local() - timedelta(days=dias_atras)
     )
@@ -58,7 +58,7 @@ def test_antecipada_nao_gera_atraso_antes_do_dia_programado(
     """O caso do print: estação 6 liberada dias antes aparecia com 2 dias de atraso."""
     campanha, _, _, _, segunda = _cenario(client, db, criar_usuario, criar_campanha, autenticar)
     estacao = estacao_de(db, campanha.id, ordem=2)  # programada para amanhã
-    cabecalho = autenticar("000101")
+    cabecalho = autenticar("0101")
 
     liberada = client.post(_url(campanha.id, estacao.id, "liberar"), headers=autenticar("SGQ001"))
     assert liberada.status_code == 200
@@ -93,7 +93,7 @@ def test_bloquear_antecipada_volta_para_a_data_programada(
     assert corpo["estado"]["bloqueado_pela_gestao"] is False
     assert corpo["desafio"]["liberado_manualmente_em"] is None
 
-    jornada = client.get("/api/v1/jornada/minha", headers=autenticar("000101")).json()
+    jornada = client.get("/api/v1/jornada/minha", headers=autenticar("0101")).json()
     segunda = next(item for item in jornada["estacoes"] if item["ordem"] == 2)
     assert segunda["status"] == "BLOQUEADA"
     assert segunda["liberado_em"] is not None  # "Libera em" continua anunciado
@@ -110,7 +110,7 @@ def test_bloquear_estacao_aberta_fecha_ate_nova_liberacao(
         client, db, criar_usuario, criar_campanha, autenticar, dias_atras=3
     )
     estacao = estacao_de(db, campanha.id)
-    participante = autenticar("000101")
+    participante = autenticar("0101")
 
     bloqueada = client.post(_url(campanha.id, estacao.id, "bloquear"), headers=autenticar("SGQ001"))
 
@@ -150,7 +150,7 @@ def test_reabrir_depois_do_bloqueio_recomeca_o_atraso(
     assert reaberta.json()["estado"]["situacao"] == "DISPONIVEL"
     assert reaberta.json()["estado"]["dias_atraso"] == 0
 
-    envio = _responder(client, db, primeira, autenticar("000101"))
+    envio = _responder(client, db, primeira, autenticar("0101"))
     assert envio.status_code == 201, envio.text
     assert envio.json()["dias_atraso"] == 0
     assert "reaberta" in (
@@ -170,7 +170,7 @@ def test_sem_bloqueio_o_atraso_continua_contando_do_dia_programado(
         client, db, criar_usuario, criar_campanha, autenticar, dias_atras=3
     )
 
-    envio = _responder(client, db, primeira, autenticar("000101"))
+    envio = _responder(client, db, primeira, autenticar("0101"))
 
     assert envio.json()["dias_atraso"] == 3
     assert envio.json()["pontuacao_final"] == "15.00"
@@ -180,7 +180,7 @@ def test_respostas_ja_enviadas_ficam_depois_do_bloqueio(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
     campanha, _, ana, primeira, _ = _cenario(client, db, criar_usuario, criar_campanha, autenticar)
-    assert _responder(client, db, primeira, autenticar("000101")).status_code == 201
+    assert _responder(client, db, primeira, autenticar("0101")).status_code == 201
 
     client.post(
         _url(campanha.id, estacao_de(db, campanha.id).id, "bloquear"), headers=autenticar("SGQ001")
@@ -188,7 +188,7 @@ def test_respostas_ja_enviadas_ficam_depois_do_bloqueio(
 
     db.expire_all()
     assert db.query(Resposta).filter_by(usuario_id=ana.id).count() == 1
-    extrato = client.get("/api/v1/jornada/pontuacao", headers=autenticar("000101"))
+    extrato = client.get("/api/v1/jornada/pontuacao", headers=autenticar("0101"))
     assert extrato.status_code == 200
 
 
@@ -244,7 +244,7 @@ def test_participante_nao_bloqueia_nem_libera(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
     campanha, _, _, _, _ = _cenario(client, db, criar_usuario, criar_campanha, autenticar)
-    participante = autenticar("000101")
+    participante = autenticar("0101")
 
     for acao, ordem in (("bloquear", 1), ("liberar", 2)):
         estacao = estacao_de(db, campanha.id, ordem=ordem)

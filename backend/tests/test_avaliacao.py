@@ -34,7 +34,7 @@ def preparar_descritiva(
 ):
     """Campanha publicada com uma descritiva já respondida pelo participante."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123", nome="Ana Souza")
+    participante = criar_usuario(matricula="0123", nome="Ana Souza")
     campanha = criar_campanha(
         gestor,
         estacoes=1,
@@ -54,7 +54,7 @@ def preparar_descritiva(
 
     envio = client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"conteudo": {"texto": "Proponho revisar o fluxo de recebimento do material."}},
     )
     assert envio.status_code == 201, envio.text
@@ -180,7 +180,7 @@ def test_avaliar_questao_objetiva_e_recusado(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
     questao = adicionar_questao(db, campanha.id, estacao.id)
@@ -190,7 +190,7 @@ def test_avaliar_questao_objetiva_e_recusado(
 
     client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"conteudo": {"alternativa_id": id_correta(db, questao.id)}},
     )
     resposta = db.query(Resposta).one()
@@ -213,7 +213,7 @@ def test_colaborador_nao_avalia(
 
     resultado = client.post(
         f"/api/v1/campanhas/{campanha.id}/pontuacao/respostas/{resposta.id}/avaliar",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"nota": "100"},
     )
 
@@ -450,7 +450,7 @@ def test_ajuste_para_quem_nao_participa_e_recusado(
     campanha, _, _ = preparar_descritiva(
         client, db, criar_usuario, criar_campanha, autenticar
     )
-    estranho = criar_usuario(matricula="000999", nome="Não Inscrito")
+    estranho = criar_usuario(matricula="0999", nome="Não Inscrito")
 
     resultado = client.post(
         f"/api/v1/campanhas/{campanha.id}/pontuacao/ajuste",
@@ -489,11 +489,11 @@ def test_outro_participante_nao_avalia(
     campanha, _, resposta = preparar_descritiva(
         client, db, criar_usuario, criar_campanha, autenticar
     )
-    criar_usuario(matricula="000999", nome="Outro Participante")
+    criar_usuario(matricula="0999", nome="Outro Participante")
 
     resultado = client.post(
         f"/api/v1/campanhas/{campanha.id}/pontuacao/respostas/{resposta.id}/avaliar",
-        headers=autenticar("000999"),
+        headers=autenticar("0999"),
         json={"nota": "100"},
     )
 
@@ -511,7 +511,7 @@ def test_extrato_separa_confirmado_de_pendente(
         client, db, criar_usuario, criar_campanha, autenticar, pontos="100.00"
     )
 
-    corpo = client.get("/api/v1/jornada/pontuacao", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/pontuacao", headers=autenticar("0123")).json()
 
     assert corpo["pontos_confirmados"] == "0.00"
     assert corpo["itens_pendentes"] == 1
@@ -531,7 +531,7 @@ def test_extrato_mostra_os_pontos_perdidos_por_atraso(
         json={"nota": "100.00"},
     )
 
-    corpo = client.get("/api/v1/jornada/pontuacao", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/pontuacao", headers=autenticar("0123")).json()
 
     assert corpo["pontos_confirmados"] == "50.00"
     assert corpo["pontos_perdidos_atraso"] == "50.00"
@@ -562,7 +562,7 @@ def test_extrato_lista_os_lancamentos(
         },
     )
 
-    corpo = client.get("/api/v1/jornada/pontuacao", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/pontuacao", headers=autenticar("0123")).json()
 
     assert corpo["pontos_confirmados"] == "55.00"
     assert len(corpo["lancamentos"]) == 2

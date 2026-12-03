@@ -97,7 +97,7 @@ def test_carga_nao_sobrescreve_estacao_com_perguntas(
 def test_acertar_tudo_vale_cem_e_nota_maxima(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
-    criar_usuario(matricula="000123", nome="Ana Souza")
+    criar_usuario(matricula="0123", nome="Ana Souza")
     campanha = carregar(db, criar_usuario, criar_campanha)
     # Só as estações carregadas precisam de perguntas para publicar.
     for estacao in db.query(Estacao).filter_by(campanha_id=campanha.id):
@@ -106,7 +106,7 @@ def test_acertar_tudo_vale_cem_e_nota_maxima(
     db.commit()
     publicar(client, campanha.id, autenticar("SGQ001"))
     estacao = estacao_por_atitude(db, campanha.id, AtitudeEstacao.FAZER)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     corpo = client.get(f"/api/v1/jornada/estacoes/{estacao.id}", headers=cabecalho).json()
     assert "correta" not in str(corpo["itens"][0]["questao"])

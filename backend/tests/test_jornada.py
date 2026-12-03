@@ -19,9 +19,9 @@ def _publicar(client: TestClient, campanha_id: int, cabecalho: dict[str, str]) -
 def test_sem_campanha_publicada_a_jornada_informa_o_motivo(
     client: TestClient, criar_usuario, autenticar
 ) -> None:
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
 
-    resposta = client.get("/api/v1/jornada/minha", headers=autenticar("000123"))
+    resposta = client.get("/api/v1/jornada/minha", headers=autenticar("0123"))
 
     assert resposta.status_code == 404
     assert "não está inscrito" in resposta.json()["detail"]
@@ -31,11 +31,11 @@ def test_jornada_lista_as_estacoes_com_situacao(
     client: TestClient, criar_usuario, criar_campanha, autenticar
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123", nome="Ana Souza")
+    criar_usuario(matricula="0123", nome="Ana Souza")
     campanha = criar_campanha(gestor, estacoes=3, com_questoes=True, hora_local=0)
     _publicar(client, campanha.id, autenticar("SGQ001"))
 
-    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("0123")).json()
 
     assert corpo["campanha"]["nome"] == campanha.nome
     assert corpo["total_estacoes"] == 3
@@ -54,11 +54,11 @@ def test_estacao_bloqueada_nao_revela_conteudo(
 ) -> None:
     """Seção 8.3: desafio futuro não entrega mensagem nem pontuação."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=2, com_questoes=True, hora_local=0)
     _publicar(client, campanha.id, autenticar("SGQ001"))
 
-    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("0123")).json()
     bloqueada = corpo["estacoes"][1]
 
     assert bloqueada["status"] == "BLOQUEADA"
@@ -74,11 +74,11 @@ def test_estacao_liberada_revela_conteudo_e_pontuacao(
     client: TestClient, criar_usuario, criar_campanha, autenticar
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1, com_questoes=True, hora_local=0)
     _publicar(client, campanha.id, autenticar("SGQ001"))
 
-    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("0123")).json()
     disponivel = corpo["estacoes"][0]
 
     assert disponivel["status"] == "DISPONIVEL"
@@ -92,11 +92,11 @@ def test_proxima_liberacao_aponta_a_estacao_seguinte(
     client: TestClient, criar_usuario, criar_campanha, autenticar
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=3, com_questoes=True, hora_local=0)
     _publicar(client, campanha.id, autenticar("SGQ001"))
 
-    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("0123")).json()
 
     assert corpo["proxima_liberacao"] is not None
     assert corpo["proxima_liberacao"] == corpo["estacoes"][1]["liberado_em"]
@@ -106,7 +106,7 @@ def test_progresso_reflete_estacoes_concluidas(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=2, com_questoes=True, hora_local=0)
     _publicar(client, campanha.id, autenticar("SGQ001"))
 
@@ -126,7 +126,7 @@ def test_progresso_reflete_estacoes_concluidas(
     )
     db.commit()
 
-    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("0123")).json()
 
     assert corpo["estacoes_concluidas"] == 1
     assert corpo["percentual_progresso"] == 50
@@ -138,7 +138,7 @@ def test_estacao_concluida_continua_concluida_apos_o_prazo(
 ) -> None:
     """Seção 17: uma estação concluída permanece registrada."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1, com_questoes=True, hora_local=0)
     _publicar(client, campanha.id, autenticar("SGQ001"))
 
@@ -155,7 +155,7 @@ def test_estacao_concluida_continua_concluida_apos_o_prazo(
     )
     db.commit()
 
-    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("0123")).json()
 
     assert corpo["estacoes"][0]["status"] == "CONCLUIDA"
 
@@ -164,7 +164,7 @@ def test_jornada_concluida_entrega_a_mensagem_final(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123")
+    participante = criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=2, com_questoes=True, hora_local=0)
     db.query(type(campanha)).filter_by(id=campanha.id).update(
         {"mensagem_final": "Parabéns pela jornada."}
@@ -184,7 +184,7 @@ def test_jornada_concluida_entrega_a_mensagem_final(
         )
     db.commit()
 
-    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("0123")).json()
 
     assert corpo["jornada_concluida"] is True
     assert corpo["percentual_progresso"] == 100
@@ -195,7 +195,7 @@ def test_mensagem_final_so_aparece_no_fim(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=2, com_questoes=True, hora_local=0)
     db.query(type(campanha)).filter_by(id=campanha.id).update(
         {"mensagem_final": "Parabéns pela jornada."}
@@ -203,7 +203,7 @@ def test_mensagem_final_so_aparece_no_fim(
     db.commit()
     _publicar(client, campanha.id, autenticar("SGQ001"))
 
-    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("0123")).json()
 
     assert corpo["mensagem_final"] is None
 
@@ -212,11 +212,11 @@ def test_dia_atual_comeca_em_um(
     client: TestClient, criar_usuario, criar_campanha, autenticar
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=2, com_questoes=True, hora_local=0)
     _publicar(client, campanha.id, autenticar("SGQ001"))
 
-    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("0123")).json()
 
     assert corpo["dia_atual"] == 1
 
@@ -225,13 +225,13 @@ def test_campanha_futura_ainda_nao_tem_dia_atual(
     client: TestClient, criar_usuario, criar_campanha, autenticar
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(
         gestor, estacoes=2, com_questoes=True, inicio=hoje_local() + timedelta(days=5)
     )
     _publicar(client, campanha.id, autenticar("SGQ001"))
 
-    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("000123")).json()
+    corpo = client.get("/api/v1/jornada/minha", headers=autenticar("0123")).json()
 
     assert corpo["dia_atual"] is None
     assert all(estacao["status"] == "BLOQUEADA" for estacao in corpo["estacoes"])
@@ -242,7 +242,7 @@ def test_gestor_nao_faz_a_jornada_mas_acompanha(
 ) -> None:
     """Perfis de gestão não participam: acompanham pelo modo de gestão."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(gestor, estacoes=1, com_questoes=True, hora_local=0)
     cabecalho = autenticar("SGQ001")
     _publicar(client, campanha.id, cabecalho)
@@ -261,9 +261,9 @@ def test_campanha_em_rascunho_nao_aparece_para_o_participante(
     client: TestClient, criar_usuario, criar_campanha, autenticar
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     criar_campanha(gestor, estacoes=1, com_questoes=True)
 
-    resposta = client.get("/api/v1/jornada/minha", headers=autenticar("000123"))
+    resposta = client.get("/api/v1/jornada/minha", headers=autenticar("0123"))
 
     assert resposta.status_code == 404

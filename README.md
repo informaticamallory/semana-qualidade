@@ -256,6 +256,8 @@ ser alterado depois na tela da campanha.
    certo, **Confirmar importação**. A tela também lista quem está na base,
    quem já criou a senha, e permite tirar ou devolver alguém e liberar
    tentativas bloqueadas. Formate a coluna de matrícula como texto no Excel.
+   O "00" do crachá antigo sai sozinho: "000174" é gravado como "0174", e a
+   pessoa entra digitando de um jeito ou de outro.
 
    Pelo servidor, confira o arquivo sem gravar e, se estiver tudo certo, grave:
 

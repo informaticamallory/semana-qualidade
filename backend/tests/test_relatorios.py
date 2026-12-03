@@ -68,12 +68,12 @@ def montar_cenario(
 
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
     ana = criar_usuario(
-        matricula="000101", nome="Ana Souza", setor_id=producao.id, turno_id=turno.id
+        matricula="0101", nome="Ana Souza", setor_id=producao.id, turno_id=turno.id
     )
     bruno = criar_usuario(
-        matricula="000102", nome="Bruno Lima", setor_id=qualidade.id, turno_id=turno.id
+        matricula="0102", nome="Bruno Lima", setor_id=qualidade.id, turno_id=turno.id
     )
-    carla = criar_usuario(matricula="000103", nome="Carla Dias", setor_id=producao.id)
+    carla = criar_usuario(matricula="0103", nome="Carla Dias", setor_id=producao.id)
 
     campanha = criar_campanha(gestor, estacoes=2, hora_local=0)
     estacao = estacao_de(db, campanha.id)
@@ -92,14 +92,14 @@ def montar_cenario(
     envio = client.post(
         url,
         json={"conteudo": {"alternativa_id": id_correta(db, questao.id)}},
-        headers=autenticar("000101"),
+        headers=autenticar("0101"),
     )
     assert envio.status_code == 201, envio.text
 
     envio = client.post(
         url,
         json={"conteudo": {"alternativa_id": id_errada(db, questao.id)}},
-        headers=autenticar("000102"),
+        headers=autenticar("0102"),
     )
     assert envio.status_code == 201, envio.text
 
@@ -183,7 +183,7 @@ def test_painel_recusa_colaborador(
     )
 
     resposta = client.get(
-        f"/api/v1/campanhas/{campanha.id}/painel", headers=autenticar("000101")
+        f"/api/v1/campanhas/{campanha.id}/painel", headers=autenticar("0101")
     )
 
     assert resposta.status_code == 403
@@ -206,11 +206,11 @@ def test_relatorio_de_participacao_classifica_as_tres_situacoes(
     ).json()
 
     por_matricula = {linha["matricula"]: linha for linha in linhas}
-    assert por_matricula["000101"]["situacao"] == "CONCLUIDA"
-    assert por_matricula["000102"]["situacao"] == "EM_ANDAMENTO"
-    assert por_matricula["000103"]["situacao"] == "NAO_INICIADA"
-    assert por_matricula["000103"]["iniciado_em"] is None
-    assert por_matricula["000101"]["setor"] == "Produção"
+    assert por_matricula["0101"]["situacao"] == "CONCLUIDA"
+    assert por_matricula["0102"]["situacao"] == "EM_ANDAMENTO"
+    assert por_matricula["0103"]["situacao"] == "NAO_INICIADA"
+    assert por_matricula["0103"]["iniciado_em"] is None
+    assert por_matricula["0101"]["setor"] == "Produção"
 
 
 def test_relatorio_de_participacao_aceita_filtros(
@@ -226,14 +226,14 @@ def test_relatorio_de_participacao_aceita_filtros(
         params={"setor_id": pessoas["ana"].setor_id},
         headers=cabecalho,
     ).json()
-    assert {linha["matricula"] for linha in por_setor} == {"000101", "000103"}
+    assert {linha["matricula"] for linha in por_setor} == {"0101", "0103"}
 
     por_situacao = client.get(
         f"/api/v1/campanhas/{campanha.id}/relatorios/participacao",
         params={"situacao": "NAO_INICIADA"},
         headers=cabecalho,
     ).json()
-    assert {linha["matricula"] for linha in por_situacao} == {"000103"}
+    assert {linha["matricula"] for linha in por_situacao} == {"0103"}
 
     # Cartão "Iniciaram" do painel: em andamento e concluídos juntos.
     iniciaram = client.get(
@@ -241,7 +241,7 @@ def test_relatorio_de_participacao_aceita_filtros(
         params={"situacao": "INICIOU"},
         headers=cabecalho,
     ).json()
-    assert {linha["matricula"] for linha in iniciaram} == {"000101", "000102"}
+    assert {linha["matricula"] for linha in iniciaram} == {"0101", "0102"}
 
 
 # --------------------------------------------------------------------------
@@ -313,7 +313,7 @@ def test_relatorio_nao_classifica_resposta_aberta(
     envio = client.post(
         f"/api/v1/jornada/questoes/{descritiva.id}/responder",
         json={"conteudo": {"texto": "Revisei o checklist antes de liberar o lote."}},
-        headers=autenticar("000101"),
+        headers=autenticar("0101"),
     )
     assert envio.status_code == 201, envio.text
 
@@ -339,7 +339,7 @@ def test_relatorio_de_pontuacao_mostra_a_memoria_de_calculo(
 ) -> None:
     """Seção 9.4: 30 pontos com dois dias de atraso rendem 10."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000101", nome="Ana Souza")
+    criar_usuario(matricula="0101", nome="Ana Souza")
 
     campanha = criar_campanha(
         gestor,
@@ -356,7 +356,7 @@ def test_relatorio_de_pontuacao_mostra_a_memoria_de_calculo(
     envio = client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
         json={"conteudo": {"alternativa_id": id_correta(db, questao.id)}},
-        headers=autenticar("000101"),
+        headers=autenticar("0101"),
     )
     assert envio.status_code == 201, envio.text
 
@@ -365,7 +365,7 @@ def test_relatorio_de_pontuacao_mostra_a_memoria_de_calculo(
         headers=autenticar("SGQ001"),
     ).json()
 
-    linha = next(item for item in linhas if item["matricula"] == "000101")
+    linha = next(item for item in linhas if item["matricula"] == "0101")
     assert linha["origem"] == "Desafio"
     assert linha["descricao"] == "Pergunta atrasada"
     assert Decimal(linha["pontuacao_original"]) == Decimal("30.00")
@@ -405,7 +405,7 @@ def test_relatorio_de_pontuacao_fecha_com_o_total(
         f"/api/v1/campanhas/{campanha.id}/relatorios/pontuacao", headers=cabecalho
     ).json()
 
-    da_ana = [linha for linha in linhas if linha["matricula"] == "000101"]
+    da_ana = [linha for linha in linhas if linha["matricula"] == "0101"]
     assert "Ajuste manual" in {linha["origem"] for linha in da_ana}
 
     soma = sum(Decimal(linha["pontuacao_final"]) for linha in da_ana)
@@ -430,7 +430,7 @@ def test_relatorio_de_sugestoes_traz_autor_avaliador_e_calculo(
             "descricao": "Revisar o checklist de liberação de lote a cada turno.",
             "beneficios": ["EVITAR_ERROS"],
         },
-        headers=autenticar("000101"),
+        headers=autenticar("0101"),
     )
     assert envio.status_code == 201, envio.text
     sugestao_id = envio.json()["id"]
@@ -452,7 +452,7 @@ def test_relatorio_de_sugestoes_traz_autor_avaliador_e_calculo(
         headers=cabecalho_gestor,
     ).json()
 
-    linha = next(item for item in linhas if item["matricula"] == "000101")
+    linha = next(item for item in linhas if item["matricula"] == "0101")
     assert linha["status"] == "SELECIONADA"
     assert linha["destaque"] is True
     assert linha["avaliador"] is not None
@@ -527,9 +527,9 @@ def test_exportacao_de_participacao_tem_uma_linha_por_inscrito(
     assert linhas[0][0] == "Nome"
     assert len(linhas) == 4  # cabeçalho + três participantes (o gestor não entra)
     assert {linha[1] for linha in linhas[1:]} == {
-        "000101",
-        "000102",
-        "000103",
+        "0101",
+        "0102",
+        "0103",
     }
 
 
@@ -542,7 +542,7 @@ def test_exportacao_recusa_colaborador(
 
     resposta = client.get(
         f"/api/v1/campanhas/{campanha.id}/relatorios/pontuacao.xlsx",
-        headers=autenticar("000101"),
+        headers=autenticar("0101"),
     )
 
     assert resposta.status_code == 403
@@ -570,9 +570,9 @@ def test_elegivel_e_quem_concluiu_dentro_do_periodo(
     assert "SGQ001" not in {linha["matricula"] for linha in corpo["itens"]}
 
     por_matricula = {linha["matricula"]: linha for linha in corpo["itens"]}
-    assert por_matricula["000101"]["elegivel"] is True
-    assert por_matricula["000102"]["elegivel"] is False
-    assert "não concluída" in por_matricula["000102"]["motivo"].lower()
+    assert por_matricula["0101"]["elegivel"] is True
+    assert por_matricula["0102"]["elegivel"] is False
+    assert "não concluída" in por_matricula["0102"]["motivo"].lower()
 
 
 def test_conclusao_fora_do_periodo_nao_e_elegivel(
@@ -585,7 +585,7 @@ def test_conclusao_fora_do_periodo_nao_e_elegivel(
 
     linhas = relatorios.elegiveis(db, db.get(Campanha, campanha.id))
 
-    ana = next(linha for linha in linhas if linha.matricula == "000101")
+    ana = next(linha for linha in linhas if linha.matricula == "0101")
     assert ana.elegivel is False
     assert "fora do período" in ana.motivo
 
@@ -601,7 +601,7 @@ def test_elegibilidade_nao_exige_pontuacao_minima(
 
     linhas = relatorios.elegiveis(db, db.get(Campanha, campanha.id))
 
-    carla = next(linha for linha in linhas if linha.matricula == "000103")
+    carla = next(linha for linha in linhas if linha.matricula == "0103")
     assert carla.pontos == Decimal("0.00")
     assert carla.elegivel is True
 
@@ -615,7 +615,7 @@ def test_participante_consulta_a_propria_elegibilidade(
     concluir(db, campanha, pessoas["ana"])
 
     corpo = client.get(
-        "/api/v1/jornada/elegibilidade", headers=autenticar("000101")
+        "/api/v1/jornada/elegibilidade", headers=autenticar("0101")
     ).json()
 
     assert corpo["elegivel"] is True
@@ -623,7 +623,7 @@ def test_participante_consulta_a_propria_elegibilidade(
     assert corpo["concluido_em"] is not None
 
     pendente = client.get(
-        "/api/v1/jornada/elegibilidade", headers=autenticar("000102")
+        "/api/v1/jornada/elegibilidade", headers=autenticar("0102")
     ).json()
     assert pendente["elegivel"] is False
     assert pendente["motivo"]
@@ -643,7 +643,7 @@ def test_lista_de_elegiveis_pode_ser_filtrada(
         headers=autenticar("SGQ001"),
     ).json()
 
-    assert [linha["matricula"] for linha in corpo["itens"]] == ["000101"]
+    assert [linha["matricula"] for linha in corpo["itens"]] == ["0101"]
     # O resumo continua contando todos os participantes, mesmo com a lista filtrada.
     assert corpo["resumo"]["total"] == 3
 

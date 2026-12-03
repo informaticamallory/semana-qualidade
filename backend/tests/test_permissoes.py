@@ -16,9 +16,9 @@ from tests.conftest import SENHA_PADRAO
 def test_colaborador_nao_acessa_administracao_de_usuarios(
     client: TestClient, criar_usuario, autenticar
 ) -> None:
-    alvo = criar_usuario(matricula="000124")
-    criar_usuario(matricula="000123")
-    cabecalho = autenticar("000123")
+    alvo = criar_usuario(matricula="0124")
+    criar_usuario(matricula="0123")
+    cabecalho = autenticar("0123")
 
     assert client.get("/api/v1/usuarios", headers=cabecalho).status_code == 403
     assert (
@@ -33,7 +33,7 @@ def test_colaborador_nao_acessa_administracao_de_usuarios(
 def test_gestor_nao_administra_usuarios(client: TestClient, criar_usuario, autenticar) -> None:
     """O gestor administra campanhas, não contas (nem as de participantes)."""
     criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    alvo = criar_usuario(matricula="000123")
+    alvo = criar_usuario(matricula="0123")
     cabecalho = autenticar("SGQ001")
 
     assert client.get("/api/v1/usuarios", headers=cabecalho).status_code == 403
@@ -75,7 +75,7 @@ def test_nao_existe_cadastro_administrativo_de_contas(
     resposta = client.post(
         "/api/v1/usuarios",
         headers=cabecalho,
-        json={"matricula": "000999", "nome_completo": "Teste Silva"},
+        json={"matricula": "0999", "nome_completo": "Teste Silva"},
     )
 
     assert resposta.status_code == 405
@@ -85,7 +85,7 @@ def test_superadmin_promove_e_rebaixa(
     client: TestClient, criar_usuario, autenticar, db: Session
 ) -> None:
     admin = criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
-    alvo = criar_usuario(matricula="000123")
+    alvo = criar_usuario(matricula="0123")
     cabecalho = autenticar("ADM001")
 
     promovido = client.put(
@@ -135,7 +135,7 @@ def test_perfil_nao_muda_pela_edicao_cadastral(
 ) -> None:
     """Perfil só muda pela rota própria, auditada; o PATCH recusa o campo."""
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
-    alvo = criar_usuario(matricula="000123")
+    alvo = criar_usuario(matricula="0123")
     cabecalho = autenticar("ADM001")
 
     resposta = client.patch(
@@ -216,8 +216,8 @@ def test_bloqueio_tira_o_acesso_e_desbloqueio_devolve(
     client: TestClient, criar_usuario, autenticar, db: Session
 ) -> None:
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
-    alvo = criar_usuario(matricula="000123")
-    cabecalho_alvo = autenticar("000123")
+    alvo = criar_usuario(matricula="0123")
+    cabecalho_alvo = autenticar("0123")
     cabecalho_admin = autenticar("ADM001")
 
     assert client.get("/api/v1/auth/eu", headers=cabecalho_alvo).status_code == 200
@@ -229,7 +229,7 @@ def test_bloqueio_tira_o_acesso_e_desbloqueio_devolve(
     # Nem um login novo, com a senha certa, entra.
     assert (
         client.post(
-            "/api/v1/auth/login", json={"matricula": "000123", "senha": SENHA_PADRAO}
+            "/api/v1/auth/login", json={"matricula": "0123", "senha": SENHA_PADRAO}
         ).status_code
         != 200
     )
@@ -237,7 +237,7 @@ def test_bloqueio_tira_o_acesso_e_desbloqueio_devolve(
     desbloqueio = client.post(f"/api/v1/usuarios/{alvo.id}/desbloquear", headers=cabecalho_admin)
     assert desbloqueio.status_code == 200
     assert desbloqueio.json()["ativo"] is True
-    autenticar("000123")
+    autenticar("0123")
 
     acoes = {log.acao for log in db.query(LogAuditoria).filter_by(entidade_id=alvo.id)}
     assert {"USUARIO_BLOQUEADO", "USUARIO_DESBLOQUEADO"} <= acoes
@@ -258,15 +258,15 @@ def test_listagem_de_usuarios_filtra_por_busca_e_perfil(
 ) -> None:
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN, nome="Admin Geral")
     cabecalho = autenticar("ADM001")
-    criar_usuario(matricula="000123", nome="Ana Souza")
-    criar_usuario(matricula="000124", nome="Bruno Lima")
+    criar_usuario(matricula="0123", nome="Ana Souza")
+    criar_usuario(matricula="0124", nome="Bruno Lima")
     criar_usuario(matricula="SGQ001", nome="Carla Dias", perfil=PerfilUsuario.SGQ)
 
     por_nome = client.get("/api/v1/usuarios", headers=cabecalho, params={"busca": "Ana"})
     assert por_nome.status_code == 200
     assert [item["nome_completo"] for item in por_nome.json()["itens"]] == ["Ana Souza"]
 
-    por_matricula = client.get("/api/v1/usuarios", headers=cabecalho, params={"busca": "000124"})
+    por_matricula = client.get("/api/v1/usuarios", headers=cabecalho, params={"busca": "0124"})
     assert [item["nome_completo"] for item in por_matricula.json()["itens"]] == ["Bruno Lima"]
 
     por_perfil = client.get("/api/v1/usuarios", headers=cabecalho, params={"perfil": "SGQ"})
@@ -282,7 +282,7 @@ def test_historico_administrativo_e_exclusivo_do_superadmin(
     client: TestClient, criar_usuario, autenticar
 ) -> None:
     criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN, nome="Admin Geral")
-    alvo = criar_usuario(matricula="000123", nome="Ana Souza")
+    alvo = criar_usuario(matricula="0123", nome="Ana Souza")
     cabecalho = autenticar("ADM001")
     client.put(f"/api/v1/usuarios/{alvo.id}/perfil", headers=cabecalho, json={"perfil": "SGQ"})
 

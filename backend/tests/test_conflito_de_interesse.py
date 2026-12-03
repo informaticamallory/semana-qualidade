@@ -40,7 +40,7 @@ def preparar(client: TestClient, db: Session, criar_usuario, criar_campanha, aut
     """Campanha publicada com uma estação de melhorias e uma pergunta aberta."""
     gestor = criar_usuario(matricula="SGQ001", nome="Gestor SGQ", perfil=PerfilUsuario.SGQ)
     admin = criar_usuario(matricula="ADM001", nome="Administração", perfil=PerfilUsuario.ADMIN)
-    colaborador = criar_usuario(matricula="000123", nome="Ana Souza")
+    colaborador = criar_usuario(matricula="0123", nome="Ana Souza")
 
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     estacao = estacao_de(db, campanha.id)
@@ -139,7 +139,7 @@ def test_gestor_avalia_os_participantes(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
     campanha, _, pessoas = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    sugestao = enviar_sugestao(client, autenticar("000123"))
+    sugestao = enviar_sugestao(client, autenticar("0123"))
     assert sugestao.status_code == 201
 
     resposta = client.post(
@@ -180,7 +180,7 @@ def test_resposta_de_quem_foi_promovido_nao_e_avaliada(
     campanha, descritiva, pessoas = preparar(
         client, db, criar_usuario, criar_campanha, autenticar
     )
-    assert responder_descritiva(client, descritiva.id, autenticar("000123")).status_code == 201
+    assert responder_descritiva(client, descritiva.id, autenticar("0123")).status_code == 201
     resposta_id = db.query(Resposta).filter_by(usuario_id=pessoas["colaborador"].id).one().id
 
     promover(client, autenticar, pessoas["colaborador"].id)
@@ -205,7 +205,7 @@ def test_sugestao_de_quem_foi_promovido_nao_e_avaliada(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
     campanha, _, pessoas = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    sugestao = enviar_sugestao(client, autenticar("000123"))
+    sugestao = enviar_sugestao(client, autenticar("0123"))
     assert sugestao.status_code == 201
 
     promover(client, autenticar, pessoas["colaborador"].id)

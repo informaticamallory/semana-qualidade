@@ -23,7 +23,7 @@ MODO = {"X-Modo-Jornada": "colaborador"}
 def _preparar(db: Session, client: TestClient, criar_usuario, criar_campanha, autenticar):
     gestor = criar_usuario(matricula="SGQ001", nome="Gestora", perfil=PerfilUsuario.SGQ)
     criar_usuario(matricula="ADM001", nome="Admin", perfil=PerfilUsuario.ADMIN)
-    criar_usuario(matricula="000123", nome="Colaborador")
+    criar_usuario(matricula="0123", nome="Colaborador")
     campanha = criar_campanha(gestor, estacoes=1, hora_local=0)
     questao = adicionar_questao(db, campanha.id, estacao_de(db, campanha.id).id, pontos="20.00")
     publicar(client, campanha.id, autenticar("SGQ001"))
@@ -86,7 +86,7 @@ def test_gestor_fica_fora_do_ranking_e_dos_indicadores(
     participacao = client.get(
         f"/api/v1/campanhas/{campanha.id}/relatorios/participacao", headers=gestao
     ).json()
-    assert [linha["matricula"] for linha in participacao] == ["000123"]
+    assert [linha["matricula"] for linha in participacao] == ["0123"]
     respostas = client.get(
         f"/api/v1/campanhas/{campanha.id}/relatorios/respostas", headers=gestao
     ).json()
@@ -137,7 +137,7 @@ def test_colaborador_nao_e_afetado_pelo_cabecalho(
 ) -> None:
     campanha, _ = _preparar(db, client, criar_usuario, criar_campanha, autenticar)
 
-    minha = client.get("/api/v1/jornada/minha", headers=_com_modo(autenticar("000123")))
+    minha = client.get("/api/v1/jornada/minha", headers=_com_modo(autenticar("0123")))
 
     assert minha.status_code == 200
     assert minha.json()["campanha"]["id"] == campanha.id

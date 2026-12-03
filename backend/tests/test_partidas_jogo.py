@@ -31,7 +31,7 @@ from tests.test_respostas import publicar
 
 def preparar(client, db, criar_usuario, criar_campanha, autenticar, *participantes: str):
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    for matricula in participantes or ("000123",):
+    for matricula in participantes or ("0123",):
         criar_usuario(matricula=matricula, nome=f"Participante {matricula}")
     campanha = criar_campanha(
         gestor, estacoes=6, hora_local=0, inicio=hoje_local() - timedelta(days=6)
@@ -70,7 +70,7 @@ def test_comecar_o_jogo_nao_revela_o_gabarito(
 ) -> None:
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     perceber = estacao(db, campanha, AtitudeEstacao.PERCEBER)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     resposta = comecar(client, perceber.id, cabecalho)
     pagina = client.get(f"/api/v1/jornada/estacoes/{perceber.id}", headers=cabecalho)
@@ -88,7 +88,7 @@ def test_jogo_completo_grava_pontos_e_conclui_a_estacao(
 ) -> None:
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     perceber = estacao(db, campanha, AtitudeEstacao.PERCEBER)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
     comecar(client, perceber.id, cabecalho)
     jogar(client, perceber.id, cabecalho, tipo="escolher_cena", cena="fabrica")
 
@@ -124,7 +124,7 @@ def test_pergunta_jogo_nao_vai_pela_rota_de_resposta(
 
     resposta = client.post(
         f"/api/v1/jornada/questoes/{questao.id}/responder",
-        headers=autenticar("000123"),
+        headers=autenticar("0123"),
         json={"conteudo": {"pontos": 100}},
     )
 
@@ -138,7 +138,7 @@ def test_jogar_sem_comecar_e_gestao_jogando_sao_recusados(
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     decidir = estacao(db, campanha, AtitudeEstacao.DECIDIR)
 
-    sem_comecar = jogar(client, decidir.id, autenticar("000123"), tipo="escolher", opcao=1)
+    sem_comecar = jogar(client, decidir.id, autenticar("0123"), tipo="escolher", opcao=1)
     gestor = jogar(client, decidir.id, autenticar("SGQ001"), tipo="escolher", opcao=1)
 
     assert sem_comecar.status_code == 409
@@ -150,7 +150,7 @@ def test_decidir_pela_api_soma_o_caminho(
 ) -> None:
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     decidir = estacao(db, campanha, AtitudeEstacao.DECIDIR)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
     comecar(client, decidir.id, cabecalho)
 
     primeira = jogar(client, decidir.id, cabecalho, tipo="escolher", opcao=1)
@@ -182,7 +182,7 @@ def test_ideia_que_vale_sozinha_nao_conclui_melhorar(
 ) -> None:
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     melhorar = estacao(db, campanha, AtitudeEstacao.MELHORAR)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     ideia = client.post("/api/v1/jornada/sugestoes", headers=cabecalho, json=IDEIA)
     assert ideia.status_code == 201, ideia.text
@@ -212,7 +212,7 @@ def test_jogo_sozinho_nao_conclui_melhorar(
 ) -> None:
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     melhorar = estacao(db, campanha, AtitudeEstacao.MELHORAR)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     comecar(client, melhorar.id, cabecalho)
     fim = jogar_melhorar_inteiro(client, melhorar.id, cabecalho)
@@ -240,7 +240,7 @@ def test_homologacao_fecha_partida_abandonada_com_o_ultimo_progresso(
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     perceber = estacao(db, campanha, AtitudeEstacao.PERCEBER)
     agir = estacao(db, campanha, AtitudeEstacao.AGIR)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     comecar(client, perceber.id, cabecalho)
     jogar(client, perceber.id, cabecalho, tipo="escolher_cena", cena="fabrica")
@@ -286,20 +286,20 @@ def test_gestao_testa_o_jogo_sem_gravar_nada(
     assert Decimal(fim["pontos"]) == Decimal("50")
     assert db.query(Partida).count() == 0
     assert db.query(Resposta).count() == 0
-    assert client.post(url, headers=autenticar("000123"), json={}).status_code == 403
+    assert client.post(url, headers=autenticar("0123"), json={}).status_code == 403
 
 
 def test_desempate_por_itens_afetados_no_relogio(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
     campanha = preparar(
-        client, db, criar_usuario, criar_campanha, autenticar, "000123", "000124"
+        client, db, criar_usuario, criar_campanha, autenticar, "0123", "0124"
     )
     agir = estacao(db, campanha, AtitudeEstacao.AGIR)
     questao = db.query(Questao).filter_by(estacao_id=agir.id).one()
     agora = agora_utc()
     usuarios = {}
-    for matricula, itens in (("000123", 12.4), ("000124", 3.75)):
+    for matricula, itens in (("0123", 12.4), ("0124", 3.75)):
         cabecalho = autenticar(matricula)
         comecar(client, agir.id, cabecalho)
         partida = db.query(Partida).order_by(Partida.id.desc()).first()
@@ -324,7 +324,7 @@ def test_desempate_por_itens_afetados_no_relogio(
 
     linhas = ranking.calcular(db, db.get(Campanha, campanha.id))
 
-    assert [linha.usuario.id for linha in linhas] == [usuarios["000124"], usuarios["000123"]]
+    assert [linha.usuario.id for linha in linhas] == [usuarios["0124"], usuarios["0123"]]
     assert linhas[0].itens_afetados == Decimal("3.75")
     assert [linha.posicao for linha in linhas] == [1, 2]
 
@@ -335,7 +335,7 @@ def test_respostas_da_gestao_mostram_o_resultado_do_jogo(
     """O jogo vira uma linha legível, e a campanha sem desconto não mostra atraso."""
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     melhorar = estacao(db, campanha, AtitudeEstacao.MELHORAR)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
     comecar(client, melhorar.id, cabecalho)
     jogar_melhorar_inteiro(client, melhorar.id, cabecalho)
     usuario_id = db.query(ProgressoEstacao).filter_by(estacao_id=melhorar.id).one().usuario_id

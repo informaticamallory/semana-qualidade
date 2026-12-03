@@ -31,7 +31,7 @@ def test_le_ponto_e_virgula_com_bom_e_cabecalhos_do_rh(tmp_path: Path) -> None:
 
     [linha] = base_rh.ler_arquivo(caminho)
 
-    assert linha["matricula"] == "000777"
+    assert linha["matricula"] == "000777"  # leitura crua; o "00" sai na validação
     assert linha["nome"] == "Ana Souza"
     assert linha["setor"] == "Produção"
     assert linha["data_nascimento"] == "17/05/1990"
@@ -65,7 +65,7 @@ def test_coluna_faltando_e_recusada(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------
 def linha(**ajustes) -> dict[str, str]:
     base = {
-        "matricula": "000777",
+        "matricula": "0777",
         "nome": "Ana Souza",
         "setor": "Produção",
         "turno": "1º Turno",
@@ -95,21 +95,21 @@ def test_carga_nao_guarda_data_nem_cpf(db: Session) -> None:
 def test_linha_com_problema_impede_a_carga_inteira(db: Session) -> None:
     linhas = [
         linha(),
-        linha(matricula="000778", data_nascimento="31/02/1990"),
-        linha(matricula="000779", cpf="123"),
-        linha(matricula="000777"),
+        linha(matricula="0778", data_nascimento="31/02/1990"),
+        linha(matricula="0779", cpf="123"),
+        linha(matricula="0777"),
     ]
 
     with pytest.raises(Conflito) as erro:
         base_rh.carregar(db, linhas, criar_faltantes=True)
 
     mensagem = erro.value.detail
-    assert "linha 3 (matrícula 000778)" in mensagem
-    assert "linha 4 (matrícula 000779)" in mensagem
+    assert "linha 3 (matrícula 0778)" in mensagem
+    assert "linha 4 (matrícula 0779)" in mensagem
     assert "repetida" in mensagem
     # A mensagem cita linha e matrícula, nunca a data ou o CPF.
     assert "1990" not in mensagem
-    assert "123" not in mensagem.replace("000778", "").replace("000779", "")
+    assert "123" not in mensagem.replace("0778", "").replace("0779", "")
     db.rollback()
     assert db.query(BaseColaborador).count() == 0
 
@@ -152,7 +152,7 @@ def test_turno_com_sinal_de_grau_e_o_mesmo_do_ordinal(db: Session) -> None:
 
 def test_recarga_atualiza_e_desativa_ausentes(db: Session) -> None:
     base_rh.carregar(
-        db, [linha(), linha(matricula="000888", nome="Bruno Lima")], criar_faltantes=True
+        db, [linha(), linha(matricula="0888", nome="Bruno Lima")], criar_faltantes=True
     )
     db.commit()
 
@@ -163,15 +163,15 @@ def test_recarga_atualiza_e_desativa_ausentes(db: Session) -> None:
 
     assert (resumo.novos, resumo.atualizados, resumo.desativados) == (0, 1, 1)
     pessoas = {pessoa.matricula: pessoa for pessoa in db.query(BaseColaborador)}
-    assert pessoas["000777"].nome_completo == "Ana Souza Lima"
-    assert pessoas["000888"].ativo is False
+    assert pessoas["0777"].nome_completo == "Ana Souza Lima"
+    assert pessoas["0888"].ativo is False
 
 
 def test_complemento_nao_desativa_ninguem(db: Session) -> None:
     base_rh.carregar(db, [linha()], criar_faltantes=True)
     db.commit()
 
-    resumo = base_rh.carregar(db, [linha(matricula="000999", nome="Terceiro")])
+    resumo = base_rh.carregar(db, [linha(matricula="0999", nome="Terceiro")])
     db.commit()
 
     assert resumo.desativados == 0
@@ -182,7 +182,7 @@ def test_limpar_apaga_base_e_tentativas(db: Session, client, na_base_rh) -> None
     na_base_rh()
     client.post(
         "/api/v1/auth/identificar",
-        json={"matricula": "000777", "data_nascimento": "2000-01-01", "cpf_inicio": "00000"},
+        json={"matricula": "0777", "data_nascimento": "2000-01-01", "cpf_inicio": "00000"},
     )
 
     total = base_rh.limpar(db)

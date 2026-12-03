@@ -80,8 +80,8 @@ def test_arquivo_vazio_e_recusado() -> None:
 # Fluxo pela API
 # --------------------------------------------------------------------------
 def test_perfil_comeca_sem_foto(client: TestClient, criar_usuario, autenticar) -> None:
-    criar_usuario(matricula="000123")
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123")
+    cabecalho = autenticar("0123")
 
     resposta = client.get("/api/v1/perfil", headers=cabecalho)
 
@@ -92,8 +92,8 @@ def test_perfil_comeca_sem_foto(client: TestClient, criar_usuario, autenticar) -
 def test_enviar_e_depois_baixar_a_foto(
     client: TestClient, criar_usuario, autenticar, db
 ) -> None:
-    criar_usuario(matricula="000123")
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123")
+    cabecalho = autenticar("0123")
 
     envio = enviar_foto(client, cabecalho, imagem_png())
     assert envio.status_code == 201
@@ -107,14 +107,14 @@ def test_enviar_e_depois_baixar_a_foto(
     assert Image.open(io.BytesIO(download.content)).size == (400, 400)
 
     db.expire_all()
-    assert db.query(Usuario).filter_by(matricula="000123").one().foto_path is not None
+    assert db.query(Usuario).filter_by(matricula="0123").one().foto_path is not None
 
 
 def test_url_da_foto_sem_assinatura_e_recusada(
     client: TestClient, criar_usuario, autenticar
 ) -> None:
-    usuario = criar_usuario(matricula="000123")
-    cabecalho = autenticar("000123")
+    usuario = criar_usuario(matricula="0123")
+    cabecalho = autenticar("0123")
     enviar_foto(client, cabecalho, imagem_png())
 
     assert client.get(f"/api/v1/arquivos/fotos/{usuario.id}").status_code == 422
@@ -123,8 +123,8 @@ def test_url_da_foto_sem_assinatura_e_recusada(
 def test_url_da_foto_com_assinatura_adulterada_e_recusada(
     client: TestClient, criar_usuario, autenticar
 ) -> None:
-    criar_usuario(matricula="000123")
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123")
+    cabecalho = autenticar("0123")
     url = enviar_foto(client, cabecalho, imagem_png()).json()["foto_url"]
 
     adulterada = url.replace("sig=", "sig=0")
@@ -135,9 +135,9 @@ def test_assinatura_de_um_usuario_nao_serve_para_outro(
     client: TestClient, criar_usuario, autenticar
 ) -> None:
     """A assinatura cobre o identificador, entao trocar o id invalida o link."""
-    criar_usuario(matricula="000123")
-    outro = criar_usuario(matricula="000456")
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123")
+    outro = criar_usuario(matricula="0456")
+    cabecalho = autenticar("0123")
     url = enviar_foto(client, cabecalho, imagem_png()).json()["foto_url"]
 
     trocada = url.split("?")[0].rsplit("/", 1)[0] + f"/{outro.id}?" + url.split("?")[1]
@@ -145,8 +145,8 @@ def test_assinatura_de_um_usuario_nao_serve_para_outro(
 
 
 def test_url_expirada_e_recusada(client: TestClient, criar_usuario, autenticar) -> None:
-    criar_usuario(matricula="000123")
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123")
+    cabecalho = autenticar("0123")
     url = enviar_foto(client, cabecalho, imagem_png()).json()["foto_url"]
 
     exp_atual = url.split("exp=")[1].split("&")[0]
@@ -157,16 +157,16 @@ def test_url_expirada_e_recusada(client: TestClient, criar_usuario, autenticar) 
 def test_substituir_a_foto_apaga_o_arquivo_anterior(
     client: TestClient, criar_usuario, autenticar, db
 ) -> None:
-    criar_usuario(matricula="000123")
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123")
+    cabecalho = autenticar("0123")
 
     enviar_foto(client, cabecalho, imagem_png(cor="navy"))
     db.expire_all()
-    primeiro = db.query(Usuario).filter_by(matricula="000123").one().foto_path
+    primeiro = db.query(Usuario).filter_by(matricula="0123").one().foto_path
 
     enviar_foto(client, cabecalho, imagem_png(cor="crimson"))
     db.expire_all()
-    segundo = db.query(Usuario).filter_by(matricula="000123").one().foto_path
+    segundo = db.query(Usuario).filter_by(matricula="0123").one().foto_path
 
     assert primeiro != segundo
     assert not caminho_absoluto(primeiro).exists()
@@ -176,18 +176,18 @@ def test_substituir_a_foto_apaga_o_arquivo_anterior(
 def test_remover_foto_volta_ao_avatar_padrao(
     client: TestClient, criar_usuario, autenticar, db
 ) -> None:
-    criar_usuario(matricula="000123")
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123")
+    cabecalho = autenticar("0123")
     enviar_foto(client, cabecalho, imagem_png())
 
     db.expire_all()
-    caminho = db.query(Usuario).filter_by(matricula="000123").one().foto_path
+    caminho = db.query(Usuario).filter_by(matricula="0123").one().foto_path
 
     remocao = client.delete("/api/v1/perfil/foto", headers=cabecalho)
     assert remocao.status_code == 200
 
     db.expire_all()
-    assert db.query(Usuario).filter_by(matricula="000123").one().foto_path is None
+    assert db.query(Usuario).filter_by(matricula="0123").one().foto_path is None
     assert not caminho_absoluto(caminho).exists()
     assert client.get("/api/v1/perfil", headers=cabecalho).json()["foto_url"] is None
 
@@ -202,8 +202,8 @@ def test_foto_exige_autenticacao(client: TestClient) -> None:
 def test_colaborador_altera_o_proprio_nome(
     client: TestClient, criar_usuario, autenticar
 ) -> None:
-    criar_usuario(matricula="000123", nome="Ana Souza")
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123", nome="Ana Souza")
+    cabecalho = autenticar("0123")
 
     resposta = client.patch(
         "/api/v1/perfil", headers=cabecalho, json={"nome_completo": "  Ana  Souza Lima "}
@@ -217,31 +217,31 @@ def test_matricula_nao_pode_ser_alterada_pelo_colaborador(
     client: TestClient, criar_usuario, autenticar, db
 ) -> None:
     """Secao 5.2: a matricula identifica o cadastro e e ignorada aqui."""
-    criar_usuario(matricula="000123")
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123")
+    cabecalho = autenticar("0123")
 
     resposta = client.patch(
         "/api/v1/perfil", headers=cabecalho, json={"matricula": "999999"}
     )
 
     assert resposta.status_code == 200
-    assert resposta.json()["matricula"] == "000123"
+    assert resposta.json()["matricula"] == "0123"
     db.expire_all()
-    assert db.query(Usuario).filter_by(matricula="000123").one_or_none() is not None
+    assert db.query(Usuario).filter_by(matricula="0123").one_or_none() is not None
 
 
 def test_colaborador_nao_eleva_o_proprio_perfil(
     client: TestClient, criar_usuario, autenticar, db
 ) -> None:
-    criar_usuario(matricula="000123", perfil=PerfilUsuario.COLABORADOR)
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123", perfil=PerfilUsuario.COLABORADOR)
+    cabecalho = autenticar("0123")
 
     resposta = client.patch("/api/v1/perfil", headers=cabecalho, json={"perfil": "ADMIN"})
 
     assert resposta.status_code == 200
     assert resposta.json()["perfil"] == "COLABORADOR"
     db.expire_all()
-    assert db.query(Usuario).filter_by(matricula="000123").one().perfil is PerfilUsuario.COLABORADOR
+    assert db.query(Usuario).filter_by(matricula="0123").one().perfil is PerfilUsuario.COLABORADOR
 
 
 def test_colaborador_nao_troca_o_proprio_setor(
@@ -250,18 +250,18 @@ def test_colaborador_nao_troca_o_proprio_setor(
     """Mudanca de lotacao segue as permissoes administrativas (secao 5.2)."""
     setor = criar_setor("Produção")
     outro = criar_setor("Qualidade")
-    criar_usuario(matricula="000123", setor_id=setor.id)
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123", setor_id=setor.id)
+    cabecalho = autenticar("0123")
 
     client.patch("/api/v1/perfil", headers=cabecalho, json={"setor_id": outro.id})
 
     db.expire_all()
-    assert db.query(Usuario).filter_by(matricula="000123").one().setor_id == setor.id
+    assert db.query(Usuario).filter_by(matricula="0123").one().setor_id == setor.id
 
 
 def test_ocultar_foto_do_ranking(client: TestClient, criar_usuario, autenticar) -> None:
-    criar_usuario(matricula="000123")
-    cabecalho = autenticar("000123")
+    criar_usuario(matricula="0123")
+    cabecalho = autenticar("0123")
 
     resposta = client.patch(
         "/api/v1/perfil", headers=cabecalho, json={"ocultar_foto_ranking": True}

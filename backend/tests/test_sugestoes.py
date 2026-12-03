@@ -46,7 +46,7 @@ def preparar(
 ):
     """Campanha publicada cuja única estação é a de melhorias."""
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    participante = criar_usuario(matricula="000123", nome="Ana Souza")
+    participante = criar_usuario(matricula="0123", nome="Ana Souza")
     campanha = criar_campanha(
         gestor,
         estacoes=1,
@@ -82,7 +82,7 @@ def test_enviar_sugestao_registra_beneficios(
 ) -> None:
     preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
-    resposta = enviar(client, autenticar("000123"))
+    resposta = enviar(client, autenticar("0123"))
 
     assert resposta.status_code == 201
     corpo = resposta.json()
@@ -97,7 +97,7 @@ def test_sugestao_exige_descricao_e_ganhos_sao_opcionais(
 ) -> None:
     """Ideia que Vale (dossiê SDQ26): a sugestão é obrigatória; os ganhos, não."""
     preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     curta = enviar(client, cabecalho, descricao="Melhorar")
     sem_ganho = enviar(client, cabecalho, beneficios=[])
@@ -112,7 +112,7 @@ def test_beneficio_desconhecido_e_recusado(
 ) -> None:
     preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
-    resposta = enviar(client, autenticar("000123"), beneficios=["INVENTADO"])
+    resposta = enviar(client, autenticar("0123"), beneficios=["INVENTADO"])
 
     assert resposta.status_code == 409
 
@@ -122,7 +122,7 @@ def test_somente_a_primeira_sugestao_e_pontuavel(
 ) -> None:
     """Seção 15: sem esse limite a pontuação por sugestões seria ilimitada."""
     preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
 
     primeira = enviar(client, cabecalho).json()
     segunda = enviar(client, cabecalho, descricao=TEXTO + " Outra ideia.").json()
@@ -139,7 +139,7 @@ def test_sugestao_conclui_a_estacao_de_melhorias(
         client, db, criar_usuario, criar_campanha, autenticar
     )
 
-    enviar(client, autenticar("000123"))
+    enviar(client, autenticar("0123"))
 
     db.expire_all()
     progresso = (
@@ -159,7 +159,7 @@ def test_desafio_informa_a_nota_maxima_da_ideia(
     _, _, estacao = preparar(client, db, criar_usuario, criar_campanha, autenticar, teto="80.00")
 
     corpo = client.get(
-        f"/api/v1/jornada/estacoes/{estacao.id}", headers=autenticar("000123")
+        f"/api/v1/jornada/estacoes/{estacao.id}", headers=autenticar("0123")
     ).json()
 
     assert corpo["exige_sugestao"] is True
@@ -187,7 +187,7 @@ def test_sugestao_em_estacao_bloqueada_e_recusada(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="000123")
+    criar_usuario(matricula="0123")
     campanha = criar_campanha(
         gestor, estacoes=1, hora_local=0, inicio=hoje_local() + timedelta(days=3)
     )
@@ -196,7 +196,7 @@ def test_sugestao_em_estacao_bloqueada_e_recusada(
     db.commit()
     publicar(client, campanha.id, autenticar("SGQ001"))
 
-    resposta = enviar(client, autenticar("000123"))
+    resposta = enviar(client, autenticar("0123"))
 
     assert resposta.status_code == 403
 
@@ -205,7 +205,7 @@ def test_listar_minhas_sugestoes(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
     enviar(client, cabecalho)
 
     lista = client.get("/api/v1/jornada/sugestoes", headers=cabecalho).json()
@@ -220,7 +220,7 @@ def test_beneficios_disponiveis_tem_rotulo(
     preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     lista = client.get(
-        "/api/v1/jornada/sugestoes/beneficios", headers=autenticar("000123")
+        "/api/v1/jornada/sugestoes/beneficios", headers=autenticar("0123")
     ).json()
 
     # Os seis ganhos da Ideia que Vale, na ordem do jogo original.
@@ -242,10 +242,10 @@ def test_sugestao_nao_pontua_antes_da_avaliacao(
 ) -> None:
     """Seção 13.4: os pontos só entram depois da confirmação do gestor."""
     preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    enviar(client, autenticar("000123"))
+    enviar(client, autenticar("0123"))
 
     extrato = client.get(
-        "/api/v1/jornada/pontuacao", headers=autenticar("000123")
+        "/api/v1/jornada/pontuacao", headers=autenticar("0123")
     ).json()
 
     assert extrato["pontos_confirmados"] == "0.00"
@@ -259,7 +259,7 @@ def test_avaliar_aplica_a_regra_de_atraso(
     campanha, participante, _ = preparar(
         client, db, criar_usuario, criar_campanha, autenticar, dias_atraso=2
     )
-    sugestao_id = enviar(client, autenticar("000123")).json()["id"]
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
 
     resultado = client.post(
         f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}/avaliar",
@@ -295,7 +295,7 @@ def test_nota_acima_do_teto_da_campanha_e_recusada(
     campanha, _, _ = preparar(
         client, db, criar_usuario, criar_campanha, autenticar, teto="50.00"
     )
-    sugestao_id = enviar(client, autenticar("000123")).json()["id"]
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
 
     resultado = client.post(
         f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}/avaliar",
@@ -312,7 +312,7 @@ def test_ideia_sem_pontos_e_escolhida_sem_creditar_nada(
 ) -> None:
     """Teto zero: a sugestão vira a Ideia que Vale da SDQ26, sem pontos."""
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar, teto="0")
-    sugestao_id = enviar(client, autenticar("000123")).json()["id"]
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
     url = f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}/avaliar"
 
     com_nota = client.post(url, headers=autenticar("SGQ001"), json={"nota": "10.00"})
@@ -335,7 +335,7 @@ def test_ideia_sem_pontos_pendente_nao_trava_a_homologacao(
 ) -> None:
     """Avaliar uma ideia sem pontos depois não muda o ranking congelado."""
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar, teto="0")
-    enviar(client, autenticar("000123"))
+    enviar(client, autenticar("0123"))
 
     prontidao = client.get(
         f"/api/v1/campanhas/{campanha.id}/homologacao", headers=autenticar("SGQ001")
@@ -349,7 +349,7 @@ def test_segunda_sugestao_avaliada_nao_credita_pontos(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
     enviar(client, cabecalho)
     segunda_id = enviar(client, cabecalho, descricao=TEXTO + " Outra.").json()["id"]
 
@@ -369,11 +369,11 @@ def test_varias_sugestoes_podem_receber_pontos(
 ) -> None:
     """Seção 13.4: várias sugestões podem ser pontuadas, uma por participante."""
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    outro = criar_usuario(matricula="000124", nome="Bruno Lima")
+    outro = criar_usuario(matricula="0124", nome="Bruno Lima")
     client.post(f"/api/v1/campanhas/{campanha.id}/inscricoes/sincronizar", headers=autenticar("SGQ001"))
 
-    primeira = enviar(client, autenticar("000123")).json()["id"]
-    segunda = enviar(client, autenticar("000124")).json()["id"]
+    primeira = enviar(client, autenticar("0123")).json()["id"]
+    segunda = enviar(client, autenticar("0124")).json()["id"]
     cabecalho = autenticar("SGQ001")
 
     client.post(
@@ -399,7 +399,7 @@ def test_avaliacao_notifica_o_colaborador(
     campanha, participante, _ = preparar(
         client, db, criar_usuario, criar_campanha, autenticar
     )
-    sugestao_id = enviar(client, autenticar("000123")).json()["id"]
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
 
     client.post(
         f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}/avaliar",
@@ -422,7 +422,7 @@ def test_autor_ve_a_justificativa_mas_nao_a_observacao_interna(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    cabecalho = autenticar("000123")
+    cabecalho = autenticar("0123")
     sugestao_id = enviar(client, cabecalho).json()["id"]
 
     client.post(
@@ -449,7 +449,7 @@ def test_reavaliar_sem_motivo_e_recusado(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    sugestao_id = enviar(client, autenticar("000123")).json()["id"]
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
     url = f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}/avaliar"
     cabecalho = autenticar("SGQ001")
 
@@ -467,7 +467,7 @@ def test_reavaliar_preserva_o_historico_e_ajusta_o_saldo(
     campanha, participante, _ = preparar(
         client, db, criar_usuario, criar_campanha, autenticar
     )
-    sugestao_id = enviar(client, autenticar("000123")).json()["id"]
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
     url = f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}/avaliar"
     cabecalho = autenticar("SGQ001")
 
@@ -499,7 +499,7 @@ def test_historico_mostra_quem_avaliou(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    sugestao_id = enviar(client, autenticar("000123")).json()["id"]
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
     cabecalho = autenticar("SGQ001")
 
     client.post(
@@ -522,7 +522,7 @@ def test_avaliacao_fica_na_auditoria(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    sugestao_id = enviar(client, autenticar("000123")).json()["id"]
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
 
     client.post(
         f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}/avaliar",
@@ -542,7 +542,7 @@ def test_mudar_status_sem_nota(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    sugestao_id = enviar(client, autenticar("000123")).json()["id"]
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
 
     resposta = client.patch(
         f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}/status",
@@ -559,7 +559,7 @@ def test_status_que_depende_de_nota_e_recusado(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    sugestao_id = enviar(client, autenticar("000123")).json()["id"]
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
 
     resposta = client.patch(
         f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}/status",
@@ -574,12 +574,12 @@ def test_filtrar_por_destaque_e_status(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    criar_usuario(matricula="000124", nome="Bruno Lima")
+    criar_usuario(matricula="0124", nome="Bruno Lima")
     cabecalho = autenticar("SGQ001")
     client.post(f"/api/v1/campanhas/{campanha.id}/inscricoes/sincronizar", headers=cabecalho)
 
-    primeira = enviar(client, autenticar("000123")).json()["id"]
-    enviar(client, autenticar("000124"))
+    primeira = enviar(client, autenticar("0123")).json()["id"]
+    enviar(client, autenticar("0124"))
 
     client.post(
         f"/api/v1/campanhas/{campanha.id}/sugestoes/{primeira}/avaliar",
@@ -609,7 +609,7 @@ def test_resumo_conta_por_status(
     campanha, _, _ = preparar(
         client, db, criar_usuario, criar_campanha, autenticar, teto="80.00"
     )
-    enviar(client, autenticar("000123"))
+    enviar(client, autenticar("0123"))
 
     resumo = client.get(
         f"/api/v1/campanhas/{campanha.id}/sugestoes/resumo", headers=autenticar("SGQ001")
@@ -627,7 +627,7 @@ def test_qualquer_gestor_ve_as_sugestoes(
     """Gestores administram todas as campanhas, inclusive as sugestões."""
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     criar_usuario(matricula="SGQ002", perfil=PerfilUsuario.SGQ)
-    enviar(client, autenticar("000123"))
+    enviar(client, autenticar("0123"))
 
     resposta = client.get(
         f"/api/v1/campanhas/{campanha.id}/sugestoes", headers=autenticar("SGQ002")
@@ -653,7 +653,7 @@ def test_colaborador_nao_acessa_a_area_de_avaliacao(
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
 
     resposta = client.get(
-        f"/api/v1/campanhas/{campanha.id}/sugestoes", headers=autenticar("000123")
+        f"/api/v1/campanhas/{campanha.id}/sugestoes", headers=autenticar("0123")
     )
 
     assert resposta.status_code == 403
@@ -666,7 +666,7 @@ def test_escolher_a_melhor_ideia_exige_nota_e_tirar_volta_a_avaliada(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
-    sugestao_id = enviar(client, autenticar("000123")).json()["id"]
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
     gestor = autenticar("SGQ001")
     url = f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}"
 
@@ -694,7 +694,7 @@ def test_ideia_sem_pontos_pode_ser_escolhida_sem_nota(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar, teto="0.00")
-    sugestao_id = enviar(client, autenticar("000123")).json()["id"]
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
 
     escolhida = client.post(
         f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}/destaque",
@@ -716,7 +716,7 @@ def test_lista_de_ideias_traz_a_area_e_filtra_por_ela(
     producao.area_id = fabrica.id
     db.query(Usuario).filter_by(id=participante.id).update({"setor_id": producao.id})
     db.commit()
-    enviar(client, autenticar("000123"), onde="Expedição", problema="Etiquetas trocadas.")
+    enviar(client, autenticar("0123"), onde="Expedição", problema="Etiquetas trocadas.")
     url = f"/api/v1/campanhas/{campanha.id}/sugestoes"
     gestor = autenticar("SGQ001")
 
