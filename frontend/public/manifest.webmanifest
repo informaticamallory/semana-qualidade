@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "Jornada da Qualidade | Mallory",
+  "short_name": "#SDQ26",
+  "description": "Jornada da Qualidade Mallory 2026: desafios diários, pontuação e ranking da Semana da Qualidade.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#192744",
+  "theme_color": "#192744",
+  "icons": [
+    {
+      "src": "/icones/icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icones/icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icones/icone-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

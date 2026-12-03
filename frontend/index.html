@@ -11,6 +11,12 @@
       content="Jornada da Qualidade Mallory 2026 — desafios diários, pontuação e ranking da Semana da Qualidade."
     />
     <title>Jornada da Qualidade | Mallory</title>
+    <!-- App instalável (PWA): manifesto, ícones e o nome na tela de início.
+         O service worker é registrado no main.tsx, só no build de produção. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icones/icone-192.png" />
+    <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="#SDQ26" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Fontes do pacote SDQ26, nos pesos das estações e do passaporte: Inter

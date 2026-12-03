@@ -13,3 +13,13 @@ createRoot(raiz).render(
     <App />
   </StrictMode>,
 )
+
+// Service worker sem cache (public/sw.js): só para o celular poder instalar o
+// app. Fora do desenvolvimento, para não interferir no recarregamento do Vite.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Sem service worker o site funciona igual; só não oferece "Instalar".
+    })
+  })
+}
