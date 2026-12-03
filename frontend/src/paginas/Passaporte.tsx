@@ -107,8 +107,8 @@ export default function Passaporte() {
         <PaginaCarimbos dados={dados} />
 
         <p className="mt-5 text-center text-xs leading-relaxed text-white/60">
-          Cada estação concluída vale os brindes do dia. Os pontos somam no ranking da semana,
-          premiado no encerramento.
+          A cada estação concluída, você concorre aos brindes do dia. Os pontos somam no ranking
+          da semana, premiado no encerramento.
         </p>
       </section>
 

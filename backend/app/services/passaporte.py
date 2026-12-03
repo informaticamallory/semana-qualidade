@@ -482,7 +482,9 @@ def gerar(dados: dict) -> bytes:
 
     # --- Rodapé ----------------------------------------------------------
     rodape = (
-        "Jornada concluída!" if dados["selo"] else "Cada estação concluída vale os brindes do dia."
+        "Jornada concluída!"
+        if dados["selo"]
+        else "A cada estação concluída, você concorre aos brindes do dia."
     )
     desenho.text(
         (LARGURA // 2, ALTURA - 24), rodape, font=fonte("texto", 22), fill=BRANCO_SUAVE,
