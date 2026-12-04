@@ -6,9 +6,10 @@ import { Alerta, Botao } from '@/componentes/ui'
 /**
  * Recuperação assistida (seção 4).
  *
- * Não existe autoatendimento por e-mail: quem libera um novo acesso é a gestão
- * da qualidade, gerando um código de ativação. A senha anterior nunca é
- * revelada a ninguém, nem ao administrador.
+ * Não existe autoatendimento por e-mail: quem libera um novo acesso é o
+ * Superadmin, em Usuários e Permissões. O participante volta pelo "Iniciar
+ * minha jornada" e a senha volta a ser o início do CPF; contas de gestão usam
+ * o código e criam uma senha própria. A senha anterior nunca é revelada.
  */
 export default function RecuperarAcesso() {
   return (
@@ -30,15 +31,16 @@ export default function RecuperarAcesso() {
 
           <h1 className="mt-4 text-2xl font-bold text-azul-900">Recuperar acesso</h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Por segurança, a redefinição de senha é feita com apoio da gestão da qualidade. Nenhuma
-            senha anterior pode ser consultada, nem por administradores.
+            Por segurança, a recuperação é feita com apoio do administrador do sistema. Nenhuma
+            senha anterior pode ser consultada, nem por ele.
           </p>
 
           <ol className="mt-6 space-y-4 text-sm text-slate-700">
             {[
-              'Procure o gestor da qualidade da sua área e informe sua matrícula.',
-              'Ele libera a redefinição da sua senha.',
-              'Volte em "Iniciar minha jornada", informe matrícula, data de nascimento e os 5 primeiros dígitos do CPF, e crie uma nova senha.',
+              'Procure o administrador do sistema e informe sua matrícula.',
+              'Ele libera a recuperação do seu acesso.',
+              'Volte em "Iniciar minha jornada" e informe matrícula, data de nascimento e os 5 primeiros dígitos do CPF.',
+              'Confirme seus dados. Sua senha volta a ser os 5 primeiros dígitos do CPF; depois, se quiser, troque em Meu Perfil.',
             ].map((passo, indice) => (
               <li key={passo} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-azul-900 text-xs font-bold text-white">
@@ -52,13 +54,14 @@ export default function RecuperarAcesso() {
           <div className="mt-6">
             <Alerta tipo="info">
               Seu histórico, pontos e passaporte continuam preservados. Apenas a senha é redefinida.
-              Perfis de gestão também informam o código entregue pelo administrador.
+              Perfis de gestão também informam o código entregue pelo administrador e criam uma
+              senha própria.
             </Alerta>
           </div>
 
           <div className="mt-6 space-y-3">
             <Link to="/primeiro-acesso">
-              <Botao larguraTotal>Criar nova senha</Botao>
+              <Botao larguraTotal>Iniciar minha jornada</Botao>
             </Link>
             <Link to="/login">
               <Botao variante="sutil" larguraTotal>

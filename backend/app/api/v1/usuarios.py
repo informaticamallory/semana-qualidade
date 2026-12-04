@@ -257,8 +257,9 @@ def gerar_codigo_ativacao(
     """Recuperação de acesso assistida.
 
     Para quem já tem senha: invalida a senha atual e encerra as sessões, sem
-    que ninguém veja a senha anterior (seção 4). O participante então refaz a
-    senha pelo "Iniciar minha jornada"; contas de gestão usam o código.
+    que ninguém veja a senha anterior (seção 4). O participante volta pelo
+    "Iniciar minha jornada" e a senha volta a ser o início do CPF; contas de
+    gestão usam o código e criam uma senha própria.
     """
     usuario = servico.obter_ou_404(db, usuario_id)
 
@@ -301,7 +302,8 @@ def gerar_codigo_ativacao(
             exige_codigo=False,
             aviso=(
                 "O participante não precisa de código: ele entra em \"Iniciar minha "
-                "jornada\", preenche os dados e cria uma nova senha."
+                "jornada\", confirma os dados e a senha volta a ser os 5 primeiros "
+                "dígitos do CPF."
             ),
         )
     return CodigoAtivacaoGerado(

@@ -426,7 +426,7 @@ export default function UsuariosPermissoes() {
           </p>
           <p className="mt-3 text-sm text-slate-700">
             {acao.usuario.perfil === 'COLABORADOR'
-              ? 'O participante cria uma senha nova em “Iniciar minha jornada”, sem código.'
+              ? 'O participante volta em “Iniciar minha jornada”, sem código, e a senha dele passa a ser de novo os 5 primeiros dígitos do CPF.'
               : 'Contas de gestão recebem um código de uso único, mostrado uma única vez.'}
           </p>
           <div className="mt-6 flex flex-wrap justify-end gap-2">
