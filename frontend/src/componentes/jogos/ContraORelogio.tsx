@@ -35,6 +35,50 @@ function relogio(segundos: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
+const COMO_JOGAR = [
+  ['O relógio corre', 'Os itens afetados aumentam a cada segundo.'],
+  [
+    'Siga a ordem certa',
+    'A ordem de agir aparece na tela. Leia as cartas e encontre a ação de cada passo, do 1º ao 5º.',
+  ],
+  [
+    'Cuidado com as armadilhas',
+    'Algumas cartas parecem certas, mas não são. Erro aumenta o estrago.',
+  ],
+] as const
+
+/**
+ * As três caixas do original (.how), mostradas antes do "Começar": o relógio
+ * só corre depois do clique, então a pessoa lê as regras com calma.
+ *
+ * No celular, uma embaixo da outra, com o número ao lado do texto para
+ * ocupar menos altura; a partir de 1024 px, três colunas como no original
+ * (no tablet o menu lateral aperta a página e três colunas não cabem).
+ */
+export function ComoJogarRelogio() {
+  return (
+    <ol className="grid gap-2.5 lg:grid-cols-3 lg:gap-3">
+      {COMO_JOGAR.map(([titulo, texto], indice) => (
+        <li
+          key={titulo}
+          className="flex gap-3 rounded-xl bg-white/10 px-4 py-3 text-left text-sm leading-snug text-slate-300 lg:block lg:py-3.5"
+        >
+          <span
+            className="w-5 shrink-0 font-titulo text-[26px] font-bold leading-none text-laranja-400 lg:mb-1.5 lg:block lg:w-auto"
+            aria-hidden
+          >
+            {indice + 1}
+          </span>
+          <span className="min-w-0">
+            <b className="block text-base text-white">{titulo}</b>
+            {texto}
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 /**
  * Agir · Contra o Relógio: encontre a carta de cada passo, na ordem certa,
  * antes que o estrago cresça.

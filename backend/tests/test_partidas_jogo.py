@@ -25,6 +25,7 @@ from app.models import (
 )
 from app.services import conteudo_sdq26, ranking
 from app.services.conteudo_sdq26 import ler
+from tests.test_jogos import fora
 from tests.test_ranking import lancar
 from tests.test_respostas import publicar
 
@@ -114,6 +115,71 @@ def test_jogo_completo_grava_pontos_e_conclui_a_estacao(
     assert depois.status_code == 409
 
 
+def test_olhar_carimba_o_passaporte_ao_escolher_a_cena(
+    client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
+) -> None:
+    """Só o passaporte: a estação em si continua em andamento até o fim do jogo."""
+    campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    perceber = estacao(db, campanha, AtitudeEstacao.PERCEBER)
+    decidir = estacao(db, campanha, AtitudeEstacao.DECIDIR)
+    cabecalho = autenticar("0123")
+
+    def situacao(estacao_id: int) -> str:
+        passaporte = client.get("/api/v1/jornada/passaporte", headers=cabecalho).json()
+        ordem = db.get(Estacao, estacao_id).ordem
+        return next(e for e in passaporte["estacoes"] if e["ordem"] == ordem)["status"]
+
+    comecar(client, perceber.id, cabecalho)
+    assert situacao(perceber.id) != "CONCLUIDA"  # abriu, mas não escolheu a cena
+
+    jogar(client, perceber.id, cabecalho, tipo="escolher_cena", cena="escritorio")
+    passaporte = client.get("/api/v1/jornada/passaporte", headers=cabecalho).json()
+    assert situacao(perceber.id) == "CONCLUIDA"
+    assert passaporte["estacoes_concluidas"] == 1
+    imagem = client.get("/api/v1/jornada/passaporte/imagem", headers=cabecalho)
+    assert imagem.status_code == 200
+
+    # Outro jogo com "cena" no estado (Caminhos da Decisão) não ganha o carimbo.
+    comecar(client, decidir.id, cabecalho)
+    assert situacao(decidir.id) != "CONCLUIDA"
+
+    # A estação em si só conclui no fim do jogo.
+    progresso = db.query(ProgressoEstacao).filter_by(estacao_id=perceber.id).one()
+    assert progresso.concluido_em is None
+    pagina = client.get(f"/api/v1/jornada/estacoes/{perceber.id}", headers=cabecalho).json()
+    assert pagina["partida"]["jogo"]["etapa"] == "jogando"
+
+
+def test_olhar_pela_api_grava_o_desconto_e_os_dificeis(
+    client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
+) -> None:
+    campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    perceber = estacao(db, campanha, AtitudeEstacao.PERCEBER)
+    cabecalho = autenticar("0123")
+    comecar(client, perceber.id, cabecalho)
+    jogar(client, perceber.id, cabecalho, tipo="escolher_cena", cena="escritorio")
+
+    x_livre, y_livre = fora(ler("perceber"), "escritorio")
+    errou = jogar(client, perceber.id, cabecalho, tipo="clique", x=x_livre, y=y_livre)
+    assert errou.json()["retorno"]["resultado"] == "errou"
+    for indice, (x, y) in enumerate(centros("escritorio")):
+        if indice == 2:  # deixa passar a pasta pessoal (difícil)
+            continue
+        # "pontos" vindo do navegador é ignorado: quem calcula é o servidor.
+        jogar(client, perceber.id, cabecalho, tipo="clique", x=x, y=y, pontos=100)
+    fim = jogar(client, perceber.id, cabecalho, tipo="finalizar")
+
+    assert Decimal(fim.json()["pontos"]) == Decimal("79.30")
+    resposta = db.query(Resposta).filter_by(estacao_id=perceber.id).one()
+    assert resposta.pontuacao_final == Decimal("79.30")
+    detalhe = resposta.detalhe_correcao
+    assert detalhe["cliques_errados"] == 1
+    assert detalhe["dificeis_encontrados"] == 2
+    assert detalhe["dificeis_total"] == 3
+    assert detalhe["motivo_fim"] == "finalizado_pelo_colaborador"
+    assert db.query(LancamentoPonto).one().pontos == Decimal("79.30")
+
+
 def test_pergunta_jogo_nao_vai_pela_rota_de_resposta(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
@@ -188,7 +254,8 @@ def test_ideia_que_vale_sozinha_nao_conclui_melhorar(
     assert ideia.status_code == 201, ideia.text
     assert ideia.json()["onde"] == "Expedição"
 
-    # A ideia abre a partida, mas a estação só conclui com as duas partes.
+    # A ideia abre a partida, mas não conclui nem conta como iniciada: o que
+    # vale é o jogo (a ideia é opcional).
     progresso = db.query(ProgressoEstacao).filter_by(estacao_id=melhorar.id).one()
     assert progresso.concluido_em is None
     assert db.query(Partida).filter_by(estacao_id=melhorar.id).count() == 1
@@ -197,7 +264,7 @@ def test_ideia_que_vale_sozinha_nao_conclui_melhorar(
 
     inicio = comecar(client, melhorar.id, cabecalho)
     assert inicio.json()["jogo"]["etapa"] == "porques"
-    # Jogo começado e ideia enviada: já conta no desempate, como as demais.
+    # Jogo começado: já conta no desempate, como as demais.
     assert ranking.estacoes_concluidas(db, campanha.id)[usuario_id] == 1
 
     fim = jogar_melhorar_inteiro(client, melhorar.id, cabecalho)
@@ -207,28 +274,35 @@ def test_ideia_que_vale_sozinha_nao_conclui_melhorar(
     assert progresso.concluido_em is not None
 
 
-def test_jogo_sozinho_nao_conclui_melhorar(
+def test_jogo_sozinho_conclui_melhorar_e_a_ideia_e_opcional(
     client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
 ) -> None:
+    """Decisão da Qualidade (04/12/2026): a Ideia que Vale não é obrigatória."""
     campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
     melhorar = estacao(db, campanha, AtitudeEstacao.MELHORAR)
     cabecalho = autenticar("0123")
 
     comecar(client, melhorar.id, cabecalho)
+    progresso = db.query(ProgressoEstacao).filter_by(estacao_id=melhorar.id).one()
+    usuario_id = progresso.usuario_id
+    # Começou o jogo, sem ideia: já conta como iniciada (desempate e brinde).
+    assert ranking.estacoes_concluidas(db, campanha.id)[usuario_id] == 1
+
     fim = jogar_melhorar_inteiro(client, melhorar.id, cabecalho)
     assert fim.json()["encerrada"] is True
+    assert fim.json()["estacao_concluida"] is True
 
-    progresso = db.query(ProgressoEstacao).filter_by(estacao_id=melhorar.id).one()
-    assert progresso.concluido_em is None
-    usuario_id = progresso.usuario_id
-    assert ranking.estacoes_concluidas(db, campanha.id).get(usuario_id, 0) == 0
+    db.refresh(progresso)
+    assert progresso.concluido_em is not None
     pagina = client.get(f"/api/v1/jornada/estacoes/{melhorar.id}", headers=cabecalho).json()
     assert pagina["progresso"]["questoes_respondidas"] == 1
-    assert pagina["progresso"]["questoes_obrigatorias"] == 2
+    assert pagina["progresso"]["questoes_obrigatorias"] == 1
+    assert pagina["exige_sugestao"] is True  # a tela continua mostrando a ideia
 
+    # Quem quiser ainda manda a ideia, e ela vale nota.
     ideia = client.post("/api/v1/jornada/sugestoes", headers=cabecalho, json=IDEIA)
     assert ideia.status_code == 201, ideia.text
-
+    assert ideia.json()["pontuavel"] is True
     db.refresh(progresso)
     assert progresso.concluido_em is not None
     assert ranking.estacoes_concluidas(db, campanha.id)[usuario_id] == 1
@@ -255,8 +329,8 @@ def test_homologacao_fecha_partida_abandonada_com_o_ultimo_progresso(
     assert homologacao.status_code == 200, homologacao.text
     db.expire_all()
     [linha] = db.query(RankingHomologado).filter_by(campanha_id=campanha.id).all()
-    # 2 de 7 erros = 29; Contra o Relógio sem fim = 0.
-    assert linha.pontos_total == Decimal("29.00")
+    # Copo trincado e caixa reprovada, médios: 4 de 12 = 33,3; Contra o Relógio sem fim = 0.
+    assert linha.pontos_total == Decimal("33.30")
     assert linha.estacoes_concluidas == 2
     motivos = {partida.motivo_fim for partida in db.query(Partida)}
     assert motivos == {"abandonada"}

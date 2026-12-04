@@ -11,13 +11,14 @@ Dois pontos definem este módulo:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.erros import Conflito, NaoEncontrado, SemPermissao
-from app.core.tempo import agora_utc
+from app.core.tempo import agora_utc, hoje_local
 from app.models.campanha import Campanha, Estacao
 from app.models.enums import (
     AtitudeEstacao,
@@ -93,6 +94,17 @@ def estacao_de_melhoria(db: Session, campanha_id: int) -> Estacao | None:
     )
 
 
+def prazo_encerrado(campanha: Campanha, hoje: date | None = None) -> bool:
+    """Passou o último dia de envio de ideias (``Campanha.sugestoes_ate``)?
+
+    O dia é o de Brasília e vale inteiro, até 23h59. Sem prazo definido, só
+    valem as regras da estação (liberação, encerramento, atraso).
+    """
+    if campanha.sugestoes_ate is None:
+        return False
+    return (hoje or hoje_local()) > campanha.sugestoes_ate
+
+
 def exige_sugestao(estacao: Estacao) -> bool:
     """A estação MELHORAR só fecha quando a sugestão é enviada (seção 12)."""
     return estacao.atitude is AtitudeEstacao.MELHORAR
@@ -141,6 +153,11 @@ def enviar(
     """
     if campanha.status is not StatusCampanha.PUBLICADA:
         raise Conflito("Esta campanha não está aberta para envios.")
+    if prazo_encerrado(campanha):
+        raise Conflito(
+            f"O prazo para enviar ideias terminou em {campanha.sugestoes_ate:%d/%m/%Y}. "
+            "Agora a equipe está avaliando as ideias."
+        )
 
     texto = (descricao or "").strip()
     if len(texto) < MIN_CARACTERES_DESCRICAO:

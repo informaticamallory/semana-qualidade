@@ -725,15 +725,18 @@ disponível, mas o dossiê não prevê prêmio por concluir as seis estações.
 
 ### Ideia que Vale (sugestões de melhoria)
 
-Na SDQ26 a estação **Melhorar** tem duas partes, **as duas obrigatórias**: o
-jogo **Por quê, por quê?** (até 100 pontos) e a **Ideia que Vale**. A estação
-só conclui — carimbo, passaporte, desempate e brinde do dia — com as duas.
+Na SDQ26 a estação **Melhorar** tem duas partes: o jogo **Por quê, por
+quê?** (até 100 pontos), que conclui a estação, e a **Ideia que Vale**, que é
+**opcional** (decisão da Qualidade de 04/12/2026; ARQUITETURA, 3.42).
 
-A organização avalia cada ideia e dá a nota, que **soma no ranking** até o
-teto da campanha; a melhor ideia ainda ganha o prêmio. Na campanha criada por
-`criar-campanha-2026` o teto começa em 100 pontos e a gestão muda na tela da
-campanha. Essa regra é decisão da Qualidade: o dossiê previa a ideia opcional
-e sem pontos (ARQUITETURA, 3.33).
+Uma equipe avalia cada ideia enviada e dá a nota, que **soma no ranking** até
+o teto da campanha (só a primeira ideia de cada pessoa). Na campanha criada
+por `criar-campanha-2026` o teto começa em 100 pontos e a gestão muda na tela
+da campanha.
+
+As ideias têm prazo próprio, "Ideias aceitas até" na tela da campanha: na
+SDQ26, até 10/12 às 23h59, porque no dia 11 a equipe avalia. Depois disso o
+envio fecha; o jogo da estação continua valendo.
 
 O formulário pede onde (processo, produto, setor ou outro), qual é o problema
 ou a oportunidade e qual é a sugestão (pelo menos 10 caracteres). Os seis

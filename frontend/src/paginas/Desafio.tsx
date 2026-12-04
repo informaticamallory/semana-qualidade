@@ -3,6 +3,7 @@ import { ArrowLeft, Flag, PartyPopper, Play, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { FormularioSugestao } from '@/componentes/FormularioSugestao'
+import { ComoJogarRelogio } from '@/componentes/jogos/ContraORelogio'
 import { useJogoDaEstacao, type Visivel } from '@/componentes/jogos/controle'
 import { JogoDaEstacao, TIPOS_DE_JOGO } from '@/componentes/jogos/JogoDaEstacao'
 import { QuizDaEstacao } from '@/componentes/QuizDaEstacao'
@@ -111,7 +112,12 @@ export default function Desafio() {
         )}
 
         {naoComecou && dados.estado.aceita_resposta && (
-          <div className="mt-5 rounded-2xl bg-azul-900 p-5 text-white">
+          <div className="mt-5 rounded-2xl bg-azul-900 p-4 text-white sm:p-5">
+            {itemJogo?.questao.tipo === 'CONTRA_O_RELOGIO' && (
+              <div className="mb-5">
+                <ComoJogarRelogio />
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-3 text-center">
               <div>
                 <p className="font-titulo text-2xl font-bold text-amarelo-400">

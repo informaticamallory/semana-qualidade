@@ -627,6 +627,9 @@ classificação congelada guardar o que decidiu cada posição.
 
 ### 3.33 Ideia que Vale obrigatória e com nota
 
+> Substituída em 04/12/2026: a ideia voltou a ser opcional (3.42). A nota
+> continua; o prêmio deixou de ser anunciado.
+
 O dossiê previa a Ideia que Vale opcional e sem pontos, e deixava como
 pendência da Qualidade se ela sozinha concluía Melhorar. **A Qualidade
 decidiu diferente** (30/11/2026): a ideia é obrigatória, a organização avalia
@@ -952,6 +955,62 @@ aparecendo como "—" nas respostas e telas mortas.
 - **Verificação.** Telas percorridas no navegador (computador e 375 px). Suíte
   completa: 576 testes passando, nenhum pulado (os 19 pulados eram os da
   importação removida); ruff e build do front limpos.
+
+### 3.42 Ideia que Vale opcional
+
+Pedido do cliente (04/12/2026): a Ideia que Vale não é obrigatória, e a frase
+"a melhor ganha um produto Mallory" sai; fica só que uma equipe vai avaliar.
+
+- **Melhorar conclui com o jogo.** `respostas.atualizar_progresso` só conta a
+  ideia como atividade quando a estação não tem pergunta obrigatória (estação
+  de melhoria sem jogo); com o "Por quê, por quê?", o progresso é 1 de 1.
+- **Iniciada = jogo começado** (`partidas.inicios`), para o desempate e o
+  brinde do dia. A ideia sozinha abre a partida mas não conta, porque não
+  começou o jogo.
+- **A nota continua:** quem manda a ideia é avaliado pela gestão, e a primeira
+  ideia soma no ranking até o teto da campanha.
+- **Telas:** a etiqueta virou "Opcional"; a faixa diz "Uma equipe vai avaliar
+  todas as ideias." (e "A nota soma no ranking." quando a campanha tem teto).
+  O campo `exige_sugestao` do desafio ficou com o nome, mas quer dizer que a
+  estação *tem* a ideia.
+- **Texto de apresentação de Melhorar:** a migração `0014_ideia_opcional`
+  troca o texto antigo ("as duas obrigatórias… a melhor ideia ainda ganha um
+  prêmio") no desafio e na pergunta, só onde ainda é o original.
+- Estação já concluída continua concluída. Quem jogou sem mandar ideia fica
+  com a estação concluída quando o progresso for recalculado; na produção a
+  campanha ainda não tinha começado.
+- **Prazo das ideias** (`campanhas.sugestoes_ate`, migração
+  `0015_prazo_das_ideias`): último dia de envio, inteiro (até 23h59 de
+  Brasília). Na SDQ26 é 10/12, porque no dia 11 a equipe avalia; a migração
+  já põe esse dia nas campanhas que terminam em 11/12/2026, e a gestão muda em
+  "Ideias aceitas até" na tela da campanha (só datas dentro do período). Depois
+  do prazo o servidor recusa o envio (`sugestoes.prazo_encerrado`), a tela
+  fecha o formulário e avisa; antes, mostra "Envie sua ideia até …". O jogo da
+  Melhorar não muda. `GET /jornada/sugestoes/prazo` informa a tela.
+
+### 3.43 Olhar de Qualidade: nova pontuação
+
+Especificação TI (03/12/2026), aplicada em `services/jogos/cena.py`:
+
+- Peso por nível (fácil 1, médio 2, difícil 3; Fábrica soma 12, Escritório
+  16). Clique errado gasta uma tentativa e tira 2 pontos.
+- Pontos = máx(0, pesos achados ÷ pesos da cena × 100 − 2 × cliques errados),
+  com 1 casa, meio para cima (`Decimal`). "Olhar de Qualidade!" só com os 7 e
+  nenhum clique errado.
+- O detalhe gravado traz `cliques_errados`, `dificeis_encontrados`,
+  `dificeis_total`, `erros_ids` e o `motivo_fim` do motor (todos_encontrados,
+  cliques_esgotados, finalizado_pelo_colaborador; "abandonada" quando a
+  homologação fecha a partida). Ficam guardados para o desempate; a regra de
+  desempate em si ainda não foi definida.
+- A migração `0013_olhar_pesos` põe os pesos e o desconto no conteúdo já
+  gravado das campanhas (o `perceber.json` vale só para as novas).
+- O passaporte carimba a estação ao escolher a cena (`_cenas_escolhidas` em
+  `api/v1/jornada.py`); a estação em si só conclui no fim do jogo.
+- Pontos em todo o sistema aparecem com até 1 casa decimal (`formatarPontos`).
+
+O Contra o Relógio ganhou, antes do "Começar", as três caixas do original (o
+relógio corre, siga a ordem certa, cuidado com as armadilhas): uma embaixo da
+outra no celular e no tablet, três colunas a partir de 1024 px.
 
 ---
 

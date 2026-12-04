@@ -10,7 +10,7 @@ versão simples):
 * total = 20 × níveis acertados de primeira + melhoria (máximo 100).
 
 A parte 2 (Ideia que Vale) é a sugestão de melhoria, avaliada com nota pela
-gestão (``services/sugestoes``). As duas partes são obrigatórias.
+gestão (``services/sugestoes``). Só o jogo é obrigatório; a ideia é opcional.
 """
 
 from __future__ import annotations

@@ -95,13 +95,11 @@ def inicios(
 ) -> dict[tuple[int, int], datetime]:
     """Quando cada (participante, estação) passou a contar como iniciada.
 
-    Em regra é o começo da partida. Na Melhoria em Cadeia as duas partes são
-    obrigatórias, então ela só conta com as duas: o jogo começado (ou uma
-    resposta, se a estação não for jogo) e a Ideia que Vale enviada. A partida
-    sozinha não basta, porque mandar a ideia também a abre. Sem pergunta
-    obrigatória publicada, a ideia é a única parte. A hora é a da
-    segunda parte; quando a ideia veio antes do jogo, a partida não guarda a
-    hora do jogo e vale a da ideia.
+    Em regra é o começo da partida. Na Melhoria em Cadeia a Ideia que Vale é
+    opcional, então conta o jogo começado (ou uma resposta, se a estação não
+    for jogo). A partida sozinha não basta, porque mandar a ideia também a
+    abre sem começar o jogo. Sem pergunta obrigatória publicada, a ideia é a
+    única parte e conta da hora do envio.
     """
     consulta = select(
         Partida.usuario_id, Partida.estacao_id, Partida.iniciada_em, Partida.questao_id
@@ -153,15 +151,13 @@ def inicios(
     for usuario_id, estacao_id, iniciada_em, questao_id in linhas:
         quando = iniciada_em
         if estacao_id in melhoria:
-            ideia = ideias.get(usuario_id)
-            jogo = (
-                estacao_id not in com_parte_1
-                or questao_id is not None
-                or (usuario_id, estacao_id) in respondeu
-            )
-            if ideia is None or not jogo:
+            if estacao_id not in com_parte_1:
+                ideia = ideias.get(usuario_id)
+                if ideia is None:
+                    continue
+                quando = max(iniciada_em, ideia)
+            elif questao_id is None and (usuario_id, estacao_id) not in respondeu:
                 continue
-            quando = max(iniciada_em, ideia)
         resultado[(usuario_id, estacao_id)] = quando
     return resultado
 

@@ -208,6 +208,8 @@ export interface CampanhaDetalhe extends CampanhaResumo {
   permite_resposta_atrasada: boolean
   permite_revisao: boolean
   pontuacao_maxima_sugestao: string
+  /** Último dia (AAAA-MM-DD) para enviar a Ideia que Vale; null = sem prazo. */
+  sugestoes_ate: string | null
   ranking_por_setor: boolean
   ranking_por_turno: boolean
   exibe_setor_no_ranking: boolean
@@ -680,6 +682,12 @@ export type StatusSugestao =
 export interface BeneficioDisponivel {
   codigo: string
   rotulo: string
+}
+
+/** Até quando a Ideia que Vale aceita envio (o servidor decide). */
+export interface PrazoDasIdeias {
+  sugestoes_ate: string | null
+  encerrado: boolean
 }
 
 export interface MinhaSugestao {

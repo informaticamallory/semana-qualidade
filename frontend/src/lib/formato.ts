@@ -37,7 +37,7 @@ export function formatarPontos(valor: number | string | null | undefined): strin
   const numero = typeof valor === 'string' ? Number(valor) : valor
   return new Intl.NumberFormat('pt-BR', {
     minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 1,
   }).format(numero)
 }
 

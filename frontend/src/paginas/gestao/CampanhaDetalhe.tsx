@@ -822,6 +822,7 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
     permite_resposta_atrasada: campanha.permite_resposta_atrasada,
     permite_revisao: campanha.permite_revisao,
     pontuacao_maxima_sugestao: campanha.pontuacao_maxima_sugestao,
+    sugestoes_ate: campanha.sugestoes_ate ?? '',
     posicoes_podio: campanha.posicoes_podio,
   })
 
@@ -844,6 +845,7 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
       permite_resposta_atrasada: campanha.permite_resposta_atrasada,
       permite_revisao: campanha.permite_revisao,
       pontuacao_maxima_sugestao: campanha.pontuacao_maxima_sugestao,
+      sugestoes_ate: campanha.sugestoes_ate ?? '',
       posicoes_podio: campanha.posicoes_podio,
     })
   }, [campanha])
@@ -857,6 +859,7 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
           campanha.curiosidade_encerramento_sugerida,
         ),
         curiosidade_aquecimento: form.curiosidade_aquecimento.trim() || null,
+        sugestoes_ate: form.sugestoes_ate || null,
       })
     },
     onSuccess: () => aoSalvar('Campanha atualizada.'),
@@ -1003,6 +1006,22 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
             value={form.pontuacao_maxima_sugestao}
             onChange={(e) => atualizar('pontuacao_maxima_sugestao', e.target.value)}
             auxiliar="Teto que o gestor pode atribuir na avaliação. Com 0, a sugestão vira ideia sem pontos (Ideia que Vale)."
+          />
+
+          <Campo
+            rotulo="Ideias aceitas até"
+            type="date"
+            min={form.data_inicio}
+            max={form.data_fim}
+            value={form.sugestoes_ate}
+            onChange={(e) => atualizar('sugestoes_ate', e.target.value)}
+            auxiliar="Último dia para enviar a Ideia que Vale (vale até 23h59). Depois, o envio fecha e a equipe avalia. Em branco, sem prazo próprio."
+            erro={
+              form.sugestoes_ate &&
+              (form.sugestoes_ate < form.data_inicio || form.sugestoes_ate > form.data_fim)
+                ? 'Escolha um dia dentro do período da campanha.'
+                : undefined
+            }
           />
 
           <Campo

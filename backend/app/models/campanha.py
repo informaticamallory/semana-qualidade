@@ -70,6 +70,9 @@ class Campanha(Base, TimestampMixin):
     pontuacao_maxima_sugestao: Mapped[Decimal] = mapped_column(
         Pontos, default=Decimal("100.00"), nullable=False
     )
+    # Último dia (horário de Brasília) para enviar a Ideia que Vale. Depois
+    # dele a equipe avalia; vazio = sem prazo próprio, vale o da estação.
+    sugestoes_ate: Mapped[date | None] = mapped_column(Date)
     # Revisão é refazer uma pergunta já respondida só para aprender (nunca
     # pontua). Desligada, vale a regra de partida única por estação.
     permite_revisao: Mapped[bool] = mapped_column(

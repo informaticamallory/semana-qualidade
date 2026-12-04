@@ -236,7 +236,12 @@ def marcar_inicio(
 
 
 def exige_sugestao(estacao: Estacao) -> bool:
-    """A estação MELHORAR tem a sugestão como atividade (seção 12).
+    """A estação MELHORAR tem a Ideia que Vale (seção 12).
+
+    O nome ficou por compatibilidade com a tela: hoje quer dizer que a estação
+    *tem* a ideia, não que ela é obrigatória. Desde 04/12/2026 a ideia é
+    opcional quando a estação tem pergunta obrigatória (o jogo "Por quê, por
+    quê?"); só numa estação de melhoria sem pergunta ela é a atividade.
 
     A checagem é feita aqui pela atitude, e não importando o módulo de
     sugestões, que por sua vez depende deste — importar os dois criaria ciclo.
@@ -260,8 +265,9 @@ def atualizar_progresso(
     """Recalcula o progresso da estação a partir do que foi gravado.
 
     Resposta incorreta conta como respondida: errar não impede concluir
-    (seção 26.17). Na estação MELHORAR, a sugestão de melhoria conta como mais
-    uma atividade obrigatória.
+    (seção 26.17). Na estação MELHORAR a Ideia que Vale é opcional: a estação
+    conclui com as perguntas obrigatórias (o jogo). Só quando ela não tem
+    pergunta obrigatória a ideia é a atividade que conclui.
     """
     questoes = questoes_publicadas(db, estacao.id)
     obrigatorias = {item.id for item in questoes if item.obrigatoria}
@@ -276,7 +282,7 @@ def atualizar_progresso(
         )
     )
 
-    sugestao_necessaria = exige_sugestao(estacao)
+    sugestao_necessaria = exige_sugestao(estacao) and not obrigatorias
     sugestao_enviada = (
         _enviou_sugestao(db, campanha.id, usuario.id) if sugestao_necessaria else False
     )
@@ -289,9 +295,9 @@ def atualizar_progresso(
     questoes_ok = obrigatorias <= respondidas
     sugestao_ok = not sugestao_necessaria or sugestao_enviada
 
-    # Na Melhoria em Cadeia as duas partes são obrigatórias: o "Por quê, por
-    # quê?" e a Ideia que Vale, que a organização avalia com nota. O dossiê
-    # deixava qualquer uma concluir; a Qualidade decidiu pelas duas.
+    # Na Melhoria em Cadeia só o "Por quê, por quê?" é obrigatório. A Ideia
+    # que Vale é opcional (decisão da Qualidade, 04/12/2026): quem mandar
+    # ganha a nota da avaliação, mas a estação conclui sem ela.
     concluiu = tem_requisito and questoes_ok and sugestao_ok
 
     if concluiu and progresso.concluido_em is None:

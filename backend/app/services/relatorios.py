@@ -426,8 +426,8 @@ def elegiveis_do_dia(db: Session, campanha: Campanha, dia: date) -> BrindeDoDia:
     tenha fechado a página antes do fim. Conta o que existir até o momento em
     que a lista é gerada, então a gestão gera na hora do sorteio e o turno da
     noite também entra. A data é a programada da estação, não a de uma
-    liberação antecipada. A Melhoria em Cadeia exige as duas partes: o jogo
-    começado e a Ideia que Vale enviada.
+    liberação antecipada. Na Melhoria em Cadeia conta o jogo começado; a Ideia
+    que Vale é opcional.
     """
     do_dia = [
         estacao

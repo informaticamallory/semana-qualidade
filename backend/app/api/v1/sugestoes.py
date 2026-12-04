@@ -28,6 +28,7 @@ from app.schemas.sugestao import (
     AvaliacaoSugestaoEntrada,
     BeneficioDisponivel,
     MinhaSugestao,
+    PrazoDasIdeias,
     ResultadoAvaliacaoSugestao,
     ResumoSugestoes,
     StatusEntrada,
@@ -135,6 +136,16 @@ def beneficios_disponiveis(usuario: UsuarioAtual) -> list[BeneficioDisponivel]:
     ]
 
 
+@participante.get("/prazo", response_model=PrazoDasIdeias)
+def prazo_das_ideias(db: SessaoDB, usuario: UsuarioParticipante) -> PrazoDasIdeias:
+    """O último dia de envio, para a tela avisar antes e fechar depois."""
+    campanha = _campanha_do_participante(db, usuario)
+    return PrazoDasIdeias(
+        sugestoes_ate=campanha.sugestoes_ate,
+        encerrado=servico.prazo_encerrado(campanha),
+    )
+
+
 @participante.get("", response_model=list[MinhaSugestao])
 def minhas_sugestoes(db: SessaoDB, usuario: UsuarioParticipante) -> list[MinhaSugestao]:
     campanha = _campanha_do_participante(db, usuario)
@@ -166,8 +177,8 @@ def enviar_sugestao(
 
     estacao = servico.estacao_de_melhoria(db, campanha.id)
     if estacao is not None:
-        # Mandar a Ideia que Vale também abre a partida da estação. Ela só
-        # conta como concluída com as duas partes (jogo e ideia).
+        # Mandar a Ideia que Vale também abre a partida da estação. A ideia é
+        # opcional: a estação conclui com o jogo.
         servico_partidas.comecar(db, campanha=campanha, usuario=usuario, estacao=estacao)
         servico_respostas.marcar_inicio(db, campanha, usuario, estacao)
         servico_respostas.atualizar_progresso(db, campanha, usuario, estacao)

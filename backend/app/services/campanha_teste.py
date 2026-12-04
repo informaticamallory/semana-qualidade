@@ -72,6 +72,7 @@ CAMPOS_COPIADOS = (
     "politica_atraso",
     "permite_resposta_atrasada",
     "pontuacao_maxima_sugestao",
+    "sugestoes_ate",
     "permite_revisao",
     "ranking_por_setor",
     "ranking_por_turno",

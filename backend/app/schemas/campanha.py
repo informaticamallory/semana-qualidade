@@ -55,6 +55,7 @@ class CampanhaBase(BaseModel):
     politica_atraso: PoliticaAtraso = PoliticaAtraso.DIVISOR_DIAS_MAIS_UM
     permite_resposta_atrasada: bool = True
     pontuacao_maxima_sugestao: Decimal = Field(default=Decimal("100.00"), ge=0, le=100000)
+    sugestoes_ate: date | None = None
     permite_revisao: bool = True
     ranking_por_setor: bool = True
     ranking_por_turno: bool = True
@@ -95,6 +96,7 @@ class CampanhaAtualizacao(BaseModel):
     politica_atraso: PoliticaAtraso | None = None
     permite_resposta_atrasada: bool | None = None
     pontuacao_maxima_sugestao: Decimal | None = Field(default=None, ge=0, le=100000)
+    sugestoes_ate: date | None = None
     permite_revisao: bool | None = None
     ranking_por_setor: bool | None = None
     ranking_por_turno: bool | None = None
@@ -133,6 +135,7 @@ class CampanhaDetalhe(CampanhaResumo):
     politica_atraso: PoliticaAtraso
     permite_resposta_atrasada: bool
     pontuacao_maxima_sugestao: Decimal
+    sugestoes_ate: date | None = None
     permite_revisao: bool = True
     ranking_por_setor: bool
     ranking_por_turno: bool

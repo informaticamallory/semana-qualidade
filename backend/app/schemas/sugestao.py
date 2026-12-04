@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, Field
@@ -15,6 +15,13 @@ from app.schemas.usuario import UsuarioResumo
 class BeneficioDisponivel(BaseModel):
     codigo: str
     rotulo: str
+
+
+class PrazoDasIdeias(BaseModel):
+    """Até quando a Ideia que Vale aceita envio (``Campanha.sugestoes_ate``)."""
+
+    sugestoes_ate: date | None = None
+    encerrado: bool = False
 
 
 class SugestaoEntrada(BaseModel):

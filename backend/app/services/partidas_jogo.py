@@ -171,6 +171,11 @@ def finalizar(
 
     # O atraso conta do começo da partida: é a "primeira resposta" do jogo.
     estado = calendario.estado(desafio, campanha, partida.iniciada_em)
+    detalhe = motor.detalhe(conteudo, partida.estado)
+    # O motor que sabe por que o jogo acabou (o Olhar de Qualidade grava
+    # todos_encontrados, cliques_esgotados ou finalizado_pelo_colaborador)
+    # fica com o motivo dele; senão, vale o da partida (concluida, abandonada).
+    detalhe["motivo_fim"] = detalhe.get("motivo_fim") or motivo
     partidas.encerrar(partida, motivo, agora)
     return respostas.gravar_resposta(
         db,
@@ -182,7 +187,7 @@ def finalizar(
         resultado=ResultadoCorrecao(
             pontuacao_bruta=pontos,
             correta=pontos >= questao.pontuacao_maxima,
-            detalhe={**motor.detalhe(conteudo, partida.estado), "motivo_fim": motivo},
+            detalhe=detalhe,
         ),
         estado=estado,
         instante=partida.iniciada_em,

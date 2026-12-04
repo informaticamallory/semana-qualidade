@@ -95,7 +95,7 @@ def test_enviar_sugestao_registra_beneficios(
 def test_sugestao_exige_descricao_e_ganhos_sao_opcionais(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
-    """Ideia que Vale (dossiê SDQ26): a sugestão é obrigatória; os ganhos, não."""
+    """Ideia que Vale: a descrição é obrigatória no formulário; os ganhos, não."""
     preparar(client, db, criar_usuario, criar_campanha, autenticar)
     cabecalho = autenticar("0123")
 
@@ -115,6 +115,71 @@ def test_beneficio_desconhecido_e_recusado(
     resposta = enviar(client, autenticar("0123"), beneficios=["INVENTADO"])
 
     assert resposta.status_code == 409
+
+
+def test_ideia_depois_do_prazo_e_recusada(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    """Pedido do cliente: ideias até 10/12; no dia 11 a equipe avalia."""
+    campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar, dias_atraso=1)
+    ontem = hoje_local() - timedelta(days=1)
+    db.query(Campanha).filter_by(id=campanha.id).update({"sugestoes_ate": ontem})
+    db.commit()
+    cabecalho = autenticar("0123")
+
+    prazo = client.get("/api/v1/jornada/sugestoes/prazo", headers=cabecalho).json()
+    resposta = enviar(client, cabecalho)
+
+    assert prazo == {"sugestoes_ate": ontem.isoformat(), "encerrado": True}
+    assert resposta.status_code == 409
+    assert "prazo para enviar ideias terminou" in resposta.json()["detail"]
+    assert db.query(Sugestao).count() == 0
+
+
+def test_ideia_no_ultimo_dia_do_prazo_e_aceita(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    db.query(Campanha).filter_by(id=campanha.id).update({"sugestoes_ate": hoje_local()})
+    db.commit()
+    cabecalho = autenticar("0123")
+
+    prazo = client.get("/api/v1/jornada/sugestoes/prazo", headers=cabecalho).json()
+    resposta = enviar(client, cabecalho)
+
+    assert prazo["encerrado"] is False
+    assert resposta.status_code == 201, resposta.text
+
+
+def test_sem_prazo_das_ideias_nada_muda(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    cabecalho = autenticar("0123")
+
+    prazo = client.get("/api/v1/jornada/sugestoes/prazo", headers=cabecalho).json()
+
+    assert prazo == {"sugestoes_ate": None, "encerrado": False}
+    assert enviar(client, cabecalho).status_code == 201
+
+
+def test_gestao_define_o_prazo_dentro_do_periodo(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    gestao = autenticar("SGQ001")
+    url = f"/api/v1/campanhas/{campanha.id}"
+
+    fora = client.patch(url, headers=gestao, json={"sugestoes_ate": "2099-01-01"})
+    dentro = client.patch(
+        url, headers=gestao, json={"sugestoes_ate": campanha.data_inicio.isoformat()}
+    )
+    limpo = client.patch(url, headers=gestao, json={"sugestoes_ate": None})
+
+    assert fora.status_code == 409
+    assert dentro.status_code == 200, dentro.text
+    assert dentro.json()["sugestoes_ate"] == campanha.data_inicio.isoformat()
+    assert limpo.json()["sugestoes_ate"] is None
 
 
 def test_somente_a_primeira_sugestao_e_pontuavel(

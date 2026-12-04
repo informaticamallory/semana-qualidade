@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import escritorio from '@/assets/cenas/escritorio.html?raw'
 import fabrica from '@/assets/cenas/fabrica.html?raw'
 import { Botao } from '@/componentes/ui'
+import { formatarPontos } from '@/lib/formato'
 import { TOM_AVISO, type Aviso, type ControleDoJogo } from './controle'
 import { ETIQUETA, NUMERO_GRANDE } from './estilo'
 
@@ -14,11 +15,19 @@ const CAIXA_HUD = 'rounded-xl bg-azul-900 px-3 py-2.5 text-white sm:px-3.5'
 const ROTULO_HUD = 'text-xs font-semibold leading-tight text-slate-300'
 const VALOR_HUD = 'font-titulo text-xl font-bold tabular-nums sm:text-[26px]'
 
+/** Etiqueta do nível de cada erro no resultado (o peso vem do servidor). */
+const NIVEL_COR: Record<string, string> = {
+  Fácil: 'bg-emerald-100 text-emerald-800',
+  Médio: 'bg-amber-100 text-amber-800',
+  Difícil: 'bg-red-100 text-red-800',
+}
+
 interface ErroRevelado {
   indice: number
   titulo: string
   explicacao: string
   retangulo: [number, number, number, number]
+  nivel?: string
   encontrado?: boolean
 }
 
@@ -33,6 +42,9 @@ interface VisivelCena {
   achados?: ErroRevelado[]
   erros_x?: [number, number][]
   cliques_restantes?: number
+  cliques_errados?: number
+  desconto_por_clique?: number
+  desconto?: number
   pontos?: string
   todos_erros?: ErroRevelado[]
   classificacao?: { titulo: string; texto: string }
@@ -52,15 +64,23 @@ export function OlharDeQualidade({ controle }: { controle: ControleDoJogo }) {
     texto: 'Clique sobre o que você acha que está errado.',
   })
   const [ampliada, setAmpliada] = useState(false)
+  const descontoPorClique = jogo.desconto_por_clique ?? 2
 
   if (jogo.etapa === 'escolher_cena') {
     return (
       <div>
         <h2 className="text-xl font-bold text-azul-900">Escolha seu desafio</h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {[
             ['7 situações', 'que comprometem a Qualidade em cada cena.'],
-            [`${jogo.cliques} cliques`, 'Clicar onde não há erro gasta uma tentativa.'],
+            [
+              `${jogo.cliques} cliques`,
+              `Clicar onde não há erro gasta uma tentativa e tira ${descontoPorClique} pontos.`,
+            ],
+            [
+              'Erros com pesos',
+              'Os erros mais difíceis de perceber valem mais. Os 7 juntos, sem clique errado, valem 100.',
+            ],
             ['Sem tempo', 'Observe com calma antes de clicar.'],
           ].map(([titulo, texto]) => (
             <div key={titulo} className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
@@ -89,6 +109,7 @@ export function OlharDeQualidade({ controle }: { controle: ControleDoJogo }) {
 
   const total = jogo.total_erros ?? 7
   const achados = jogo.achados ?? []
+  const errados = jogo.cliques_errados ?? jogo.erros_x?.length ?? 0
 
   if (jogo.etapa === 'fim') {
     const erros = jogo.todos_erros ?? []
@@ -100,11 +121,16 @@ export function OlharDeQualidade({ controle }: { controle: ControleDoJogo }) {
         <h2 className="mt-2 text-2xl font-bold text-slate-900">{jogo.classificacao?.titulo}</h2>
         <p className="mt-1 text-[15px] text-slate-600">{jogo.classificacao?.texto}</p>
         <p className={`mt-3 ${NUMERO_GRANDE}`}>
-          {Number(jogo.pontos ?? 0)}
+          {formatarPontos(jogo.pontos)}
           <span className="text-xl text-slate-600"> / 100 pontos</span>
         </p>
         <p className="mt-1.5 text-sm text-slate-600">
-          {achados.length} de {total} situações encontradas.
+          {achados.length} de {total} situações encontradas
+          {errados > 0 &&
+            ` · ${errados} ${errados === 1 ? 'clique errado' : 'cliques errados'} (−${formatarPontos(
+              jogo.desconto ?? errados * descontoPorClique,
+            )} pontos)`}
+          .
         </p>
         <div className="mt-4">
           <Palco jogo={jogo} erros={erros} />
@@ -131,7 +157,18 @@ export function OlharDeQualidade({ controle }: { controle: ControleDoJogo }) {
                 {erro.indice + 1}
               </span>
               <span>
-                <b className="block text-slate-900">{erro.titulo}</b>
+                <b className="block text-slate-900">
+                  {erro.titulo}
+                  {erro.nivel && (
+                    <span
+                      className={`ml-2 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold uppercase tracking-wide ${
+                        NIVEL_COR[erro.nivel] ?? 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {erro.nivel}
+                    </span>
+                  )}
+                </b>
                 <span className="text-slate-600">{erro.explicacao}</span>
               </span>
             </li>
@@ -154,7 +191,7 @@ export function OlharDeQualidade({ controle }: { controle: ControleDoJogo }) {
       setAviso({
         tom: 'erro',
         titulo: 'Aqui não tem erro.',
-        texto: 'Você perdeu uma tentativa. Observe com atenção.',
+        texto: `Você perdeu uma tentativa e ${descontoPorClique} pontos.`,
       })
     }
   }
@@ -184,7 +221,7 @@ export function OlharDeQualidade({ controle }: { controle: ControleDoJogo }) {
         </div>
         <div className={CAIXA_HUD}>
           <p className={ROTULO_HUD}>Pontos</p>
-          <p className={VALOR_HUD}>{Number(jogo.pontos ?? 0)}</p>
+          <p className={VALOR_HUD}>{formatarPontos(jogo.pontos)}</p>
         </div>
       </div>
 

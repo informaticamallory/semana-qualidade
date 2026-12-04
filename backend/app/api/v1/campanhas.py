@@ -178,6 +178,9 @@ def atualizar(
     fim = alteracoes.get("data_fim", campanha.data_fim)
     if fim < inicio:
         raise Conflito("A data de encerramento não pode ser anterior à de início.")
+    prazo_ideias = alteracoes.get("sugestoes_ate", campanha.sugestoes_ate)
+    if prazo_ideias is not None and not inicio <= prazo_ideias <= fim:
+        raise Conflito("O prazo das ideias precisa estar dentro do período da campanha.")
 
     antes = {campo: getattr(campanha, campo) for campo in alteracoes}
     for campo, valor in alteracoes.items():

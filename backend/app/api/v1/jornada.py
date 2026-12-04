@@ -12,7 +12,7 @@ from app.api.deps import IpCliente, SessaoDB, UsuarioParticipante
 from app.core.erros import Conflito, NaoEncontrado
 from app.core.tempo import agora_utc, garantir_utc, hoje_local
 from app.models.campanha import Campanha, DesafioDiario, Estacao, Passaporte
-from app.models.enums import StatusEstacao
+from app.models.enums import StatusEstacao, TipoQuestao
 from app.models.partida import Partida
 from app.models.pontuacao import LancamentoPonto
 from app.models.questao import Questao
@@ -562,8 +562,33 @@ def revisar(
 # --------------------------------------------------------------------------
 # Passaporte
 # --------------------------------------------------------------------------
+def _cenas_escolhidas(db: SessaoDB, campanha_id: int, usuario_id: int) -> dict[int, datetime]:
+    """Estações do Olhar de Qualidade em que a pessoa já escolheu a cena.
+
+    Pela especificação da nova pontuação, essa estação carimba o passaporte ao
+    escolher a cena, mesmo antes de terminar a partida. Só o passaporte usa
+    isto: a tela do jogo e a elegibilidade seguem pela conclusão (o desempate
+    já conta a estação desde que a partida começou).
+    """
+    linhas = db.execute(
+        select(Partida.estacao_id, Partida.iniciada_em, Partida.estado)
+        .join(Questao, Questao.id == Partida.questao_id)
+        .where(
+            Partida.campanha_id == campanha_id,
+            Partida.usuario_id == usuario_id,
+            Questao.tipo == TipoQuestao.CENA_COM_ERROS,
+        )
+    ).all()
+    return {
+        estacao_id: iniciada_em
+        for estacao_id, iniciada_em, estado in linhas
+        if (estado or {}).get("cena") is not None
+    }
+
+
 def _montar_passaporte(db: SessaoDB, usuario: Usuario) -> tuple[PassaporteSaida, str | None]:
     campanha = _campanha_do_usuario(db, usuario)
+    cenas_escolhidas = _cenas_escolhidas(db, campanha.id, usuario.id)
 
     estacoes = [item for item in servico.listar_estacoes(db, campanha.id) if item.ativa]
     progressos = {
@@ -603,6 +628,10 @@ def _montar_passaporte(db: SessaoDB, usuario: Usuario) -> tuple[PassaporteSaida,
         progresso = progressos.get(estacao.id)
         desafio = desafios.get(estacao.id)
         situacao, _ = _status_estacao(estacao, desafio, progresso, campanha)
+        concluido_em = progresso.concluido_em if progresso else None
+        if situacao is not StatusEstacao.CONCLUIDA and estacao.id in cenas_escolhidas:
+            situacao = StatusEstacao.CONCLUIDA
+            concluido_em = cenas_escolhidas[estacao.id]
         if situacao is StatusEstacao.CONCLUIDA:
             concluidas += 1
 
@@ -612,7 +641,7 @@ def _montar_passaporte(db: SessaoDB, usuario: Usuario) -> tuple[PassaporteSaida,
                 nome=estacao.nome,
                 atitude=estacao.atitude,
                 status=situacao,
-                concluido_em=progresso.concluido_em if progresso else None,
+                concluido_em=concluido_em,
                 pontos=Decimal(str(pontos_por_estacao.get(estacao.id, 0))).quantize(
                     Decimal("0.01")
                 ),

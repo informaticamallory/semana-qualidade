@@ -2,7 +2,7 @@
   "origem": "Pacote SDQ26, 03_Estacoes/6_Melhorar_Melhoria_em_Cadeia_simples/index.html (PROB, WHYS, FIX, STEP)",
   "versao": "simples",
   "atitude": "MELHORAR",
-  "mensagem_apresentacao": "Duas partes, as duas obrigatórias para concluir a estação. Por quê, por quê? vale até 100 pontos (uma tentativa só). Na Ideia que Vale, a organização avalia e dá a nota, que soma no ranking; a melhor ideia ainda ganha um prêmio.",
+  "mensagem_apresentacao": "Duas partes. Por quê, por quê? vale até 100 pontos (uma tentativa só) e conclui a estação. A Ideia que Vale é opcional: uma equipe vai avaliar todas as ideias, e a nota soma no ranking.",
   "feedback_educativo": "Quando um problema se repete, pergunte “por quê?” até achar a causa. Melhoria de verdade muda o jeito de fazer, e não depende de “prestar mais atenção”.",
   "problema": "Usaram o material errado de novo, e foi preciso refazer o trabalho.",
   "pontos_por_nivel": 20,
