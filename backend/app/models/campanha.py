@@ -39,6 +39,9 @@ class Campanha(Base, TimestampMixin):
     descricao: Mapped[str | None] = mapped_column(Text)
     mensagem_inicial: Mapped[str | None] = mapped_column(Text)
     mensagem_final: Mapped[str | None] = mapped_column(Text)
+    # Curiosidade do último dia (encerramento, sem estação nova). Vazia, vale a
+    # sugestão de services.curiosidades.
+    curiosidade_encerramento: Mapped[str | None] = mapped_column(Text)
 
     data_inicio: Mapped[date] = mapped_column(Date, nullable=False)
     data_fim: Mapped[date] = mapped_column(Date, nullable=False)
@@ -202,6 +205,9 @@ class Estacao(Base, TimestampMixin):
     atitude: Mapped[AtitudeEstacao] = mapped_column(coluna_enum(AtitudeEstacao), nullable=False)
     descricao: Mapped[str | None] = mapped_column(Text)
     mensagem_educativa: Mapped[str | None] = mapped_column(Text)
+    # "Você sabia?" da tela inicial no dia em que a estação abre. Vazia, vale a
+    # sugestão da atitude (services.curiosidades).
+    curiosidade: Mapped[str | None] = mapped_column(Text)
     icone: Mapped[str | None] = mapped_column(String(60))
     ativa: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 

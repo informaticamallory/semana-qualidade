@@ -19,7 +19,12 @@ from app.models.questao import Questao
 from app.models.resposta import ProgressoEstacao, Resposta
 from app.models.sugestao import Sugestao
 from app.models.usuario import Usuario
-from app.schemas.campanha import CampanhaResumo, EstacaoDaJornada, MinhaCampanha
+from app.schemas.campanha import (
+    CampanhaResumo,
+    CuriosidadeDoDia,
+    EstacaoDaJornada,
+    MinhaCampanha,
+)
 from app.schemas.comum import Mensagem
 from app.schemas.jornada import (
     DesafioDoDia,
@@ -41,6 +46,7 @@ from app.schemas.relatorio import MinhaElegibilidade
 from app.services import auditoria, calendario
 from app.services import avaliacao as servico_avaliacao
 from app.services import campanhas as servico
+from app.services import curiosidades as servico_curiosidades
 from app.services import partidas as servico_partidas
 from app.services import partidas_jogo as servico_jogos
 from app.services import passaporte as servico_passaporte
@@ -171,6 +177,9 @@ def minha_jornada(db: SessaoDB, usuario: UsuarioParticipante) -> MinhaCampanha:
     saida_estacoes: list[EstacaoDaJornada] = []
     concluidas = 0
     proxima_liberacao: datetime | None = None
+    # Para a curiosidade do dia: as abertas, com o momento da abertura.
+    liberadas: list[tuple[Estacao, datetime]] = []
+    todas_liberadas = True
 
     for estacao in estacoes:
         if not estacao.ativa:
@@ -189,6 +198,10 @@ def minha_jornada(db: SessaoDB, usuario: UsuarioParticipante) -> MinhaCampanha:
                 proxima_liberacao = abertura
 
         liberado = estado is not None and estado.liberado
+        if liberado and estado is not None and estado.liberado_em is not None:
+            liberadas.append((estacao, estado.liberado_em))
+        else:
+            todas_liberadas = False
 
         saida_estacoes.append(
             EstacaoDaJornada(
@@ -250,6 +263,17 @@ def minha_jornada(db: SessaoDB, usuario: UsuarioParticipante) -> MinhaCampanha:
         ),
         estacoes=saida_estacoes,
         proxima_liberacao=proxima_liberacao,
+        curiosidades_do_dia=[
+            CuriosidadeDoDia(
+                texto=item.texto,
+                estacao_id=item.estacao.id if item.estacao else None,
+                estacao_nome=item.estacao.nome if item.estacao else None,
+                atitude=item.estacao.atitude if item.estacao else None,
+            )
+            for item in servico_curiosidades.do_dia(
+                campanha, liberadas, todas_liberadas=todas_liberadas, hoje=hoje
+            )
+        ],
     )
 
 

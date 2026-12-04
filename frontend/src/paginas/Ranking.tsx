@@ -266,8 +266,8 @@ function Classificacao({
       {gestao && escopo === 'geral' && (
         <Alerta tipo="info" titulo="Visão da gestão">
           Só participantes aparecem na classificação — Superadmin e gestores, não. O pódio
-          mostra as {dados.posicoes_podio} primeiras colocações; o número é configurado em
-          Dados da campanha.
+          mostra as {dados.posicoes_podio} primeiras colocações, só com quem já tem pontos; o
+          número é configurado em Dados da campanha.
         </Alerta>
       )}
 
@@ -715,12 +715,12 @@ function LinhaRanking({ linha }: { linha: LinhaDoRanking }) {
 
   return (
     <li
-      className={`flex flex-wrap items-center gap-3 py-3 ${
+      className={`flex items-center gap-2 py-3 sm:gap-3 ${
         linha.eu ? 'rounded-xl bg-laranja-50 px-3' : ''
       }`}
     >
       <span
-        className={`w-10 shrink-0 text-center text-lg font-bold ${
+        className={`w-9 shrink-0 text-center text-lg font-bold sm:w-10 ${
           linha.eu ? 'text-laranja-700' : 'text-azul-900'
         }`}
       >
@@ -734,10 +734,10 @@ function LinhaRanking({ linha }: { linha: LinhaDoRanking }) {
       />
 
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-slate-800">
+        <p className="break-words font-semibold leading-snug text-slate-800">
           {linha.participante.nome_completo}
           {linha.eu && (
-            <span className="ml-2 rounded-full bg-laranja-500 px-2 py-0.5 text-[10px] font-bold uppercase text-azul-950">
+            <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-laranja-500 px-2 py-0.5 text-[10px] font-bold uppercase leading-normal text-azul-950">
               Você
             </span>
           )}
@@ -776,7 +776,8 @@ function LinhaRanking({ linha }: { linha: LinhaDoRanking }) {
         <Minus className="h-3.5 w-3.5 shrink-0 text-slate-300" aria-label="Sem mudança" />
       )}
 
-      <span className="w-20 shrink-0 text-right font-bold text-azul-900">
+      {/* Largura mínima, não fixa: no celular o nome precisa do espaço. */}
+      <span className="min-w-[3rem] shrink-0 text-right font-bold text-azul-900 sm:w-20">
         {formatarPontos(linha.pontos)}
       </span>
     </li>

@@ -1,5 +1,6 @@
 import axios from 'axios'
 import {
+  ArrowRight,
   BarChart3,
   BookMarked,
   CalendarClock,
@@ -18,6 +19,8 @@ import { Alerta, Botao, Carregando, Cartao } from '@/componentes/ui'
 import { useAuth } from '@/lib/auth'
 import { formatarDataHora, primeiroNome, saudacao } from '@/lib/formato'
 import { ROTULO_PERFIL } from '@/lib/perfis'
+import { ROTULO_ATITUDE } from '@/lib/rotulos'
+import type { CuriosidadeDoDia } from '@/lib/tipos'
 import { useMinhaJornada } from '@/paginas/MinhaJornada'
 
 const ATALHOS = [
@@ -74,6 +77,46 @@ const ATALHOS_GESTAO = [
     Icone: Trophy,
   },
 ]
+
+/**
+ * "Você sabia?" do dia: a curiosidade de cada estação que abriu hoje (duas na
+ * terça e na quarta), ou a do encerramento no último dia.
+ */
+function CuriosidadeDoDiaCartao({ curiosidades }: { curiosidades: CuriosidadeDoDia[] }) {
+  return (
+    <section
+      aria-labelledby="curiosidade-do-dia"
+      className="animate-sobe-suave rounded-2xl bg-azul-900 p-5 text-white shadow-sm"
+    >
+      <div className="flex items-center gap-2">
+        <Lightbulb className="h-5 w-5 shrink-0 text-amarelo-400" aria-hidden />
+        <h2 id="curiosidade-do-dia" className="text-base font-bold">
+          Curiosidade do dia
+        </h2>
+      </div>
+      <ul className="mt-3 divide-y divide-white/10">
+        {curiosidades.map((item) => (
+          <li key={item.estacao_id ?? 'encerramento'} className="py-3 first:pt-0 last:pb-0">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-amarelo-400">
+              Você sabia?
+              {item.atitude ? ` · ${ROTULO_ATITUDE[item.atitude]}` : ' · Encerramento'}
+            </p>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-100">{item.texto}</p>
+            {item.estacao_id !== null && (
+              <Link
+                to={`/jornada/estacoes/${item.estacao_id}`}
+                className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-amarelo-400 hover:underline"
+              >
+                Ir para {item.estacao_nome}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 export default function Painel() {
   const { usuario, ehGestao, ehAdmin, podeModoColaborador } = useAuth()
@@ -156,6 +199,10 @@ export default function Painel() {
           Último acesso: {formatarDataHora(usuario.ultimo_acesso_em)}
         </p>
       </Cartao>
+
+      {!ehGestao && jornada.isSuccess && jornada.data.curiosidades_do_dia.length > 0 && (
+        <CuriosidadeDoDiaCartao curiosidades={jornada.data.curiosidades_do_dia} />
+      )}
 
       {/* ---------------------------------------------------------------- */}
       {ehGestao ? null : jornada.isPending ? (

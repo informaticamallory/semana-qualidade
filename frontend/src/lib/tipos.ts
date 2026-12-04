@@ -198,6 +198,9 @@ export interface CampanhaDetalhe extends CampanhaResumo {
   descricao: string | null
   mensagem_inicial: string | null
   mensagem_final: string | null
+  /** Em branco, vale `curiosidade_encerramento_sugerida`. */
+  curiosidade_encerramento: string | null
+  curiosidade_encerramento_sugerida: string
   cor_destaque: string
   politica_atraso: PoliticaAtraso
   permite_resposta_atrasada: boolean
@@ -258,6 +261,9 @@ export interface Estacao {
   atitude: AtitudeEstacao
   descricao: string | null
   mensagem_educativa: string | null
+  /** Em branco, vale `curiosidade_sugerida`. */
+  curiosidade: string | null
+  curiosidade_sugerida: string
   icone: string | null
   ativa: boolean
   desafio: Desafio | null
@@ -301,6 +307,15 @@ export interface MinhaCampanha {
   concluido_em: string | null
   estacoes: EstacaoDaJornada[]
   proxima_liberacao: string | null
+  /** "Você sabia?" de hoje; sem estação, é a do encerramento. */
+  curiosidades_do_dia: CuriosidadeDoDia[]
+}
+
+export interface CuriosidadeDoDia {
+  texto: string
+  estacao_id: number | null
+  estacao_nome: string | null
+  atitude: AtitudeEstacao | null
 }
 
 // --------------------------------------------------------------------------

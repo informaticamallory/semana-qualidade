@@ -355,6 +355,37 @@ def test_podio_traz_os_tres_primeiros(
     assert corpo["podio"][0]["eu"] is True
 
 
+def test_podio_so_tem_quem_tem_pontos(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    """Decisão de 04/12/2026: com todo mundo zerado e empatado em 1º, o pódio
+    listaria todos. Quem tem zero fica fora do pódio, mas continua na
+    classificação e no telão."""
+    ana = criar_usuario(matricula="0001", nome="Ana Souza")
+    criar_usuario(matricula="0002", nome="Bruno Lima")
+    campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+
+    zerado = client.get(
+        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("0001")
+    ).json()
+    assert zerado["podio"] == []
+    assert {linha["posicao"] for linha in zerado["itens"]} == {1}
+    assert len(zerado["itens"]) == zerado["total_participantes"] >= 2
+
+    lancar(db, campanha.id, ana.id, "10.00")
+    corpo = client.get(
+        f"/api/v1/campanhas/{campanha.id}/ranking", headers=autenticar("0001")
+    ).json()
+    assert [linha["participante"]["id"] for linha in corpo["podio"]] == [ana.id]
+
+    telao = client.get(
+        f"/api/v1/campanhas/{campanha.id}/ranking/telao", headers=autenticar("0001")
+    ).json()
+    assert [linha["participante"]["id"] for linha in telao["podio"]] == [ana.id]
+    no_telao = [linha["participante"]["id"] for linha in telao["podio"] + telao["demais"]]
+    assert len(no_telao) == telao["total_participantes"]
+
+
 # --------------------------------------------------------------------------
 # Privacidade
 # --------------------------------------------------------------------------

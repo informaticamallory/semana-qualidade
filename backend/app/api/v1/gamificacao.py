@@ -323,7 +323,10 @@ def telao(campanha_id: int, db: SessaoDB, usuario: UsuarioAtual) -> TelaoSaida:
     linhas = ranking.calcular(db, campanha)
     podio = ranking.podio(linhas, campanha)
     limite = ranking.posicoes_podio(campanha)
-    demais = [item for item in linhas if item.posicao > limite]
+    # Quem ficou fora do pódio, inclusive quem tem zero ponto e colocação de
+    # pódio: assim ninguém some do telão.
+    no_podio = {id(item) for item in podio}
+    demais = [item for item in linhas if id(item) not in no_podio]
 
     return TelaoSaida(
         campanha=campanha.nome,

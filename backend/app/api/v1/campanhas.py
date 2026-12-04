@@ -33,7 +33,7 @@ from app.schemas.campanha import (
 )
 from app.schemas.comum import Mensagem, Pagina
 from app.schemas.usuario import UsuarioResumo
-from app.services import auditoria, calendario, campanha_teste
+from app.services import auditoria, calendario, campanha_teste, curiosidades
 from app.services import campanhas as servico
 from app.services.usuarios import obter_ou_404
 
@@ -45,6 +45,7 @@ router = APIRouter(prefix="/campanhas", tags=["Campanhas"])
 # --------------------------------------------------------------------------
 def _detalhe(db: SessaoDB, campanha: Campanha) -> CampanhaDetalhe:
     saida = CampanhaDetalhe.model_validate(campanha)
+    saida.curiosidade_encerramento_sugerida = curiosidades.SUGESTAO_ENCERRAMENTO
     saida.total_estacoes = (
         db.scalar(select(func.count(Estacao.id)).where(Estacao.campanha_id == campanha.id)) or 0
     )
@@ -61,6 +62,7 @@ def _detalhe(db: SessaoDB, campanha: Campanha) -> CampanhaDetalhe:
 
 def _estacao_saida(db: SessaoDB, campanha: Campanha, estacao: Estacao) -> EstacaoSaida:
     saida = EstacaoSaida.model_validate(estacao)
+    saida.curiosidade_sugerida = curiosidades.sugestao_da_estacao(estacao)
 
     desafio = db.scalar(select(DesafioDiario).where(DesafioDiario.estacao_id == estacao.id))
     if desafio is not None:

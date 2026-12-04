@@ -46,6 +46,7 @@ class CampanhaBase(BaseModel):
     descricao: str | None = None
     mensagem_inicial: str | None = None
     mensagem_final: str | None = None
+    curiosidade_encerramento: str | None = Field(default=None, max_length=600)
     cor_primaria: str = Field(default="#192744", pattern=COR_HEX)
     cor_secundaria: str = Field(default="#FE8F33", pattern=COR_HEX)
     cor_destaque: str = Field(default="#FCCB30", pattern=COR_HEX)
@@ -82,6 +83,7 @@ class CampanhaAtualizacao(BaseModel):
     descricao: str | None = None
     mensagem_inicial: str | None = None
     mensagem_final: str | None = None
+    curiosidade_encerramento: str | None = Field(default=None, max_length=600)
     data_inicio: date | None = None
     data_fim: date | None = None
     cor_primaria: str | None = Field(default=None, pattern=COR_HEX)
@@ -120,6 +122,9 @@ class CampanhaDetalhe(CampanhaResumo):
     descricao: str | None = None
     mensagem_inicial: str | None = None
     mensagem_final: str | None = None
+    curiosidade_encerramento: str | None = None
+    # O que aparece quando o campo acima está em branco.
+    curiosidade_encerramento_sugerida: str = ""
     cor_destaque: str
     politica_atraso: PoliticaAtraso
     permite_resposta_atrasada: bool
@@ -175,6 +180,7 @@ class EstacaoEntrada(BaseModel):
     atitude: AtitudeEstacao
     descricao: str | None = None
     mensagem_educativa: str | None = None
+    curiosidade: str | None = Field(default=None, max_length=600)
     icone: str | None = Field(default=None, max_length=60)
     ativa: bool = True
     ordem: int | None = Field(default=None, ge=1, le=99)
@@ -191,6 +197,7 @@ class EstacaoAtualizacao(BaseModel):
     atitude: AtitudeEstacao | None = None
     descricao: str | None = None
     mensagem_educativa: str | None = None
+    curiosidade: str | None = Field(default=None, max_length=600)
     icone: str | None = Field(default=None, max_length=60)
     ativa: bool | None = None
     ordem: int | None = Field(default=None, ge=1, le=99)
@@ -256,6 +263,9 @@ class EstacaoSaida(SchemaBase):
     atitude: AtitudeEstacao
     descricao: str | None = None
     mensagem_educativa: str | None = None
+    curiosidade: str | None = None
+    # O que aparece quando a curiosidade está em branco.
+    curiosidade_sugerida: str = ""
     icone: str | None = None
     ativa: bool
     desafio: DesafioSaida | None = None
@@ -292,6 +302,15 @@ class EstacaoDaJornada(BaseModel):
     concluido_em: datetime | None = None
 
 
+class CuriosidadeDoDia(BaseModel):
+    """O "Você sabia?" da tela inicial. Sem estação, é a do encerramento."""
+
+    texto: str
+    estacao_id: int | None = None
+    estacao_nome: str | None = None
+    atitude: AtitudeEstacao | None = None
+
+
 class MinhaCampanha(BaseModel):
     campanha: CampanhaResumo
     mensagem_inicial: str | None = None
@@ -304,3 +323,4 @@ class MinhaCampanha(BaseModel):
     concluido_em: datetime | None = None
     estacoes: list[EstacaoDaJornada]
     proxima_liberacao: datetime | None = None
+    curiosidades_do_dia: list[CuriosidadeDoDia] = Field(default_factory=list)

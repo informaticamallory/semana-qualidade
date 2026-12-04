@@ -68,14 +68,11 @@ export default function Telao() {
   }
 
   const dados = telao.data
-  // Os degraus mostram o primeiro de cada uma das três primeiras colocações;
-  // o restante do pódio configurado (e empates) aparece logo abaixo.
-  const nosDegraus = new Set(
-    [1, 2, 3]
-      .map((posicao) => dados.podio.find((item) => item.posicao === posicao))
-      .filter((linha) => linha !== undefined),
-  )
-  const foraDosDegraus = dados.podio.filter((linha) => !nosDegraus.has(linha))
+  // Como no Ranking: as três primeiras pessoas da lista sobem nos degraus, com
+  // a colocação real (empatadas mostram o mesmo número). O restante do pódio
+  // configurado aparece logo abaixo.
+  const nosDegraus = dados.podio.slice(0, 3)
+  const foraDosDegraus = dados.podio.slice(nosDegraus.length)
 
   return (
     <div
@@ -123,16 +120,15 @@ export default function Telao() {
         {/* Pódio ----------------------------------------------------- */}
         <section className="mt-10" aria-label="Pódio">
           <ol className="flex items-end justify-center gap-6 sm:gap-12">
-            {[2, 1, 3].map((posicao) => {
-              const linha = dados.podio.find((item) => item.posicao === posicao)
-              if (!linha) return null
-
-              const destaque = posicao === 1
+            {nosDegraus.map((linha, degrau) => {
+              const posicao = linha.posicao
+              const destaque = degrau === 0
               return (
                 <li
-                  key={posicao}
-                  style={{ order: [2, 1, 3].indexOf(posicao) }}
-                  className="flex min-w-0 flex-1 flex-col items-center text-center"
+                  key={linha.participante.id}
+                  // Segunda pessoa à esquerda, primeira ao centro, terceira à direita.
+                  style={{ order: [1, 0, 2].indexOf(degrau) }}
+                  className="flex min-w-0 max-w-[33.333%] flex-1 basis-0 flex-col items-center text-center"
                 >
                   <Avatar
                     nome={linha.participante.nome_completo}
@@ -141,7 +137,7 @@ export default function Telao() {
                     className="border-4 border-white/30"
                   />
                   <Medal
-                    className={`mt-3 ${destaque ? 'h-10 w-10' : 'h-8 w-8'} ${MEDALHAS[posicao]}`}
+                    className={`mt-3 ${destaque ? 'h-10 w-10' : 'h-8 w-8'} ${MEDALHAS[posicao] ?? MEDALHAS[3]}`}
                     aria-hidden
                   />
                   <p
@@ -164,7 +160,7 @@ export default function Telao() {
                   </p>
                   <div
                     className={`mt-3 flex w-full items-center justify-center rounded-t-2xl bg-white/10 ${
-                      destaque ? 'h-32' : posicao === 2 ? 'h-24' : 'h-16'
+                      destaque ? 'h-32' : degrau === 1 ? 'h-24' : 'h-16'
                     }`}
                   >
                     <span className="text-5xl font-titulo font-bold text-amarelo-400">
@@ -180,7 +176,7 @@ export default function Telao() {
         {/* Demais posições do pódio (4º em diante e empates) ---------- */}
         {foraDosDegraus.length > 0 && (
           <section className="mt-10" aria-label="Demais posições do pódio">
-            <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {foraDosDegraus.map((linha) => (
                 <li
                   key={linha.participante.id}

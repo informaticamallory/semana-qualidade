@@ -63,6 +63,7 @@ CAMPOS_COPIADOS = (
     "descricao",
     "mensagem_inicial",
     "mensagem_final",
+    "curiosidade_encerramento",
     "logo_path",
     "cor_primaria",
     "cor_secundaria",
@@ -167,6 +168,7 @@ def _copiar_estacao(
         atitude=estacao.atitude,
         descricao=estacao.descricao,
         mensagem_educativa=estacao.mensagem_educativa,
+        curiosidade=estacao.curiosidade,
         icone=estacao.icone,
         ativa=estacao.ativa,
     )

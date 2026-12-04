@@ -813,6 +813,10 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
     data_fim: campanha.data_fim,
     mensagem_inicial: campanha.mensagem_inicial ?? '',
     mensagem_final: campanha.mensagem_final ?? '',
+    curiosidade_encerramento: curiosidadeNoFormulario(
+      campanha.curiosidade_encerramento,
+      campanha.curiosidade_encerramento_sugerida,
+    ),
     politica_atraso: campanha.politica_atraso,
     permite_resposta_atrasada: campanha.permite_resposta_atrasada,
     permite_revisao: campanha.permite_revisao,
@@ -830,6 +834,10 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
       data_fim: campanha.data_fim,
       mensagem_inicial: campanha.mensagem_inicial ?? '',
       mensagem_final: campanha.mensagem_final ?? '',
+      curiosidade_encerramento: curiosidadeNoFormulario(
+        campanha.curiosidade_encerramento,
+        campanha.curiosidade_encerramento_sugerida,
+      ),
       politica_atraso: campanha.politica_atraso,
       permite_resposta_atrasada: campanha.permite_resposta_atrasada,
       permite_revisao: campanha.permite_revisao,
@@ -840,7 +848,13 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
 
   const salvar = useMutation({
     mutationFn: async () => {
-      await api.patch(`/api/v1/campanhas/${campanha.id}`, form)
+      await api.patch(`/api/v1/campanhas/${campanha.id}`, {
+        ...form,
+        curiosidade_encerramento: curiosidadeParaSalvar(
+          form.curiosidade_encerramento,
+          campanha.curiosidade_encerramento_sugerida,
+        ),
+      })
     },
     onSuccess: () => aoSalvar('Campanha atualizada.'),
     onError: (falha) => aoFalhar(mensagemDeErro(falha)),
@@ -937,6 +951,16 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
               className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 focus:border-laranja-500"
             />
           </div>
+          <div className="sm:col-span-2">
+            <CampoCuriosidade
+              id="curiosidade-encerramento"
+              rotulo="Curiosidade do encerramento"
+              auxiliar='O "Você sabia?" da tela inicial no último dia, quando não abre estação nova.'
+              valor={form.curiosidade_encerramento}
+              sugestao={campanha.curiosidade_encerramento_sugerida}
+              aoMudar={(valor) => atualizar('curiosidade_encerramento', valor)}
+            />
+          </div>
 
           <Selecao
             rotulo="Política de atraso"
@@ -1020,6 +1044,65 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
 }
 
 // --------------------------------------------------------------------------
+// Curiosidade do dia: o campo já abre com a sugestão do sistema, e salvar a
+// sugestão sem mudar (ou o campo vazio) grava vazio — que mostra a sugestão.
+function curiosidadeNoFormulario(atual: string | null, sugestao: string): string {
+  return atual?.trim() ? atual : sugestao
+}
+
+function curiosidadeParaSalvar(valor: string, sugestao: string): string | null {
+  const limpo = valor.trim()
+  return limpo && limpo !== sugestao.trim() ? limpo : null
+}
+
+function CampoCuriosidade({
+  id,
+  rotulo,
+  auxiliar,
+  valor,
+  sugestao,
+  aoMudar,
+}: {
+  id: string
+  rotulo: string
+  auxiliar: string
+  valor: string
+  sugestao: string
+  aoMudar: (valor: string) => void
+}) {
+  const ehSugestao = valor.trim() === sugestao.trim()
+  return (
+    <div>
+      <label className="rotulo" htmlFor={id}>
+        {rotulo}
+      </label>
+      <textarea
+        id={id}
+        rows={3}
+        maxLength={600}
+        value={valor}
+        onChange={(e) => aoMudar(e.target.value)}
+        className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 focus:border-laranja-500"
+      />
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span>
+          {auxiliar} {ehSugestao ? 'Este é o texto sugerido.' : 'Em branco, volta o texto sugerido.'}
+        </span>
+        {!ehSugestao && (
+          <button
+            type="button"
+            onClick={() => aoMudar(sugestao)}
+            className="font-semibold text-azul-700 underline underline-offset-2 hover:text-azul-900"
+          >
+            Usar a sugestão
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// --------------------------------------------------------------------------
 interface LinhaEstacaoProps {
   campanhaId: number
   estacao: Estacao
@@ -1040,12 +1123,26 @@ function LinhaEstacao({
     paraEntradaDataHora(estacao.desafio?.encerrar_em),
   )
   const [pontos, setPontos] = useState(estacao.desafio?.pontuacao_maxima ?? '0.00')
+  const [curiosidade, setCuriosidade] = useState(
+    curiosidadeNoFormulario(estacao.curiosidade, estacao.curiosidade_sugerida),
+  )
 
   useEffect(() => {
     setLiberarEm(paraEntradaDataHora(estacao.desafio?.liberar_em))
     setEncerrarEm(paraEntradaDataHora(estacao.desafio?.encerrar_em))
     setPontos(estacao.desafio?.pontuacao_maxima ?? '0.00')
+    setCuriosidade(curiosidadeNoFormulario(estacao.curiosidade, estacao.curiosidade_sugerida))
   }, [estacao])
+
+  const salvarCuriosidade = useMutation({
+    mutationFn: async () => {
+      await api.patch(`/api/v1/campanhas/${campanhaId}/estacoes/${estacao.id}`, {
+        curiosidade: curiosidadeParaSalvar(curiosidade, estacao.curiosidade_sugerida),
+      })
+    },
+    onSuccess: () => aoSalvar(`Curiosidade da estação ${estacao.ordem} salva.`),
+    onError: (falha) => aoFalhar(mensagemDeErro(falha)),
+  })
 
   const salvar = useMutation({
     mutationFn: async () => {
@@ -1221,6 +1318,28 @@ function LinhaEstacao({
           nova data em “Libera em”. Ao reabrir, o atraso recomeça a contar dali.
         </p>
       )}
+
+      <fieldset disabled={!editavel} className="mt-4 border-t border-slate-100 pt-4">
+        <CampoCuriosidade
+          id={`curiosidade-${estacao.id}`}
+          rotulo="Curiosidade do dia"
+          auxiliar='O "Você sabia?" da tela inicial no dia em que a estação abre.'
+          valor={curiosidade}
+          sugestao={estacao.curiosidade_sugerida}
+          aoMudar={setCuriosidade}
+        />
+        <div className="mt-2">
+          <Botao
+            variante="contorno"
+            carregando={salvarCuriosidade.isPending}
+            disabled={!editavel}
+            onClick={() => salvarCuriosidade.mutate()}
+            iconeEsquerda={<Save className="h-4 w-4" aria-hidden />}
+          >
+            Salvar curiosidade
+          </Botao>
+        </div>
+      </fieldset>
     </li>
   )
 }

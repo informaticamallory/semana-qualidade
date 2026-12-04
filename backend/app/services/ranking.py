@@ -358,9 +358,13 @@ def podio(linhas: list[LinhaRanking], campanha: Campanha) -> list[LinhaRanking]:
 
     Conta a colocação, não a quantidade de pessoas: com empates, o pódio pode
     ter mais gente do que posições (1, 2, 2, 4...).
+
+    Só entra quem tem pontos (decisão do cliente, 04/12/2026): no começo da
+    campanha todos estão com zero e empatados em 1º, e o pódio listaria todo
+    mundo. Quem tem zero continua na classificação geral.
     """
     limite = posicoes_podio(campanha)
-    return [linha for linha in linhas if linha.posicao <= limite]
+    return [linha for linha in linhas if linha.posicao <= limite and linha.pontos_total > 0]
 
 
 def minha_posicao(linhas: list[LinhaRanking], usuario_id: int) -> LinhaRanking | None:
