@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -47,6 +48,7 @@ class CampanhaBase(BaseModel):
     mensagem_inicial: str | None = None
     mensagem_final: str | None = None
     curiosidade_encerramento: str | None = Field(default=None, max_length=600)
+    curiosidade_aquecimento: str | None = Field(default=None, max_length=600)
     cor_primaria: str = Field(default="#192744", pattern=COR_HEX)
     cor_secundaria: str = Field(default="#FE8F33", pattern=COR_HEX)
     cor_destaque: str = Field(default="#FCCB30", pattern=COR_HEX)
@@ -84,6 +86,7 @@ class CampanhaAtualizacao(BaseModel):
     mensagem_inicial: str | None = None
     mensagem_final: str | None = None
     curiosidade_encerramento: str | None = Field(default=None, max_length=600)
+    curiosidade_aquecimento: str | None = Field(default=None, max_length=600)
     data_inicio: date | None = None
     data_fim: date | None = None
     cor_primaria: str | None = Field(default=None, pattern=COR_HEX)
@@ -125,6 +128,7 @@ class CampanhaDetalhe(CampanhaResumo):
     curiosidade_encerramento: str | None = None
     # O que aparece quando o campo acima está em branco.
     curiosidade_encerramento_sugerida: str = ""
+    curiosidade_aquecimento: str | None = None
     cor_destaque: str
     politica_atraso: PoliticaAtraso
     permite_resposta_atrasada: bool
@@ -303,8 +307,13 @@ class EstacaoDaJornada(BaseModel):
 
 
 class CuriosidadeDoDia(BaseModel):
-    """O "Você sabia?" da tela inicial. Sem estação, é a do encerramento."""
+    """O "Você sabia?" da tela inicial.
 
+    ``tipo``: ESTACAO (a da estação que abriu), AQUECIMENTO (antes da primeira
+    abrir) ou ENCERRAMENTO (com todas abertas, do dia seguinte em diante).
+    """
+
+    tipo: Literal["ESTACAO", "AQUECIMENTO", "ENCERRAMENTO"] = "ESTACAO"
     texto: str
     estacao_id: int | None = None
     estacao_nome: str | None = None

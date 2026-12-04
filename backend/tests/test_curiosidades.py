@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from fastapi.testclient import TestClient
 
-from app.core.tempo import FUSO_LOCAL
+from app.core.tempo import FUSO_LOCAL, hoje_local
 from app.models import Campanha, Estacao, PerfilUsuario
 from app.models.enums import AtitudeEstacao
 from app.services import curiosidades
@@ -25,8 +25,25 @@ def _estacao(ordem: int, atitude: AtitudeEstacao, curiosidade: str | None = None
 # --------------------------------------------------------------------------
 # Regra do dia (sem banco)
 # --------------------------------------------------------------------------
-def test_antes_da_primeira_abertura_nao_ha_curiosidade() -> None:
+def test_antes_da_primeira_abertura_sem_aquecimento_nao_ha_curiosidade() -> None:
     assert curiosidades.do_dia(Campanha(), [], todas_liberadas=False, hoje=SEGUNDA) == []
+    em_branco = Campanha(curiosidade_aquecimento="  ")
+    assert curiosidades.do_dia(em_branco, [], todas_liberadas=False, hoje=SEGUNDA) == []
+
+
+def test_antes_da_primeira_abertura_vem_o_aquecimento_e_depois_some() -> None:
+    campanha = Campanha(curiosidade_aquecimento="Segunda começa!")
+    perceber = _estacao(1, AtitudeEstacao.PERCEBER)
+
+    antes = curiosidades.do_dia(campanha, [], todas_liberadas=False, hoje=SEGUNDA)
+    depois = curiosidades.do_dia(
+        campanha, [(perceber, _abertura(SEGUNDA))], todas_liberadas=False, hoje=SEGUNDA
+    )
+
+    assert [(item.tipo, item.texto, item.estacao) for item in antes] == [
+        ("AQUECIMENTO", "Segunda começa!", None)
+    ]
+    assert [(item.tipo, item.estacao) for item in depois] == [("ESTACAO", perceber)]
 
 
 def test_duas_estacoes_no_mesmo_dia_mostram_as_duas_em_ordem() -> None:
@@ -72,6 +89,7 @@ def test_com_todas_abertas_no_dia_seguinte_vem_o_encerramento() -> None:
     assert [item.estacao for item in no_dia] == [perceber]
     assert len(depois) == 1
     assert depois[0].estacao is None
+    assert depois[0].tipo == "ENCERRAMENTO"
     assert depois[0].texto == curiosidades.SUGESTAO_ENCERRAMENTO
 
 
@@ -110,6 +128,7 @@ def test_jornada_traz_a_curiosidade_da_estacao_aberta_hoje(
     # Só a estação 1 abriu (hoje, meia-noite): nada das que ainda vão abrir.
     assert corpo["curiosidades_do_dia"] == [
         {
+            "tipo": "ESTACAO",
             "texto": curiosidades.SUGESTOES[AtitudeEstacao.PERCEBER],
             "estacao_id": campanha.estacoes[0].id,
             "estacao_nome": "Estação 1",
@@ -177,3 +196,39 @@ def test_detalhe_da_campanha_traz_a_curiosidade_do_encerramento(
     resposta = client.patch(url, json={"curiosidade_encerramento": "Fim."}, headers=gestao)
     assert resposta.status_code == 200, resposta.text
     assert client.get(url, headers=gestao).json()["curiosidade_encerramento"] == "Fim."
+
+
+def test_jornada_mostra_o_aquecimento_antes_da_primeira_estacao(
+    client: TestClient, criar_usuario, criar_campanha, autenticar
+) -> None:
+    gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
+    criar_usuario(matricula="0123")
+    # Começa amanhã: nenhuma estação abriu ainda.
+    amanha = hoje_local() + timedelta(days=1)
+    campanha = criar_campanha(gestor, estacoes=2, inicio=amanha, com_questoes=True)
+    gestao = autenticar("SGQ001")
+    assert client.post(f"/api/v1/campanhas/{campanha.id}/publicar", headers=gestao).status_code == 200
+    participante = autenticar("0123")
+
+    # Sem texto da gestão, nada aparece.
+    corpo = client.get("/api/v1/jornada/minha", headers=participante).json()
+    assert corpo["curiosidades_do_dia"] == []
+
+    resposta = client.patch(
+        f"/api/v1/campanhas/{campanha.id}",
+        json={"curiosidade_aquecimento": "Segunda começa a Semana da Qualidade!"},
+        headers=gestao,
+    )
+    assert resposta.status_code == 200, resposta.text
+    assert resposta.json()["curiosidade_aquecimento"] == "Segunda começa a Semana da Qualidade!"
+
+    corpo = client.get("/api/v1/jornada/minha", headers=participante).json()
+    assert corpo["curiosidades_do_dia"] == [
+        {
+            "tipo": "AQUECIMENTO",
+            "texto": "Segunda começa a Semana da Qualidade!",
+            "estacao_id": None,
+            "estacao_nome": None,
+            "atitude": None,
+        }
+    ]

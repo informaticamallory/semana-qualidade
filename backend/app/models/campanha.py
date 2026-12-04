@@ -42,6 +42,9 @@ class Campanha(Base, TimestampMixin):
     # Curiosidade do último dia (encerramento, sem estação nova). Vazia, vale a
     # sugestão de services.curiosidades.
     curiosidade_encerramento: Mapped[str | None] = mapped_column(Text)
+    # Aquecimento: o recado da tela inicial antes da primeira estação abrir.
+    # Opcional e sem sugestão: vazio, nada aparece.
+    curiosidade_aquecimento: Mapped[str | None] = mapped_column(Text)
 
     data_inicio: Mapped[date] = mapped_column(Date, nullable=False)
     data_fim: Mapped[date] = mapped_column(Date, nullable=False)

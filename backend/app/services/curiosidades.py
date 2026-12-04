@@ -72,10 +72,16 @@ def do_encerramento(campanha: Campanha) -> str:
     return _texto(campanha.curiosidade_encerramento) or SUGESTAO_ENCERRAMENTO
 
 
+def do_aquecimento(campanha: Campanha) -> str | None:
+    """Recado antes da primeira estação abrir. Sem sugestão: vazio, nada."""
+    return _texto(campanha.curiosidade_aquecimento)
+
+
 @dataclass(slots=True)
 class Curiosidade:
     texto: str
     estacao: Estacao | None = None
+    tipo: str = "ESTACAO"  # ESTACAO, AQUECIMENTO ou ENCERRAMENTO
 
 
 def do_dia(
@@ -90,16 +96,18 @@ def do_dia(
     ``liberadas``: as estações ativas já abertas, com o momento da abertura.
     Valem as do último dia em que alguma abriu — o dia de hoje, ou o anterior
     enquanto a próxima não abre (antes das 8h, por exemplo). Com todas abertas
-    e esse dia já passado, é o encerramento. Antes da primeira abertura, nada.
+    e esse dia já passado, é o encerramento. Antes da primeira abertura, o
+    aquecimento, se a gestão escreveu um; senão, nada.
     """
     por_dia: dict[date, list[Estacao]] = {}
     for estacao, abertura in liberadas:
         por_dia.setdefault(data_local(abertura), []).append(estacao)
     if not por_dia:
-        return []
+        aquecimento = do_aquecimento(campanha)
+        return [Curiosidade(texto=aquecimento, tipo="AQUECIMENTO")] if aquecimento else []
 
     ultimo_dia = max(por_dia)
     if todas_liberadas and hoje > ultimo_dia:
-        return [Curiosidade(texto=do_encerramento(campanha))]
+        return [Curiosidade(texto=do_encerramento(campanha), tipo="ENCERRAMENTO")]
     estacoes = sorted(por_dia[ultimo_dia], key=lambda item: item.ordem)
     return [Curiosidade(texto=da_estacao(item), estacao=item) for item in estacoes]

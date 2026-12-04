@@ -64,6 +64,7 @@ CAMPOS_COPIADOS = (
     "mensagem_inicial",
     "mensagem_final",
     "curiosidade_encerramento",
+    "curiosidade_aquecimento",
     "logo_path",
     "cor_primaria",
     "cor_secundaria",

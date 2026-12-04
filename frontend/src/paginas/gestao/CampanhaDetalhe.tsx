@@ -817,6 +817,7 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
       campanha.curiosidade_encerramento,
       campanha.curiosidade_encerramento_sugerida,
     ),
+    curiosidade_aquecimento: campanha.curiosidade_aquecimento ?? '',
     politica_atraso: campanha.politica_atraso,
     permite_resposta_atrasada: campanha.permite_resposta_atrasada,
     permite_revisao: campanha.permite_revisao,
@@ -838,6 +839,7 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
         campanha.curiosidade_encerramento,
         campanha.curiosidade_encerramento_sugerida,
       ),
+      curiosidade_aquecimento: campanha.curiosidade_aquecimento ?? '',
       politica_atraso: campanha.politica_atraso,
       permite_resposta_atrasada: campanha.permite_resposta_atrasada,
       permite_revisao: campanha.permite_revisao,
@@ -854,6 +856,7 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
           form.curiosidade_encerramento,
           campanha.curiosidade_encerramento_sugerida,
         ),
+        curiosidade_aquecimento: form.curiosidade_aquecimento.trim() || null,
       })
     },
     onSuccess: () => aoSalvar('Campanha atualizada.'),
@@ -950,6 +953,24 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
               onChange={(e) => atualizar('mensagem_final', e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 focus:border-laranja-500"
             />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="rotulo" htmlFor="curiosidade-aquecimento">
+              Aquecimento (antes da primeira estação)
+            </label>
+            <textarea
+              id="curiosidade-aquecimento"
+              rows={3}
+              maxLength={600}
+              value={form.curiosidade_aquecimento}
+              onChange={(e) => atualizar('curiosidade_aquecimento', e.target.value)}
+              placeholder="Ex.: Segunda começa a Semana da Qualidade! Prepare o seu passaporte."
+              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 focus:border-laranja-500"
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Aparece na tela inicial, com o título “Falta pouco!”, só até a primeira estação
+              abrir. Em branco, nada aparece.
+            </p>
           </div>
           <div className="sm:col-span-2">
             <CampoCuriosidade

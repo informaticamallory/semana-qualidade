@@ -9,6 +9,7 @@ import {
   Map,
   Medal,
   ShieldCheck,
+  Sparkles,
   Trophy,
   UserCog,
 } from 'lucide-react'
@@ -78,28 +79,36 @@ const ATALHOS_GESTAO = [
   },
 ]
 
+function rotuloDaCuriosidade(item: CuriosidadeDoDia): string {
+  if (item.tipo === 'AQUECIMENTO') return 'Prepare-se'
+  if (item.atitude) return `Você sabia? · ${ROTULO_ATITUDE[item.atitude]}`
+  return 'Você sabia? · Encerramento'
+}
+
 /**
  * "Você sabia?" do dia: a curiosidade de cada estação que abriu hoje (duas na
- * terça e na quarta), ou a do encerramento no último dia.
+ * terça e na quarta), ou a do encerramento no último dia. Antes da primeira
+ * estação abrir, o aquecimento da campanha, se a gestão escreveu um.
  */
 function CuriosidadeDoDiaCartao({ curiosidades }: { curiosidades: CuriosidadeDoDia[] }) {
+  const aquecimento = curiosidades.every((item) => item.tipo === 'AQUECIMENTO')
+  const Icone = aquecimento ? Sparkles : Lightbulb
   return (
     <section
       aria-labelledby="curiosidade-do-dia"
       className="animate-sobe-suave rounded-2xl bg-azul-900 p-5 text-white shadow-sm"
     >
       <div className="flex items-center gap-2">
-        <Lightbulb className="h-5 w-5 shrink-0 text-amarelo-400" aria-hidden />
+        <Icone className="h-5 w-5 shrink-0 text-amarelo-400" aria-hidden />
         <h2 id="curiosidade-do-dia" className="text-base font-bold">
-          Curiosidade do dia
+          {aquecimento ? 'Falta pouco!' : 'Curiosidade do dia'}
         </h2>
       </div>
       <ul className="mt-3 divide-y divide-white/10">
         {curiosidades.map((item) => (
-          <li key={item.estacao_id ?? 'encerramento'} className="py-3 first:pt-0 last:pb-0">
+          <li key={item.estacao_id ?? item.tipo} className="py-3 first:pt-0 last:pb-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-amarelo-400">
-              Você sabia?
-              {item.atitude ? ` · ${ROTULO_ATITUDE[item.atitude]}` : ' · Encerramento'}
+              {rotuloDaCuriosidade(item)}
             </p>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-100">{item.texto}</p>
             {item.estacao_id !== null && (

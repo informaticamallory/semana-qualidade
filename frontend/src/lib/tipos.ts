@@ -201,6 +201,8 @@ export interface CampanhaDetalhe extends CampanhaResumo {
   /** Em branco, vale `curiosidade_encerramento_sugerida`. */
   curiosidade_encerramento: string | null
   curiosidade_encerramento_sugerida: string
+  /** Recado antes da primeira estação abrir. Em branco, nada aparece. */
+  curiosidade_aquecimento: string | null
   cor_destaque: string
   politica_atraso: PoliticaAtraso
   permite_resposta_atrasada: boolean
@@ -312,6 +314,8 @@ export interface MinhaCampanha {
 }
 
 export interface CuriosidadeDoDia {
+  /** ESTACAO: a da estação que abriu; AQUECIMENTO: antes da primeira abrir. */
+  tipo: 'ESTACAO' | 'AQUECIMENTO' | 'ENCERRAMENTO'
   texto: string
   estacao_id: number | null
   estacao_nome: string | null

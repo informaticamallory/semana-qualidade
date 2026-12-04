@@ -265,6 +265,7 @@ def minha_jornada(db: SessaoDB, usuario: UsuarioParticipante) -> MinhaCampanha:
         proxima_liberacao=proxima_liberacao,
         curiosidades_do_dia=[
             CuriosidadeDoDia(
+                tipo=item.tipo,
                 texto=item.texto,
                 estacao_id=item.estacao.id if item.estacao else None,
                 estacao_nome=item.estacao.nome if item.estacao else None,
