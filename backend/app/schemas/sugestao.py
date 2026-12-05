@@ -24,6 +24,15 @@ class PrazoDasIdeias(BaseModel):
     encerrado: bool = False
 
 
+class AvaliacaoDoAvaliador(BaseModel):
+    """Para o avaliador de ideias: qual campanha e desde quando ele dá nota."""
+
+    campanha_id: int
+    campanha: str
+    aberta: bool
+    abre_em: date
+
+
 class SugestaoEntrada(BaseModel):
     """Ideia que Vale: onde, qual o problema, qual a sugestão e os ganhos.
 

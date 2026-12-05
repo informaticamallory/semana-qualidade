@@ -55,6 +55,8 @@ const ROTULO_ACAO: Record<string, string> = {
   // Contas e permissões
   USUARIO_PROMOVIDO: 'Usuário promovido',
   USUARIO_REBAIXADO: 'Usuário rebaixado',
+  AVALIADOR_IDEIAS_LIGADO: 'Virou avaliador de ideias',
+  AVALIADOR_IDEIAS_DESLIGADO: 'Deixou de ser avaliador de ideias',
   USUARIO_BLOQUEADO: 'Acesso bloqueado',
   USUARIO_DESBLOQUEADO: 'Acesso desbloqueado',
   USUARIO_ATUALIZADO: 'Dados do usuário alterados',

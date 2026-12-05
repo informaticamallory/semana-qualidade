@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, DataHora, JSONPortavel, TimestampMixin, coluna_enum
@@ -57,6 +57,12 @@ class Usuario(Base, TimestampMixin):
     foto_path: Mapped[str | None] = mapped_column(String(255))
     ocultar_foto_ranking: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
+    # Avaliador de ideias: o participante continua participante e também dá
+    # nota na Ideia que Vale. So o Superadmin liga (ver ``avaliador_de_ideias``).
+    avalia_ideias: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+
     setor = relationship("Setor", lazy="joined")
     turno = relationship("Turno", lazy="joined")
 
@@ -79,6 +85,11 @@ class Usuario(Base, TimestampMixin):
     def participa(self) -> bool:
         """Só o participante entra no ranking, nos indicadores e na premiação."""
         return self.perfil is PerfilUsuario.COLABORADOR
+
+    @property
+    def avaliador_de_ideias(self) -> bool:
+        """Participante com a marcação: dá nota na Ideia que Vale, sem ser gestão."""
+        return self.avalia_ideias and self.perfil is PerfilUsuario.COLABORADOR
 
     @property
     def pode_modo_colaborador(self) -> bool:

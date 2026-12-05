@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from decimal import Decimal
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -41,7 +42,10 @@ def carregar(db: Session, criar_usuario, criar_campanha) -> Campanha:
     return campanha
 
 
-def test_fazer_tem_dez_situacoes_de_dez_pontos(db: Session, criar_usuario, criar_campanha) -> None:
+def test_fazer_tem_dez_situacoes_com_peso_por_nivel(
+    db: Session, criar_usuario, criar_campanha
+) -> None:
+    """Especificação TI (04/12/2026): fácil 5, médio 10, difícil 20; total 100."""
     campanha = carregar(db, criar_usuario, criar_campanha)
     estacao = estacao_por_atitude(db, campanha.id, AtitudeEstacao.FAZER)
 
@@ -49,15 +53,67 @@ def test_fazer_tem_dez_situacoes_de_dez_pontos(db: Session, criar_usuario, criar
 
     assert len(questoes) == 10
     assert sum(item.pontuacao_maxima for item in questoes) == Decimal("100.00")
+    assert [int(item.pontuacao_maxima) for item in questoes] == [10, 10, 20, 10, 5, 5, 10, 20, 5, 5]
+    assert [item.config["nivel"] for item in questoes] == [
+        "MEDIO", "MEDIO", "DIFICIL", "MEDIO", "FACIL", "FACIL", "MEDIO", "DIFICIL", "FACIL", "FACIL",
+    ]  # fmt: skip
     assert all(item.status is StatusConteudo.PUBLICADA for item in questoes)
     assert all(item.config.get("embaralhar_alternativas") for item in questoes)
-    # Gabarito do HTML original: c = 0,2,0,1,2,0,1,2,1,2.
+    assert all(len(item.alternativas) == 4 for item in questoes)
+    # Gabarito da especificação (índice na lista do HTML).
     corretas = [
         [alt.ordem - 1 for alt in item.alternativas if alt.correta][0] for item in questoes
     ]
-    assert corretas == [0, 2, 0, 1, 2, 0, 1, 2, 1, 2]
+    assert corretas == [2, 0, 1, 2, 1, 3, 2, 3, 1, 3]
     desafio = db.query(DesafioDiario).filter_by(estacao_id=estacao.id).one()
     assert desafio.pontuacao_maxima == Decimal("100.00")
+
+
+@pytest.mark.parametrize(
+    ("erradas", "esperado"),
+    [
+        ((), "100.00"),
+        ((3,), "80.00"),
+        ((2,), "90.00"),
+        ((5,), "95.00"),
+        ((1, 4, 8), "60.00"),
+    ],
+)
+def test_fazer_testes_de_aceite_da_especificacao(
+    client: TestClient,
+    db: Session,
+    criar_usuario,
+    criar_campanha,
+    autenticar,
+    erradas: tuple[int, ...],
+    esperado: str,
+) -> None:
+    criar_usuario(matricula="0123", nome="Ana Souza")
+    campanha = carregar(db, criar_usuario, criar_campanha)
+    for estacao in db.query(Estacao).filter_by(campanha_id=campanha.id):
+        if estacao.atitude is not AtitudeEstacao.FAZER:
+            estacao.ativa = False
+    db.commit()
+    publicar(client, campanha.id, autenticar("SGQ001"))
+    estacao = estacao_por_atitude(db, campanha.id, AtitudeEstacao.FAZER)
+    cabecalho = autenticar("0123")
+    corpo = client.get(f"/api/v1/jornada/estacoes/{estacao.id}", headers=cabecalho).json()
+
+    for numero, item in enumerate(corpo["itens"], start=1):
+        alternativa = (
+            db.query(Alternativa)
+            .filter_by(questao_id=item["questao"]["id"], correta=numero not in erradas)
+            .first()
+        )
+        envio = client.post(
+            f"/api/v1/jornada/questoes/{item['questao']['id']}/responder",
+            headers=cabecalho,
+            json={"conteudo": {"alternativa_id": alternativa.id}},
+        )
+        assert envio.status_code == 201, envio.text
+
+    [linha] = ranking.calcular(db, db.get(Campanha, campanha.id))
+    assert linha.pontos_total == Decimal(esperado)
 
 
 def test_avaliar_tem_duas_fases_de_cem_pontos(db: Session, criar_usuario, criar_campanha) -> None:

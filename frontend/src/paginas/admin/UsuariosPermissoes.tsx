@@ -4,6 +4,7 @@ import {
   ArrowUpCircle,
   Eye,
   KeyRound,
+  Lightbulb,
   Lock,
   Pencil,
   Search,
@@ -20,22 +21,23 @@ import { api, mensagemDeErro } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useSetores, useTurnos } from '@/lib/consultas'
 import { formatarData } from '@/lib/formato'
-import { DESCRICAO_PERFIL, ROTULO_PERFIL, rotuloPermissao } from '@/lib/perfis'
-import type {
-  CodigoAtivacaoGerado,
-  Pagina,
-  PerfilComPermissoes,
-  PerfilUsuario,
-  Usuario,
-} from '@/lib/tipos'
+import {
+  DESCRICAO_PERFIL_EXIBIDO,
+  PERFIS_EXIBIDOS,
+  ROTULO_PERFIL_EXIBIDO,
+  perfilExibido,
+  perfilGravado,
+  rotuloPermissao,
+  type PerfilExibido,
+} from '@/lib/perfis'
+import type { CodigoAtivacaoGerado, Pagina, PerfilComPermissoes, Usuario } from '@/lib/tipos'
 
 const TAMANHO_PAGINA = 20
-const PERFIS: PerfilUsuario[] = ['COLABORADOR', 'SGQ', 'ADMIN']
 
 type Acao =
   | { tipo: 'ver'; usuario: Usuario }
   | { tipo: 'editar'; usuario: Usuario }
-  | { tipo: 'perfil'; usuario: Usuario; perfil: PerfilUsuario }
+  | { tipo: 'perfil'; usuario: Usuario; perfil: PerfilExibido }
   | { tipo: 'bloquear'; usuario: Usuario }
   | { tipo: 'desbloquear'; usuario: Usuario }
   | { tipo: 'codigo'; usuario: Usuario }
@@ -54,7 +56,7 @@ export default function UsuariosPermissoes() {
 
   const [busca, setBusca] = useState('')
   const [termo, setTermo] = useState('')
-  const [perfil, setPerfil] = useState<PerfilUsuario | ''>('')
+  const [perfil, setPerfil] = useState<PerfilExibido | ''>('')
   const [situacao, setSituacao] = useState<'' | 'ativos' | 'bloqueados'>('')
   const [pagina, setPagina] = useState(1)
   const [acao, setAcao] = useState<Acao | null>(null)
@@ -69,7 +71,10 @@ export default function UsuariosPermissoes() {
         await api.get<Pagina<Usuario>>('/api/v1/usuarios', {
           params: {
             busca: termo || undefined,
-            perfil: perfil || undefined,
+            perfil: perfil ? perfilGravado(perfil) : undefined,
+            // Participante e Avaliador são o mesmo perfil gravado; a marcação separa.
+            avalia_ideias:
+              perfil === 'AVALIADOR' ? true : perfil === 'COLABORADOR' ? false : undefined,
             ativo: situacao === '' ? undefined : situacao === 'ativos',
             pagina,
             tamanho: TAMANHO_PAGINA,
@@ -98,11 +103,25 @@ export default function UsuariosPermissoes() {
     setAcao(null)
   }
 
+  // Entre Participante e Avaliador o perfil gravado não muda: só a marcação.
   const alterarPerfil = useMutation({
-    mutationFn: async ({ usuario, novo }: { usuario: Usuario; novo: PerfilUsuario }) =>
-      (await api.put<Usuario>(`/api/v1/usuarios/${usuario.id}/perfil`, { perfil: novo })).data,
+    mutationFn: async ({ usuario, novo }: { usuario: Usuario; novo: PerfilExibido }) => {
+      const avalia = novo === 'AVALIADOR'
+      const resposta =
+        perfilGravado(novo) === usuario.perfil
+          ? await api.put<Usuario>(`/api/v1/usuarios/${usuario.id}/avaliador-ideias`, {
+              ativo: avalia,
+            })
+          : await api.put<Usuario>(`/api/v1/usuarios/${usuario.id}/perfil`, {
+              perfil: perfilGravado(novo),
+              avalia_ideias: avalia,
+            })
+      return resposta.data
+    },
     onSuccess: (atualizado) =>
-      concluir(`${atualizado.nome_completo} agora é ${ROTULO_PERFIL[atualizado.perfil]}.`),
+      concluir(
+        `${atualizado.nome_completo} agora é ${ROTULO_PERFIL_EXIBIDO[perfilExibido(atualizado)]}.`,
+      ),
     onError: falhar,
   })
 
@@ -138,8 +157,10 @@ export default function UsuariosPermissoes() {
   }
 
   const totalPaginas = lista.data ? Math.max(1, Math.ceil(lista.data.total / TAMANHO_PAGINA)) : 1
-  const permissoesDe = (alvo: PerfilUsuario) =>
-    perfis.data?.find((item) => item.perfil === alvo)?.permissoes ?? []
+  const permissoesDe = (alvo: PerfilExibido) => [
+    ...(perfis.data?.find((item) => item.perfil === perfilGravado(alvo))?.permissoes ?? []),
+    ...(alvo === 'AVALIADOR' ? ['AVALIAR_IDEIAS'] : []),
+  ]
 
   return (
     <div className="space-y-6">
@@ -170,13 +191,13 @@ export default function UsuariosPermissoes() {
             value={perfil}
             onChange={(evento) => {
               setPagina(1)
-              setPerfil(evento.target.value as PerfilUsuario | '')
+              setPerfil(evento.target.value as PerfilExibido | '')
             }}
           >
             <option value="">Todos</option>
-            {PERFIS.map((item) => (
+            {PERFIS_EXIBIDOS.map((item) => (
               <option key={item} value={item}>
-                {ROTULO_PERFIL[item]}
+                {ROTULO_PERFIL_EXIBIDO[item]}
               </option>
             ))}
           </Selecao>
@@ -226,7 +247,7 @@ export default function UsuariosPermissoes() {
                         {` · cadastro em ${formatarData(item.criado_em)}`}
                       </p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        <EtiquetaPerfil perfil={item.perfil} />
+                        <EtiquetaPerfil perfil={perfilExibido(item)} />
                         <EtiquetaSituacao usuario={item} />
                         <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
                           {item.permissoes.length} permissões
@@ -646,18 +667,19 @@ function DetalheUsuario({
 }: {
   usuario: Usuario
   souEu: boolean
-  aoAlterarPerfil: (perfil: PerfilUsuario) => void
+  aoAlterarPerfil: (perfil: PerfilExibido) => void
   aoBloquear: () => void
   aoGerarCodigo: () => void
 }) {
-  const [novoPerfil, setNovoPerfil] = useState<PerfilUsuario>(usuario.perfil)
+  const atual = perfilExibido(usuario)
+  const [novoPerfil, setNovoPerfil] = useState<PerfilExibido>(atual)
 
   return (
     <div className="space-y-5">
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <Dado rotulo="RE / matrícula">{usuario.matricula}</Dado>
         <Dado rotulo="Perfil atual">
-          <EtiquetaPerfil perfil={usuario.perfil} />
+          <EtiquetaPerfil perfil={atual} />
         </Dado>
         <Dado rotulo="Setor">{usuario.setor?.nome ?? 'Não informado'}</Dado>
         <Dado rotulo="Turno">{usuario.turno?.nome ?? 'Não informado'}</Dado>
@@ -672,7 +694,7 @@ function DetalheUsuario({
           <ShieldCheck className="h-4 w-4" aria-hidden />
           Permissões concedidas
         </h3>
-        <p className="mt-1 text-xs text-slate-500">{DESCRICAO_PERFIL[usuario.perfil]}</p>
+        <p className="mt-1 text-xs text-slate-500">{DESCRICAO_PERFIL_EXIBIDO[atual]}</p>
         <ul className="mt-2 grid gap-1.5 text-sm text-slate-700 sm:grid-cols-2">
           {usuario.permissoes.map((codigo) => (
             <li key={codigo} className="rounded-lg bg-slate-50 px-3 py-2">
@@ -694,18 +716,18 @@ function DetalheUsuario({
               <Selecao
                 rotulo="Alterar perfil"
                 value={novoPerfil}
-                onChange={(evento) => setNovoPerfil(evento.target.value as PerfilUsuario)}
+                onChange={(evento) => setNovoPerfil(evento.target.value as PerfilExibido)}
               >
-                {PERFIS.map((item) => (
+                {PERFIS_EXIBIDOS.map((item) => (
                   <option key={item} value={item}>
-                    {ROTULO_PERFIL[item]}
+                    {ROTULO_PERFIL_EXIBIDO[item]}
                   </option>
                 ))}
               </Selecao>
             </div>
             <Botao
               variante="secundario"
-              disabled={novoPerfil === usuario.perfil}
+              disabled={novoPerfil === atual}
               onClick={() => aoAlterarPerfil(novoPerfil)}
             >
               Revisar alteração
@@ -751,19 +773,37 @@ function ConfirmarPerfil({
   aoCancelar,
 }: {
   usuario: Usuario
-  novo: PerfilUsuario
+  novo: PerfilExibido
   ganha: string[]
   perde: string[]
   carregando: boolean
   aoConfirmar: () => void
   aoCancelar: () => void
 }) {
-  const vaiParticipar = novo === 'COLABORADOR'
+  const vaiParticipar = perfilGravado(novo) === 'COLABORADOR'
+  const jaParticipa = usuario.perfil === 'COLABORADOR'
+  let efeito: string
+  if (jaParticipa && vaiParticipar) {
+    efeito =
+      novo === 'AVALIADOR'
+        ? 'Continua participando: jornada, pontos, ranking e premiação seguem iguais. Ganha só a tela Avaliar ideias, que abre no dia seguinte ao prazo das ideias.'
+        : 'Continua participando como antes e deixa de ver a tela Avaliar ideias. As notas que já deu continuam valendo.'
+  } else if (vaiParticipar) {
+    efeito =
+      'Volta a participar: é inscrito nas campanhas publicadas e os pontos que já tinha voltam a contar no ranking.'
+  } else {
+    efeito =
+      'Deixa de participar: sai do ranking e dos indicadores e não responde mais desafios. Os pontos já lançados ficam guardados, sem contar.'
+    if (usuario.avalia_ideias) {
+      efeito += ' Na gestão, as ideias já são avaliadas pelo perfil.'
+    }
+  }
   return (
     <div className="space-y-4 text-sm text-slate-700">
       <p>
         <strong>{usuario.nome_completo}</strong> (RE {usuario.matricula}) passa de{' '}
-        <strong>{ROTULO_PERFIL[usuario.perfil]}</strong> para <strong>{ROTULO_PERFIL[novo]}</strong>.
+        <strong>{ROTULO_PERFIL_EXIBIDO[perfilExibido(usuario)]}</strong> para{' '}
+        <strong>{ROTULO_PERFIL_EXIBIDO[novo]}</strong>.
       </p>
 
       {ganha.length > 0 && (
@@ -773,11 +813,7 @@ function ConfirmarPerfil({
         <ListaPermissoes titulo="Deixa de poder" itens={perde} tom="vermelho" />
       )}
 
-      <Alerta tipo="info">
-        {vaiParticipar
-          ? 'Volta a participar: é inscrito nas campanhas publicadas e os pontos que já tinha voltam a contar no ranking.'
-          : 'Deixa de participar: sai do ranking e dos indicadores e não responde mais desafios. Os pontos já lançados ficam guardados, sem contar.'}
-      </Alerta>
+      <Alerta tipo="info">{efeito}</Alerta>
 
       <div className="flex flex-wrap justify-end gap-2">
         <Botao variante="sutil" onClick={aoCancelar}>
@@ -828,15 +864,19 @@ function Dado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   )
 }
 
-function EtiquetaPerfil({ perfil }: { perfil: PerfilUsuario }) {
-  const tons: Record<PerfilUsuario, string> = {
+function EtiquetaPerfil({ perfil }: { perfil: PerfilExibido }) {
+  const tons: Record<PerfilExibido, string> = {
     ADMIN: 'bg-azul-950 text-white',
     SGQ: 'bg-azul-50 text-azul-900',
+    AVALIADOR: 'bg-amber-50 text-amber-800',
     COLABORADOR: 'bg-slate-100 text-slate-700',
   }
   return (
-    <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${tons[perfil]}`}>
-      {ROTULO_PERFIL[perfil]}
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${tons[perfil]}`}
+    >
+      {perfil === 'AVALIADOR' && <Lightbulb className="h-3 w-3" aria-hidden />}
+      {ROTULO_PERFIL_EXIBIDO[perfil]}
     </span>
   )
 }

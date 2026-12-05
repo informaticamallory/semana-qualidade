@@ -1012,6 +1012,75 @@ O Contra o Relógio ganhou, antes do "Começar", as três caixas do original (o
 relógio corre, siga a ordem certa, cuidado com as armadilhas): uma embaixo da
 outra no celular e no tablet, três colunas a partir de 1024 px.
 
+### 3.44 Avaliador de ideias
+
+Pedido do cliente (04/12/2026): uma pessoa que participa da jornada e também
+dá nota nas ideias, sem ser gestora.
+
+- **Marcação, não perfil.** `usuarios.avalia_ideias` (migração
+  `0016_avaliador_de_ideias`, padrão falso). Um perfil novo mexeria em todas as
+  regras que perguntam "participa?" (inscrição, ranking, indicadores,
+  elegibilidade, homologação); com a marcação a pessoa continua `COLABORADOR`
+  e nada disso muda. `Usuario.avaliador_de_ideias` só é verdadeiro com a
+  marcação **e** o perfil participante.
+- **Só o Superadmin liga e desliga:** `PUT /usuarios/{id}/avaliador-ideias
+  {ativo}`, só para participante (409 para gestão, que já avalia pelo
+  perfil). Fica no histórico administrativo (`AVALIADOR_IDEIAS_LIGADO` /
+  `_DESLIGADO`). Qualquer troca de perfil desliga a marcação. A permissão
+  aparece na ficha como `AVALIAR_IDEIAS`.
+- **Abre no dia seguinte ao prazo das ideias** (`sugestoes_ate + 1`, ou
+  `data_fim + 1` sem prazo; `services/sugestoes.abertura_para_avaliadores`).
+  Enquanto ainda dá para enviar, as ideias dos colegas ficam fechadas para ele.
+  `GET /jornada/sugestoes/avaliacao` diz à tela qual campanha, se está aberta e
+  quando abre (403 para quem não é avaliador).
+- **Mesmas rotas da gestão, com a dependência `campanha_das_ideias`:** resumo,
+  lista, detalhe, histórico e avaliar aceitam a gestão como antes, e o
+  avaliador só na campanha em que está inscrito e depois da abertura. Escolher
+  as melhores (destaque) e mudar status continuam `CampanhaGerida`, só gestão.
+- **Na nota do avaliador o servidor ignora** destaque, status e observação
+  interna enviados: mantém o destaque e a observação que já existiam. A
+  observação interna volta em branco para ele na lista, no detalhe e no
+  histórico.
+- **A própria ideia, não:** `servico.avaliar` já recusa decidir sobre si mesmo
+  (403); a tela mostra a ideia dele trancada ("Sua ideia: outra pessoa
+  avalia").
+- **Telas:** item **Avaliar ideias** no menu (computador e celular) só para
+  quem tem a marcação; `/avaliar-ideias` reaproveita o painel de Ideias da
+  gestão (`PainelIdeias` com `modoAvaliador`), sem o bloco de escolher e sem a
+  observação interna.
+- **Quarto perfil na tela** (pedido do cliente, 05/12/2026): em Usuários e
+  Permissões, "Avaliador de ideias" aparece em Alterar perfil, no filtro e na
+  etiqueta, com a revisão do que ganha e perde (`PerfilExibido` em
+  `lib/perfis.ts`). Entre Participante e Avaliador a tela chama
+  `avaliador-ideias`; vindo da gestão, `PUT /usuarios/{id}/perfil` aceita
+  `avalia_ideias: true` junto com `COLABORADOR`, numa operação só (409 com
+  perfil de gestão). A lista filtra por `avalia_ideias`. Continua sendo
+  marcação no banco, pelo motivo do primeiro item.
+
+### 3.45 Jeito Certo de Fazer: situações novas e peso por nível
+
+Especificação TI (04/12/2026) e pacote `Jeito_Certo_de_Fazer_TI`:
+
+- **Conteúdo:** as 10 situações do `index.html` novo, cada uma com 4
+  alternativas, em `conteudo/sdq26/fazer.json`. Continuam perguntas de
+  múltipla escolha corrigidas no servidor; o gabarito não vai ao navegador.
+- **Pontos por nível:** fácil 5, médio 10, difícil 20 (total 100), na
+  `pontuacao_maxima` de cada pergunta. O nível fica em `config["nivel"]` para o
+  desempate por difíceis acertadas; as respostas por situação já ficam
+  gravadas (`respostas`). A regra de desempate ainda não foi definida.
+- **Ordem:** situações em ordem fixa; alternativas embaralhadas por pessoa
+  (a partida é uma só, então é o mesmo que sortear por partida).
+- **Telas:** o card de início do jogo original ("Desafio: qual é a maneira
+  certa?", 10 situações, 5 a 20 pontos por acerto, 100 pontos, "vale só a
+  primeira partida", botão "Começar o desafio"), com os números tirados das
+  perguntas gravadas; durante o jogo, "Situação N de 10" e a etiqueta "Vale X
+  pontos".
+- **Campanhas existentes:** a migração `0017_fazer_por_nivel` troca, no lugar,
+  as perguntas da estação Fazer que ainda são as originais e que ninguém
+  respondeu; com resposta gravada, nada muda.
+- Testes de aceite da especificação em `tests/test_conteudo_sdq26.py`.
+- Testes em `tests/test_avaliador_ideias.py`.
+
 ---
 
 ## 4. Modelo de dados

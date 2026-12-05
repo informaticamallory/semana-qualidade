@@ -69,6 +69,12 @@ export function QuizDaEstacao({ dados, podeResponder, aoResponder, aoFalhar }: P
   const [recentes, setRecentes] = useState<Record<number, ResultadoResposta>>({})
 
   const resultadoDe = (item: ItemDoDesafio) => item.resultado ?? recentes[item.questao.id] ?? null
+  // Jeito Certo de Fazer, como o jogo original: fala em "situações" e, com o
+  // peso por nível, cada situação mostra quanto vale.
+  const ehFazer = dados.atitude === 'FAZER'
+  const rotuloItem = ehFazer ? 'Situação' : 'Pergunta'
+  const valoresDiferentes =
+    ehFazer && new Set(itens.map((item) => Number(item.questao.pontuacao_maxima))).size > 1
   const pontos = itens.reduce(
     (soma, item) => soma + Number(resultadoDe(item)?.pontuacao_final ?? 0),
     0,
@@ -141,7 +147,7 @@ export function QuizDaEstacao({ dados, podeResponder, aoResponder, aoFalhar }: P
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-[12rem] flex-1">
           <p className="mb-1.5 text-sm text-slate-600">
-            Pergunta {indice + 1} de {total}
+            {rotuloItem} {indice + 1} de {total}
           </p>
           <div
             className="h-2 overflow-hidden rounded-full bg-slate-200"
@@ -161,7 +167,12 @@ export function QuizDaEstacao({ dados, podeResponder, aoResponder, aoFalhar }: P
           <b className="text-amarelo-400">{formatarPontos(pontos)}</b> pts
         </span>
       </div>
-      <span className={`mt-4 ${ETIQUETA}`}>{item.questao.titulo}</span>
+      <div className="mt-4 flex flex-wrap gap-1.5">
+        <span className={ETIQUETA}>{item.questao.titulo}</span>
+        {valoresDiferentes && (
+          <span className={ETIQUETA}>Vale {formatarPontos(item.questao.pontuacao_maxima)} pontos</span>
+        )}
+      </div>
 
       <Enunciado questao={item.questao} />
 

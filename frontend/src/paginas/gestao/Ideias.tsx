@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Columns3, Inbox, Lightbulb, Search, Star, StarOff } from 'lucide-react'
+import { Check, Columns3, Inbox, Lightbulb, Lock, Search, Star, StarOff } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Avatar } from '@/componentes/Avatar'
 import { Modal } from '@/componentes/Modal'
@@ -48,7 +48,21 @@ export default function Ideias() {
   )
 }
 
-function PainelIdeias({ campanhaId }: { campanhaId: number }) {
+/**
+ * A lista e a avaliação. ``modoAvaliador``: o participante marcado como
+ * avaliador de ideias. Ele só dá a nota: não escolhe as melhores, não vê a
+ * observação interna e não avalia a própria ideia (o servidor garante tudo
+ * isso; aqui a tela só não oferece).
+ */
+export function PainelIdeias({
+  campanhaId,
+  modoAvaliador = false,
+  meuId,
+}: {
+  campanhaId: number
+  modoAvaliador?: boolean
+  meuId?: number
+}) {
   const clienteQuery = useQueryClient()
   // Sem escolha, abre em 'A avaliar'; se não houver nada a avaliar, em 'Todas'.
   const [abaEscolhida, setAba] = useState<Aba | null>(null)
@@ -139,11 +153,19 @@ function PainelIdeias({ campanhaId }: { campanhaId: number }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-azul-900">Ideia que Vale</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Leia as ideias, dê a nota
-            {semPontos ? '' : ` (até ${formatarPontos(notaMaxima)} pontos, soma no ranking)`} e
-            escolha as melhores. O sistema não dá nota sozinho.
-          </p>
+          {modoAvaliador ? (
+            <p className="mt-1 text-sm text-slate-600">
+              Leia as ideias e dê a nota
+              {semPontos ? '' : ` (até ${formatarPontos(notaMaxima)} pontos, soma no ranking)`}.
+              A escolha das melhores fica com a gestão, e a sua ideia é avaliada por outra pessoa.
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-slate-600">
+              Leia as ideias, dê a nota
+              {semPontos ? '' : ` (até ${formatarPontos(notaMaxima)} pontos, soma no ranking)`} e
+              escolha as melhores. O sistema não dá nota sozinho.
+            </p>
+          )}
         </div>
         {comparar.length > 0 && (
           <Botao
@@ -248,6 +270,7 @@ function PainelIdeias({ campanhaId }: { campanhaId: number }) {
                 podeComparar={comparar.length < MAX_COMPARAR}
                 aoComparar={() => alternarComparar(sugestao.id)}
                 aoAbrir={() => setAberta(sugestao.id)}
+                propria={modoAvaliador && sugestao.participante.id === meuId}
               />
             ))}
           </ul>
@@ -269,6 +292,8 @@ function PainelIdeias({ campanhaId }: { campanhaId: number }) {
             rotuloBeneficio={rotuloBeneficio}
             aoConcluir={recarregar}
             aoFalhar={falhar}
+            modoAvaliador={modoAvaliador}
+            propria={modoAvaliador && selecionada.participante.id === meuId}
           />
         </Modal>
       )}
@@ -333,6 +358,7 @@ function LinhaIdeia({
   podeComparar,
   aoComparar,
   aoAbrir,
+  propria = false,
 }: {
   sugestao: SugestaoGestor
   semPontos: boolean
@@ -341,6 +367,8 @@ function LinhaIdeia({
   podeComparar: boolean
   aoComparar: () => void
   aoAbrir: () => void
+  /** A ideia do próprio avaliador: aparece, mas quem avalia é outra pessoa. */
+  propria?: boolean
 }) {
   const origem = [sugestao.participante.setor?.nome, sugestao.area].filter(Boolean).join(' · ')
   return (
@@ -357,12 +385,22 @@ function LinhaIdeia({
       <button type="button" onClick={aoAbrir} className="min-w-0 flex-1 text-left">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="font-semibold text-slate-900">{sugestao.participante.nome_completo}</p>
+            <p className="font-semibold text-slate-900">
+              {sugestao.participante.nome_completo}
+              {propria && <span className="ml-1 font-normal text-slate-500">(você)</span>}
+            </p>
             <p className="text-xs text-slate-500">
               {[origem, formatarDataHora(sugestao.enviado_em)].filter(Boolean).join(' · ')}
             </p>
           </div>
-          <Etiquetas sugestao={sugestao} semPontos={semPontos} notaMaxima={notaMaxima} />
+          {propria ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+              <Lock className="h-3.5 w-3.5" aria-hidden />
+              Sua ideia: outra pessoa avalia
+            </span>
+          ) : (
+            <Etiquetas sugestao={sugestao} semPontos={semPontos} notaMaxima={notaMaxima} />
+          )}
         </div>
         {sugestao.onde && (
           <p className="mt-2 text-xs font-bold uppercase tracking-wide text-laranja-700">
@@ -426,6 +464,8 @@ function PainelDaIdeia({
   rotuloBeneficio,
   aoConcluir,
   aoFalhar,
+  modoAvaliador = false,
+  propria = false,
 }: {
   campanhaId: number
   sugestao: SugestaoGestor
@@ -434,6 +474,8 @@ function PainelDaIdeia({
   rotuloBeneficio: (codigo: string) => string
   aoConcluir: (mensagem?: string) => void
   aoFalhar: (falha: unknown) => void
+  modoAvaliador?: boolean
+  propria?: boolean
 }) {
   const jaAvaliada = sugestao.avaliado_em !== null
   const [editando, setEditando] = useState(!jaAvaliada)
@@ -507,34 +549,42 @@ function PainelDaIdeia({
 
       <ConteudoDaIdeia sugestao={sugestao} rotuloBeneficio={rotuloBeneficio} />
 
-      {/* Escolher entre as melhores ------------------------------------- */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-amarelo-400 bg-amarelo-50 px-4 py-3">
-        <p className="text-sm text-azul-900">
-          {sugestao.destaque
-            ? 'Esta ideia está entre as escolhidas.'
-            : podeEscolher
-              ? 'Gostou? Escolha esta ideia entre as melhores.'
-              : 'Dê a nota antes de escolher esta ideia entre as melhores.'}
-        </p>
-        <Botao
-          variante={sugestao.destaque ? 'contorno' : 'secundario'}
-          disabled={!podeEscolher}
-          carregando={escolher.isPending}
-          onClick={() => escolher.mutate()}
-          iconeEsquerda={
-            sugestao.destaque ? (
-              <StarOff className="h-4 w-4" aria-hidden />
-            ) : (
-              <Star className="h-4 w-4" aria-hidden />
-            )
-          }
-        >
-          {sugestao.destaque ? 'Tirar da escolha' : 'Escolher como melhor'}
-        </Botao>
-      </div>
+      {propria && (
+        <Alerta tipo="info">
+          Esta é a sua ideia. Quem dá a nota é outra pessoa: você não avalia a própria ideia.
+        </Alerta>
+      )}
+
+      {/* Escolher entre as melhores (só a gestão) ------------------------ */}
+      {!modoAvaliador && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-amarelo-400 bg-amarelo-50 px-4 py-3">
+          <p className="text-sm text-azul-900">
+            {sugestao.destaque
+              ? 'Esta ideia está entre as escolhidas.'
+              : podeEscolher
+                ? 'Gostou? Escolha esta ideia entre as melhores.'
+                : 'Dê a nota antes de escolher esta ideia entre as melhores.'}
+          </p>
+          <Botao
+            variante={sugestao.destaque ? 'contorno' : 'secundario'}
+            disabled={!podeEscolher}
+            carregando={escolher.isPending}
+            onClick={() => escolher.mutate()}
+            iconeEsquerda={
+              sugestao.destaque ? (
+                <StarOff className="h-4 w-4" aria-hidden />
+              ) : (
+                <Star className="h-4 w-4" aria-hidden />
+              )
+            }
+          >
+            {sugestao.destaque ? 'Tirar da escolha' : 'Escolher como melhor'}
+          </Botao>
+        </div>
+      )}
 
       {/* Nota ------------------------------------------------------------ */}
-      {!editando ? (
+      {propria ? null : !editando ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-slate-700">
             {semPontos ? (
@@ -589,18 +639,20 @@ function PainelDaIdeia({
               className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 focus:border-laranja-500"
             />
           </div>
-          <details className="rounded-xl border border-slate-200 px-4 py-3">
-            <summary className="cursor-pointer text-sm font-semibold text-slate-700">
-              Observação interna (só a gestão vê)
-            </summary>
-            <textarea
-              aria-label="Observação interna"
-              rows={2}
-              value={observacao}
-              onChange={(evento) => setObservacao(evento.target.value)}
-              className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 focus:border-laranja-500"
-            />
-          </details>
+          {!modoAvaliador && (
+            <details className="rounded-xl border border-slate-200 px-4 py-3">
+              <summary className="cursor-pointer text-sm font-semibold text-slate-700">
+                Observação interna (só a gestão vê)
+              </summary>
+              <textarea
+                aria-label="Observação interna"
+                rows={2}
+                value={observacao}
+                onChange={(evento) => setObservacao(evento.target.value)}
+                className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 focus:border-laranja-500"
+              />
+            </details>
+          )}
           {jaAvaliada && (
             <Campo
               rotulo="Motivo da revisão"

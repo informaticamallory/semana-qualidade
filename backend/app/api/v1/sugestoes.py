@@ -1,4 +1,8 @@
-"""Sugestões de melhoria: envio pelo colaborador e avaliação pelo gestor."""
+"""Sugestões de melhoria: envio pelo colaborador e avaliação pela gestão.
+
+O avaliador de ideias (participante marcado pelo Superadmin) também dá nota,
+com as regras de ``campanha_das_ideias``.
+"""
 
 from __future__ import annotations
 
@@ -16,7 +20,7 @@ from app.api.deps import (
     UsuarioGestao,
     UsuarioParticipante,
 )
-from app.core.erros import NaoEncontrado
+from app.core.erros import NaoEncontrado, SemPermissao
 from app.models.campanha import Campanha, Estacao
 from app.models.enums import StatusSugestao
 from app.models.organizacao import Setor
@@ -24,6 +28,7 @@ from app.models.sugestao import BENEFICIOS_PADRAO, AvaliacaoSugestao, Sugestao
 from app.models.usuario import Usuario
 from app.schemas.comum import Mensagem
 from app.schemas.sugestao import (
+    AvaliacaoDoAvaliador,
     AvaliacaoNoHistorico,
     AvaliacaoSugestaoEntrada,
     BeneficioDisponivel,
@@ -58,6 +63,31 @@ def campanha_do_gestor(campanha_id: int, db: SessaoDB, autor: UsuarioGestao) -> 
 CampanhaGerida = Annotated[Campanha, Depends(campanha_do_gestor)]
 
 
+def campanha_das_ideias(campanha_id: int, db: SessaoDB, usuario: UsuarioAtual) -> Campanha:
+    """Campanha cujas ideias o usuário pode ler e avaliar.
+
+    A gestão, em qualquer campanha. O avaliador de ideias (participante com a
+    marcação do Superadmin) só na campanha que ele joga, e só a partir do dia
+    seguinte ao prazo das ideias: antes disso ele ainda concorre e leria as
+    ideias dos colegas. Escolher as melhores e mudar a situação continuam só
+    com a gestão (``CampanhaGerida``).
+    """
+    if usuario.administrativo:
+        return campanhas.obter_para_gestao(db, campanha_id, usuario)
+    if not usuario.avaliador_de_ideias:
+        raise SemPermissao("Esta área é exclusiva da gestão da qualidade.")
+    campanha = campanhas.campanha_do_participante(db, usuario)
+    if campanha is None or campanha.id != campanha_id:
+        raise SemPermissao("Você avalia apenas as ideias da campanha de que participa.")
+    if not servico.avaliacao_aberta_para_avaliadores(campanha):
+        abre = servico.abertura_para_avaliadores(campanha)
+        raise SemPermissao(f"A avaliação das ideias abre em {abre:%d/%m/%Y}.")
+    return campanha
+
+
+CampanhaDasIdeias = Annotated[Campanha, Depends(campanha_das_ideias)]
+
+
 def _campanha_do_participante(db: SessaoDB, usuario: Usuario) -> Campanha:
     campanha = campanhas.campanha_do_participante(db, usuario)
     if campanha is None:
@@ -68,13 +98,16 @@ def _campanha_do_participante(db: SessaoDB, usuario: Usuario) -> Campanha:
     return campanha
 
 
-def _historico_saida(avaliacao: AvaliacaoSugestao) -> AvaliacaoNoHistorico:
+def _historico_saida(avaliacao: AvaliacaoSugestao, interno: bool = True) -> AvaliacaoNoHistorico:
     saida = AvaliacaoNoHistorico.model_validate(avaliacao)
     saida.avaliador = (
         UsuarioResumo.model_validate(avaliacao.avaliador)
         if avaliacao.avaliador is not None
         else None
     )
+    if not interno:
+        # A observação interna é só da gestão; o avaliador de ideias não a vê.
+        saida.observacao_interna = None
     return saida
 
 
@@ -86,7 +119,9 @@ def _minha_saida(db: SessaoDB, sugestao: Sugestao) -> MinhaSugestao:
     return saida
 
 
-def _gestor_saida(db: SessaoDB, campanha: Campanha, sugestao: Sugestao) -> SugestaoGestor:
+def _gestor_saida(
+    db: SessaoDB, campanha: Campanha, sugestao: Sugestao, interno: bool = True
+) -> SugestaoGestor:
     estacao = db.get(Estacao, sugestao.estacao_id) if sugestao.estacao_id else None
     vigente = servico.avaliacao_vigente(db, sugestao.id)
     total = (
@@ -119,7 +154,7 @@ def _gestor_saida(db: SessaoDB, campanha: Campanha, sugestao: Sugestao) -> Suges
         nota_original=sugestao.nota_original,
         pontuacao_final=sugestao.pontuacao_final,
         avaliado_em=sugestao.avaliado_em,
-        avaliacao_vigente=_historico_saida(vigente) if vigente else None,
+        avaliacao_vigente=_historico_saida(vigente, interno) if vigente else None,
         total_avaliacoes=total,
     )
 
@@ -143,6 +178,20 @@ def prazo_das_ideias(db: SessaoDB, usuario: UsuarioParticipante) -> PrazoDasIdei
     return PrazoDasIdeias(
         sugestoes_ate=campanha.sugestoes_ate,
         encerrado=servico.prazo_encerrado(campanha),
+    )
+
+
+@participante.get("/avaliacao", response_model=AvaliacaoDoAvaliador)
+def avaliacao_do_avaliador(db: SessaoDB, usuario: UsuarioAtual) -> AvaliacaoDoAvaliador:
+    """Para o avaliador de ideias: a campanha que ele avalia e desde quando."""
+    if not usuario.avaliador_de_ideias:
+        raise SemPermissao("Sua conta não está marcada para avaliar as ideias.")
+    campanha = _campanha_do_participante(db, usuario)
+    return AvaliacaoDoAvaliador(
+        campanha_id=campanha.id,
+        campanha=campanha.nome,
+        aberta=servico.avaliacao_aberta_para_avaliadores(campanha),
+        abre_em=servico.abertura_para_avaliadores(campanha),
     )
 
 
@@ -204,7 +253,7 @@ def enviar_sugestao(
 # Gestor
 # --------------------------------------------------------------------------
 @gestao.get("/resumo", response_model=ResumoSugestoes)
-def resumo(db: SessaoDB, campanha: CampanhaGerida) -> ResumoSugestoes:
+def resumo(db: SessaoDB, campanha: CampanhaDasIdeias) -> ResumoSugestoes:
     por_status = servico.contar_por_status(db, campanha.id)
     total = sum(por_status.values())
     pendentes = por_status.get(StatusSugestao.RECEBIDA.value, 0) + por_status.get(
@@ -233,7 +282,8 @@ def resumo(db: SessaoDB, campanha: CampanhaGerida) -> ResumoSugestoes:
 @gestao.get("", response_model=list[SugestaoGestor])
 def listar(
     db: SessaoDB,
-    campanha: CampanhaGerida,
+    campanha: CampanhaDasIdeias,
+    usuario: UsuarioAtual,
     status_sugestao: Annotated[StatusSugestao | None, Query(alias="status")] = None,
     destaque: bool | None = None,
     setor_id: int | None = None,
@@ -278,17 +328,20 @@ def listar(
         )
 
     itens = db.scalars(consulta.order_by(Sugestao.enviado_em)).all()
-    return [_gestor_saida(db, campanha, item) for item in itens]
+    return [_gestor_saida(db, campanha, item, usuario.administrativo) for item in itens]
 
 
 @gestao.get("/{sugestao_id}", response_model=SugestaoDetalhe)
-def obter(sugestao_id: int, db: SessaoDB, campanha: CampanhaGerida) -> SugestaoDetalhe:
+def obter(
+    sugestao_id: int, db: SessaoDB, campanha: CampanhaDasIdeias, usuario: UsuarioAtual
+) -> SugestaoDetalhe:
+    interno = usuario.administrativo
     sugestao = servico.obter(db, campanha, sugestao_id)
-    base = _gestor_saida(db, campanha, sugestao)
+    base = _gestor_saida(db, campanha, sugestao, interno)
     return SugestaoDetalhe(
         **base.model_dump(),
         historico=[
-            _historico_saida(item) for item in servico.historico(db, sugestao.id)
+            _historico_saida(item, interno) for item in servico.historico(db, sugestao.id)
         ],
     )
 
@@ -298,20 +351,30 @@ def avaliar(
     sugestao_id: int,
     dados: AvaliacaoSugestaoEntrada,
     db: SessaoDB,
-    campanha: CampanhaGerida,
-    autor: UsuarioGestao,
+    campanha: CampanhaDasIdeias,
+    autor: UsuarioAtual,
     ip: IpCliente,
 ) -> ResultadoAvaliacaoSugestao:
     """Atribui nota à sugestão.
 
-    A decisão sobre o valor da sugestão é do gestor da qualidade: o sistema
-    não pontua sozinho nem classifica por inteligência artificial (seção 13.3).
+    A decisão sobre o valor da sugestão é de uma pessoa — gestão ou avaliador
+    de ideias: o sistema não pontua sozinho nem classifica por inteligência
+    artificial (seção 13.3). Ninguém avalia a própria ideia.
     """
     campanhas.garantir_editavel(campanha, "avaliar sugestões")
     sugestao = servico.obter(db, campanha, sugestao_id)
 
-    reavaliacao = servico.avaliacao_vigente(db, sugestao.id) is not None
+    vigente = servico.avaliacao_vigente(db, sugestao.id)
+    reavaliacao = vigente is not None
     nota_anterior = sugestao.nota_original
+
+    status_novo, destaque, observacao = dados.status, dados.destaque, dados.observacao_interna
+    if not autor.administrativo:
+        # O avaliador só dá a nota: a escolha das melhores e a observação
+        # interna continuam como a gestão deixou.
+        destaque = sugestao.destaque
+        status_novo = StatusSugestao.SELECIONADA if destaque else StatusSugestao.AVALIADA
+        observacao = vigente.observacao_interna if vigente else None
 
     efeito = servico.avaliar(
         db,
@@ -320,9 +383,9 @@ def avaliar(
         autor=autor,
         nota=Decimal(dados.nota),
         justificativa=dados.justificativa,
-        status=dados.status,
-        destaque=dados.destaque,
-        observacao_interna=dados.observacao_interna,
+        status=status_novo,
+        destaque=destaque,
+        observacao_interna=observacao,
         motivo_revisao=dados.motivo_revisao,
     )
 
@@ -406,11 +469,14 @@ def mudar_status(
 
 @gestao.get("/{sugestao_id}/historico", response_model=list[AvaliacaoNoHistorico])
 def historico(
-    sugestao_id: int, db: SessaoDB, campanha: CampanhaGerida
+    sugestao_id: int, db: SessaoDB, campanha: CampanhaDasIdeias, usuario: UsuarioAtual
 ) -> list[AvaliacaoNoHistorico]:
     """Todas as avaliações já feitas, inclusive as substituídas (seção 13.5)."""
     sugestao = servico.obter(db, campanha, sugestao_id)
-    return [_historico_saida(item) for item in servico.historico(db, sugestao.id)]
+    return [
+        _historico_saida(item, usuario.administrativo)
+        for item in servico.historico(db, sugestao.id)
+    ]
 
 
 @gestao.post("/{sugestao_id}/destaque", response_model=SugestaoGestor)

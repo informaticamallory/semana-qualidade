@@ -1,8 +1,9 @@
 """Permissões de cada perfil e a regra de quem participa da jornada.
 
-As permissões são **derivadas do perfil**: não há concessão individual. Conceder
-ou retirar permissões administrativas é trocar o perfil da conta, o que só o
-Superadmin faz. Este catálogo é a lista que a tela de administração mostra; a
+As permissões são **derivadas do perfil**. Conceder ou retirar permissões
+administrativas é trocar o perfil da conta, o que só o Superadmin faz. A única
+concessão individual é o avaliador de ideias (``PERMISSAO_AVALIAR_IDEIAS``),
+que não é administrativa. Este catálogo é a lista que a tela de administração mostra; a
 verificação de fato acontece nas dependências de ``app.api.deps``.
 """
 
@@ -40,6 +41,11 @@ PERMISSOES_POR_PERFIL: dict[PerfilUsuario, tuple[str, ...]] = {
         "CONSULTAR_RANKING",
     ),
 }
+
+# A única permissão que não vem do perfil: o Superadmin liga no participante
+# (``Usuario.avalia_ideias``). Ele continua participante e ganha só a nota da
+# Ideia que Vale; as regras ficam em ``services.sugestoes``.
+PERMISSAO_AVALIAR_IDEIAS = "AVALIAR_IDEIAS"
 
 MENSAGEM_GESTAO_NAO_PARTICIPA = (
     "Perfis de gestão acompanham a campanha, mas não participam: não respondem "

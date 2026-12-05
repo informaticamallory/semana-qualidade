@@ -944,7 +944,8 @@ def pontuacao_detalhada(
             db.get(Sugestao, lancamento.sugestao_id) if lancamento.sugestao_id else None
         )
         if sugestao is not None and lancamento.origem is OrigemPonto.SUGESTAO:
-            descricao = "Sugestão avaliada pelo gestor"
+            # Pode ter sido o avaliador de ideias, não só a gestão (3.44).
+            descricao = "Sugestão avaliada"
             original = sugestao.nota_original or Decimal("0.00")
             dias_atraso = sugestao.dias_atraso
             fator = sugestao.fator_reducao or Decimal("1.000000")

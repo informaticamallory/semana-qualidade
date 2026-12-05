@@ -25,6 +25,7 @@ import CampanhaDetalhe from '@/paginas/gestao/CampanhaDetalhe'
 import Campanhas from '@/paginas/gestao/Campanhas'
 import EditorQuestao from '@/paginas/gestao/EditorQuestao'
 import Ideias from '@/paginas/gestao/Ideias'
+import AvaliarIdeias from '@/paginas/AvaliarIdeias'
 import Gestao from '@/paginas/gestao/Gestao'
 import {
   BancoQuestoesMenu,
@@ -173,6 +174,14 @@ export default function App() {
                 element={
                   <RotaProtegida exigeParticipante>
                     <MinhasSugestoes />
+                  </RotaProtegida>
+                }
+              />
+              <Route
+                path="/avaliar-ideias"
+                element={
+                  <RotaProtegida exigeParticipante>
+                    <AvaliarIdeias />
                   </RotaProtegida>
                 }
               />

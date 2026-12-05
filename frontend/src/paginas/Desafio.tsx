@@ -61,6 +61,8 @@ export default function Desafio() {
   const naoComecou = itemJogo
     ? jogoAberto === null && !duasPartes
     : dados.partida === null && !algumaRespondida && !dados.sugestao_enviada
+  // Jeito Certo de Fazer: o card de início do jogo original, com o texto dentro.
+  const cardDoFazer = naoComecou && !itemJogo && dados.atitude === 'FAZER'
 
   function aoTerminarJogo(resultado: JogadaSaida) {
     setErro(null)
@@ -86,7 +88,7 @@ export default function Desafio() {
         </p>
         <h1 className="mt-1 text-2xl font-bold text-azul-900">{dados.nome}</h1>
 
-        {dados.mensagem_apresentacao && (
+        {dados.mensagem_apresentacao && !(cardDoFazer && dados.estado.aceita_resposta) && (
           <p className="mt-3 text-sm leading-relaxed text-slate-700">
             {dados.mensagem_apresentacao}
           </p>
@@ -111,7 +113,15 @@ export default function Desafio() {
           </div>
         )}
 
-        {naoComecou && dados.estado.aceita_resposta && (
+        {cardDoFazer && dados.estado.aceita_resposta && (
+          <InicioDoFazer
+            dados={dados}
+            carregando={comecar.isPending}
+            aoComecar={() => comecar.mutate()}
+          />
+        )}
+
+        {naoComecou && !cardDoFazer && dados.estado.aceita_resposta && (
           <div className="mt-5 rounded-2xl bg-azul-900 p-4 text-white sm:p-5">
             {itemJogo?.questao.tipo === 'CONTRA_O_RELOGIO' && (
               <div className="mb-5">
@@ -294,6 +304,72 @@ export default function Desafio() {
           </div>
         </Cartao>
       )}
+    </div>
+  )
+}
+
+/**
+ * Card de início do Jeito Certo de Fazer, como no jogo original: o desafio,
+ * as três caixas (situações, pontos por acerto, pontos possíveis), o aviso da
+ * partida única e o botão. Os números vêm das perguntas gravadas.
+ */
+function InicioDoFazer({
+  dados,
+  carregando,
+  aoComecar,
+}: {
+  dados: DesafioDoDia
+  carregando: boolean
+  aoComecar: () => void
+}) {
+  const valores = dados.itens.map((item) => Number(item.questao.pontuacao_maxima))
+  const menor = Math.min(...valores)
+  const maior = Math.max(...valores)
+  const porAcerto =
+    menor === maior
+      ? { valor: formatarPontos(menor), rotulo: 'pontos por acerto' }
+      : {
+          valor: `${formatarPontos(menor)} a ${formatarPontos(maior)}`,
+          rotulo: 'pontos por acerto, conforme a dificuldade',
+        }
+  const caixas = [
+    { valor: String(dados.itens.length), rotulo: 'situações' },
+    porAcerto,
+    { valor: formatarPontos(dados.pontuacao_maxima), rotulo: 'pontos possíveis' },
+  ]
+
+  return (
+    <div className="mt-5 rounded-2xl bg-azul-900 p-5 text-white sm:p-7">
+      <h2 className="font-titulo text-2xl font-bold leading-tight sm:text-[30px]">
+        Desafio: qual é a maneira certa?
+      </h2>
+      {dados.mensagem_apresentacao && (
+        <p className="mt-2 text-[15px] leading-relaxed text-slate-300 sm:text-base">
+          {dados.mensagem_apresentacao}
+        </p>
+      )}
+      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        {caixas.map((caixa) => (
+          <div key={caixa.rotulo} className="rounded-xl bg-white/10 px-4 py-3.5">
+            <p className="font-titulo text-[26px] font-bold leading-tight">{caixa.valor}</p>
+            <p className="text-sm text-slate-300">{caixa.rotulo}</p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 flex items-start gap-2 text-[15px] text-slate-300">
+        <Flag className="mt-0.5 h-4 w-4 shrink-0 text-laranja-400" aria-hidden />
+        Atenção: vale só a primeira partida.
+      </p>
+      <div className="mt-5">
+        <Botao
+          variante="secundario"
+          carregando={carregando}
+          onClick={aoComecar}
+          iconeEsquerda={<Play className="h-4 w-4" aria-hidden />}
+        >
+          Começar o desafio
+        </Botao>
+      </div>
     </div>
   )
 }

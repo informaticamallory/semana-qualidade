@@ -301,12 +301,14 @@ ser alterado depois na tela da campanha.
 
 ## Perfis e permissões
 
-Três perfis. O valor gravado no banco não mudou; mudou o nome exibido.
+Quatro perfis na tela, três no banco: o valor gravado não mudou, mudou o
+nome exibido, e o Avaliador de ideias é um participante com uma marcação.
 
 | Perfil (valor no banco) | Pode | Não pode |
 |---|---|---|
 | **Superadmin** (`ADMIN`) | Tudo: administrar usuários e permissões (promover, rebaixar, bloquear, desbloquear, recuperar acesso e excluir conta que nunca participou — ARQUITETURA 3.37), importar e administrar a base do RH, histórico administrativo, setores e turnos, e tudo o que o gestor faz. | Participar da jornada. |
 | **Gestor da Qualidade** (`SGQ`) | Administrar **todas** as campanhas: criar, editar, publicar, encerrar, arquivar e excluir; banco de questões; estações e calendário; liberação manual; avaliar respostas e sugestões; ajustes; indicadores, respostas, ranking e pódio. | Administrar contas (nem as de participantes), participar, pontuar, aparecer no ranking ou concorrer à premiação. |
+| **Avaliador de ideias** (`COLABORADOR` com `avalia_ideias`) | Tudo o que o participante faz e, a partir do dia seguinte ao prazo das ideias, dar nota nas ideias dos colegas. | Avaliar a própria ideia, escolher as melhores, mudar status, ver a observação interna ou qualquer outra função de gestão. |
 | **Participante** (`COLABORADOR`) | A própria jornada: responder, enviar sugestões, acumular pontos e medalhas, ranking, passaporte, perfil e senha. | Qualquer função administrativa. |
 
 **Toda conta nasce como Participante**, pelo cadastro próprio. Não existe
@@ -324,6 +326,14 @@ ranking, os indicadores, a elegibilidade e a homologação contam só
 participantes. Quem participou e depois foi promovido tem as inscrições
 desativadas — nada é apagado: os pontos ficam no ledger, sem contar, e voltam
 a contar se a pessoa for rebaixada para participante.
+
+**Avaliador de ideias.** Na tela **Usuários e Permissões** há um quarto
+perfil, **Avaliador de ideias**, entre Participante e Gestor. No banco ele é
+participante com a marcação `avalia_ideias`: continua na jornada, no ranking e
+na premiação, não tem nenhuma função de gestão e ganha só o item **Avaliar
+ideias** no menu, para dar nota na Ideia que Vale. A tela abre no dia seguinte ao prazo das ideias. Ela não
+avalia a própria ideia, não escolhe as melhores, não muda status e não vê a
+observação interna. Tudo é conferido no servidor; ARQUITETURA, 3.44.
 
 **Modo colaborador do Gestor da Qualidade.** O gestor (SGQ, não o
 Superadmin) tem no topo o botão **Modo colaborador**: ele passa a ver as telas
@@ -747,7 +757,9 @@ O colaborador pode enviar mais de uma ideia, mas **só a primeira da campanha
 é pontuável** — sem esse limite a pontuação por sugestões seria ilimitada.
 Ideia aguardando avaliação trava a homologação do ranking.
 
-Na avaliação, quem decide o valor da ideia é o gestor da qualidade. O sistema
+Na avaliação, quem decide o valor da ideia é o gestor da qualidade, ou um
+participante marcado como **avaliador de ideias** (só a nota, a partir do dia
+seguinte ao prazo, nunca na própria ideia; ver "Perfis e permissões"). O sistema
 não atribui nota automática nem classifica sugestões por inteligência
 artificial. A tela mostra os critérios orientativos do escopo, os dias de
 atraso já registrados e a prévia de quanto será creditado.
@@ -822,6 +834,7 @@ e uma completa; o sistema usa a simples, para todos.
 | Estação | Jogo | Pontos (0 a 100) |
 |---|---|---|
 | Perceber | Olhar de Qualidade: cena da Fábrica ou do Escritório, 7 erros, 8 cliques | achados ÷ 7 × 100 |
+| Fazer | Jeito Certo de Fazer: 10 situações em ordem fixa, 4 alternativas sorteadas, uma resposta por situação | fácil 5, médio 10, difícil 20 por acerto |
 | Decidir | Caminhos da Decisão: duas decisões em árvore; pistas custam Prazo, não pontos | soma das opções escolhidas |
 | Agir | Contra o Relógio: 16 cartas, a ordem certa de agir e o contador de itens afetados | 100 − itens afetados |
 | Melhorar | Por quê, por quê?: três níveis de causa e a escolha da melhoria | 20 por nível acertado de primeira + 0, 15 ou 40 |

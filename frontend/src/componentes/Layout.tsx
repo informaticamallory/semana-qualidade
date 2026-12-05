@@ -49,6 +49,14 @@ const ITENS_PESSOAIS: ItemNavegacao[] = [
   { rotulo: 'Passaporte', curto: 'Passaporte', destino: '/passaporte', Icone: BookMarked },
 ]
 
+/** Avaliador de ideias: o participante marcado pelo Superadmin ganha só esta tela. */
+const ITEM_AVALIAR_IDEIAS: ItemNavegacao = {
+  rotulo: 'Avaliar ideias',
+  curto: 'Ideias',
+  destino: '/avaliar-ideias',
+  Icone: Lightbulb,
+}
+
 /**
  * Perfis de gestão não participam: a jornada vira acompanhamento e não há
  * gamificação pessoal. O ranking continua visível, só para consulta.
@@ -194,9 +202,10 @@ export function Layout() {
   const itemTeste: ItemNavegacao[] = testeAberto
     ? [{ rotulo: 'Jogar o teste', curto: 'Teste', destino: '/jornada', Icone: FlaskConical }]
     : []
+  const itemAvaliar = !ehGestao && usuario.avalia_ideias ? [ITEM_AVALIAR_IDEIAS] : []
   const itensPessoais = ehGestao
     ? [ITENS_PESSOAIS_GESTAO[0], ...itemTeste, ...ITENS_PESSOAIS_GESTAO.slice(1)]
-    : ITENS_PESSOAIS
+    : [...ITENS_PESSOAIS, ...itemAvaliar]
 
   // No celular a barra inferior precisa caber: a gestão entra por um atalho
   // único, que abre a lista completa de áreas.
@@ -207,7 +216,7 @@ export function Layout() {
         ...ITENS_CELULAR_GESTAO.slice(1),
         { rotulo: 'Gestão', curto: 'Gestão', destino: '/gestao', Icone: Settings2 },
       ]
-    : ITENS_CELULAR
+    : [...ITENS_CELULAR, ...itemAvaliar]
 
   async function aoSair() {
     await sair()

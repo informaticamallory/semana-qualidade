@@ -99,7 +99,13 @@ def _ajustar_desafio(db: Session, estacao: Estacao, conteudo: dict[str, Any]) ->
 
 
 def _carregar_fazer(db: Session, estacao: Estacao, autor: Usuario | None) -> int:
+    """Jeito Certo de Fazer: 10 situações em ordem fixa, alternativas sorteadas.
+
+    Cada situação vale pelo nível (fácil 5, médio 10, difícil 20; total 100).
+    O nível fica em ``config["nivel"]`` para o desempate por difíceis acertadas.
+    """
     conteudo = ler("fazer")
+    pontos_por_nivel = conteudo["pontos_por_nivel"]
     for ordem, item in enumerate(conteudo["perguntas"], start=1):
         _multipla_escolha(
             db,
@@ -111,8 +117,8 @@ def _carregar_fazer(db: Session, estacao: Estacao, autor: Usuario | None) -> int
             alternativas=item["alternativas"],
             correta=item["correta"],
             explicacao=item["explicacao"],
-            pontos=10,
-            config={"embaralhar_alternativas": True},
+            pontos=pontos_por_nivel[item["nivel"]],
+            config={"embaralhar_alternativas": True, "nivel": item["nivel"]},
             feedback_correto=conteudo["feedback_correto"],
             feedback_incorreto=conteudo["feedback_incorreto"],
         )

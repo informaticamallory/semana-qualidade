@@ -19,6 +19,7 @@ from app.models.enums import PerfilUsuario
 from app.models.usuario import Usuario
 from app.schemas.comum import Mensagem, Pagina
 from app.schemas.usuario import (
+    AvaliadorIdeiasAlteracao,
     CodigoAtivacaoGerado,
     ExclusaoConta,
     PerfilAlteracao,
@@ -29,7 +30,7 @@ from app.schemas.usuario import (
 from app.services import auditoria
 from app.services import usuarios as servico
 from app.services.autenticacao import revogar_todas
-from app.services.permissoes import permissoes
+from app.services.permissoes import PERMISSAO_AVALIAR_IDEIAS, permissoes
 
 router = APIRouter(prefix="/usuarios", tags=["Usuarios"])
 
@@ -40,6 +41,9 @@ def listar(
     autor: UsuarioSuperadmin,
     busca: Annotated[str | None, Query(description="Nome ou matrícula")] = None,
     perfil: PerfilUsuario | None = None,
+    avalia_ideias: Annotated[
+        bool | None, Query(description="Com perfil COLABORADOR: avaliador de ideias ou não")
+    ] = None,
     ativo: bool | None = None,
     setor_id: int | None = None,
     turno_id: int | None = None,
@@ -55,6 +59,8 @@ def listar(
         )
     if perfil is not None:
         consulta = consulta.where(Usuario.perfil == perfil)
+    if avalia_ideias is not None:
+        consulta = consulta.where(Usuario.avalia_ideias.is_(avalia_ideias))
     if ativo is not None:
         consulta = consulta.where(Usuario.ativo.is_(ativo))
     if setor_id is not None:
@@ -139,7 +145,22 @@ def alterar_perfil(
 ) -> UsuarioDetalhe:
     """Promove ou rebaixa a conta: é assim que permissões são concedidas."""
     usuario = servico.obter_ou_404(db, usuario_id)
+    if dados.avalia_ideias and dados.perfil is not PerfilUsuario.COLABORADOR:
+        raise Conflito(
+            "Avaliador de ideias é um participante: a gestão já avalia as ideias pelo perfil."
+        )
+    avaliava = usuario.avaliador_de_ideias
     anterior = servico.alterar_perfil(db, autor=autor, usuario=usuario, perfil=dados.perfil)
+    # A marcação de avaliador é do participante: com a troca de perfil ela cai
+    # (para não voltar sozinha num rebaixamento futuro), a não ser que a
+    # gestão seja rebaixada direto para avaliador.
+    usuario.avalia_ideias = dados.avalia_ideias
+
+    def rotulo(perfil: PerfilUsuario, avalia: bool) -> str:
+        return "Avaliador de ideias" if avalia else servico.ROTULO_PERFIL[perfil]
+
+    def permissoes_de(perfil: PerfilUsuario, avalia: bool) -> list[str]:
+        return permissoes(perfil) + ([PERMISSAO_AVALIAR_IDEIAS] if avalia else [])
 
     promocao = dados.perfil is not PerfilUsuario.COLABORADOR
     acao = "USUARIO_PROMOVIDO" if promocao else "USUARIO_REBAIXADO"
@@ -150,11 +171,62 @@ def alterar_perfil(
         entidade_id=usuario.id,
         usuario_id=autor.id,
         descricao=(
-            f"{usuario.nome_completo}: {servico.ROTULO_PERFIL[anterior]} → "
-            f"{servico.ROTULO_PERFIL[dados.perfil]}."
+            f"{usuario.nome_completo}: {rotulo(anterior, avaliava)} → "
+            f"{rotulo(dados.perfil, dados.avalia_ideias)}."
         ),
-        dados_anteriores={"perfil": anterior.value, "permissoes": permissoes(anterior)},
-        dados_novos={"perfil": dados.perfil.value, "permissoes": permissoes(dados.perfil)},
+        dados_anteriores={
+            "perfil": anterior.value,
+            "avalia_ideias": avaliava,
+            "permissoes": permissoes_de(anterior, avaliava),
+        },
+        dados_novos={
+            "perfil": dados.perfil.value,
+            "avalia_ideias": dados.avalia_ideias,
+            "permissoes": permissoes_de(dados.perfil, dados.avalia_ideias),
+        },
+        ip=ip,
+    )
+    db.commit()
+    db.refresh(usuario)
+    return UsuarioDetalhe.model_validate(usuario)
+
+
+@router.put("/{usuario_id}/avaliador-ideias", response_model=UsuarioDetalhe)
+def alterar_avaliador_de_ideias(
+    usuario_id: int,
+    dados: AvaliadorIdeiasAlteracao,
+    db: SessaoDB,
+    autor: UsuarioSuperadmin,
+    ip: IpCliente,
+) -> UsuarioDetalhe:
+    """Liga ou desliga o avaliador de ideias de um participante.
+
+    Ele continua participante (jornada, ranking, premiação) e ganha só a nota
+    da Ideia que Vale. Gestão já avalia pelo perfil, por isso a marcação é só
+    para participantes.
+    """
+    usuario = servico.obter_ou_404(db, usuario_id)
+    if usuario.perfil is not PerfilUsuario.COLABORADOR:
+        raise Conflito(
+            "Só participantes recebem a marcação de avaliador de ideias: "
+            "a gestão já avalia as ideias pelo perfil."
+        )
+    if usuario.avalia_ideias == dados.ativo:
+        return UsuarioDetalhe.model_validate(usuario)
+
+    usuario.avalia_ideias = dados.ativo
+    auditoria.registrar(
+        db,
+        acao="AVALIADOR_IDEIAS_LIGADO" if dados.ativo else "AVALIADOR_IDEIAS_DESLIGADO",
+        entidade="usuarios",
+        entidade_id=usuario.id,
+        usuario_id=autor.id,
+        descricao=(
+            f"{usuario.nome_completo} "
+            + ("passa a avaliar as ideias." if dados.ativo else "deixa de avaliar as ideias.")
+        ),
+        dados_anteriores={"avalia_ideias": not dados.ativo},
+        dados_novos={"avalia_ideias": dados.ativo},
         ip=ip,
     )
     db.commit()

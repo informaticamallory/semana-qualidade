@@ -99,14 +99,19 @@ class UsuarioDetalhe(UsuarioResumo):
     ocultar_foto_ranking: bool
     ultimo_acesso_em: datetime | None = None
     criado_em: datetime
+    # Só vale para o participante (``Usuario.avaliador_de_ideias``).
+    avalia_ideias: bool = False
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def permissoes(self) -> list[str]:
         """Derivadas do perfil (ver app.services.permissoes)."""
-        from app.services.permissoes import permissoes
+        from app.services.permissoes import PERMISSAO_AVALIAR_IDEIAS, permissoes
 
-        return permissoes(self.perfil)
+        lista = permissoes(self.perfil)
+        if self.avalia_ideias and self.perfil is PerfilUsuario.COLABORADOR:
+            lista.append(PERMISSAO_AVALIAR_IDEIAS)
+        return lista
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -136,7 +141,18 @@ class ExclusaoConta(BaseModel):
 
 
 class PerfilAlteracao(BaseModel):
+    """Novo perfil. ``avalia_ideias`` só vale com ``COLABORADOR``: é o
+    "Avaliador de ideias" da tela, que no banco é participante com a marcação.
+    """
+
     perfil: PerfilUsuario
+    avalia_ideias: bool = False
+
+
+class AvaliadorIdeiasAlteracao(BaseModel):
+    """Liga ou desliga o avaliador de ideias de um participante."""
+
+    ativo: bool
 
 
 class PerfilComPermissoes(BaseModel):

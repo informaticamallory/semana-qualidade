@@ -38,6 +38,8 @@ export interface Usuario {
   permissoes: string[]
   /** Só o participante faz a jornada, pontua e aparece no ranking. */
   participa: boolean
+  /** Avaliador de ideias: participante que também dá nota na Ideia que Vale. */
+  avalia_ideias: boolean
 }
 
 export interface RespostaToken {
@@ -688,6 +690,14 @@ export interface BeneficioDisponivel {
 export interface PrazoDasIdeias {
   sugestoes_ate: string | null
   encerrado: boolean
+}
+
+/** Para o avaliador de ideias: a campanha e desde quando ele dá nota. */
+export interface AvaliacaoDoAvaliador {
+  campanha_id: number
+  campanha: string
+  aberta: boolean
+  abre_em: string
 }
 
 export interface MinhaSugestao {
