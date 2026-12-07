@@ -786,7 +786,7 @@ function ConfirmarPerfil({
   if (jaParticipa && vaiParticipar) {
     efeito =
       novo === 'AVALIADOR'
-        ? 'Continua participando: jornada, pontos, ranking e premiação seguem iguais. Ganha só a tela Avaliar ideias, que abre no dia seguinte ao prazo das ideias.'
+        ? 'Continua participando: jornada, pontos, ranking e premiação seguem iguais. Ganha só a tela Avaliar ideias, com as ideias dos colegas assim que chegam.'
         : 'Continua participando como antes e deixa de ver a tela Avaliar ideias. As notas que já deu continuam valendo.'
   } else if (vaiParticipar) {
     efeito =

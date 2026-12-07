@@ -1,9 +1,9 @@
 """Avaliador de ideias: participante que também dá nota na Ideia que Vale.
 
 Pedido do cliente (04/12/2026): a pessoa participa da jornada e do ranking e,
-sem ser gestora, avalia as ideias. Regras combinadas: só a partir do dia
-seguinte ao prazo das ideias, nunca a própria ideia, e escolher as melhores
-continua com a gestão.
+sem ser gestora, avalia as ideias. Regras combinadas: nunca a própria ideia,
+e escolher as melhores continua com a gestão. A espera até o dia seguinte ao
+prazo das ideias caiu em 07/12/2026: ele avalia assim que a ideia chega.
 """
 
 from __future__ import annotations
@@ -199,10 +199,10 @@ def test_lista_filtra_avaliadores(
 # --------------------------------------------------------------------------
 # Quando abre
 # --------------------------------------------------------------------------
-def test_antes_do_fim_do_prazo_o_avaliador_nao_le_as_ideias(
+def test_dentro_do_prazo_o_avaliador_ja_le_e_da_a_nota(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
-    """Enquanto dá para enviar ideia, ele concorre e não lê as dos colegas."""
+    """A espera até o fim do prazo caiu (07/12/2026): ele avalia assim que a ideia chega."""
     campanha, _, ideia, _ = cenario(
         client, db, criar_usuario, criar_campanha, autenticar, prazo_passou=False
     )
@@ -212,17 +212,12 @@ def test_antes_do_fim_do_prazo_o_avaliador_nao_le_as_ideias(
     lista = client.get(url(campanha), headers=cabecalho)
     avaliar = client.post(url(campanha, f"/{ideia}/avaliar"), headers=cabecalho, json=nota())
 
-    amanha = hoje_local() + timedelta(days=1)
-    assert situacao == {
-        "campanha_id": campanha.id,
-        "campanha": campanha.nome,
-        "aberta": False,
-        "abre_em": amanha.isoformat(),
-    }
-    assert lista.status_code == 403
-    assert f"abre em {amanha:%d/%m/%Y}" in lista.json()["detail"]
-    assert avaliar.status_code == 403
-    assert db.get(Sugestao, ideia).avaliado_em is None
+    assert situacao == {"campanha_id": campanha.id, "campanha": campanha.nome}
+    assert lista.status_code == 200
+    assert [item["id"] for item in lista.json()] == [ideia]
+    assert avaliar.status_code == 200, avaliar.text
+    db.expire_all()
+    assert db.get(Sugestao, ideia).avaliado_em is not None
 
 
 def test_depois_do_prazo_o_avaliador_da_a_nota(
@@ -231,12 +226,10 @@ def test_depois_do_prazo_o_avaliador_da_a_nota(
     campanha, avaliador, ideia, _ = cenario(client, db, criar_usuario, criar_campanha, autenticar)
     cabecalho = autenticar(AVALIADOR)
 
-    situacao = client.get("/api/v1/jornada/sugestoes/avaliacao", headers=cabecalho).json()
     lista = client.get(url(campanha), headers=cabecalho)
     resumo = client.get(url(campanha, "/resumo"), headers=cabecalho)
     resultado = client.post(url(campanha, f"/{ideia}/avaliar"), headers=cabecalho, json=nota())
 
-    assert situacao["aberta"] is True
     assert lista.status_code == 200
     assert [item["id"] for item in lista.json()] == [ideia]
     assert resumo.status_code == 200

@@ -30,7 +30,7 @@ export const ROTULO_PERFIL_EXIBIDO: Record<PerfilExibido, string> = {
 export const DESCRICAO_PERFIL_EXIBIDO: Record<PerfilExibido, string> = {
   ...DESCRICAO_PERFIL,
   AVALIADOR:
-    'Participante que também dá nota nas ideias (Ideia que Vale), a partir do dia seguinte ao prazo das ideias. Continua na jornada e no ranking; não escolhe as melhores, não avalia a própria ideia e não tem nenhuma função de gestão.',
+    'Participante que também dá nota nas ideias (Ideia que Vale), assim que elas chegam. Continua na jornada e no ranking; não escolhe as melhores, não avalia a própria ideia e não tem nenhuma função de gestão.',
 }
 
 export function perfilExibido(usuario: { perfil: PerfilUsuario; avalia_ideias?: boolean }): PerfilExibido {

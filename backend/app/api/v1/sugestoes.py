@@ -71,10 +71,11 @@ def campanha_das_ideias(campanha_id: int, db: SessaoDB, usuario: UsuarioAtual) -
     """Campanha cujas ideias o usuário pode ler e avaliar.
 
     A gestão, em qualquer campanha. O avaliador de ideias (participante com a
-    marcação do Superadmin) só na campanha que ele joga, e só a partir do dia
-    seguinte ao prazo das ideias: antes disso ele ainda concorre e leria as
-    ideias dos colegas. Escolher as melhores e mudar a situação continuam só
-    com a gestão (``CampanhaGerida``).
+    marcação do Superadmin) só na campanha que ele joga, desde que as ideias
+    chegam: a espera até o fim do prazo das ideias caiu a pedido do cliente
+    (07/12/2026), ciente de que ele ainda pode enviar a própria ideia depois
+    de ler as dos colegas. Escolher as melhores e mudar a situação continuam
+    só com a gestão (``CampanhaGerida``).
     """
     if usuario.administrativo:
         return campanhas.obter_para_gestao(db, campanha_id, usuario)
@@ -83,9 +84,6 @@ def campanha_das_ideias(campanha_id: int, db: SessaoDB, usuario: UsuarioAtual) -
     campanha = campanhas.campanha_do_participante(db, usuario)
     if campanha is None or campanha.id != campanha_id:
         raise SemPermissao("Você avalia apenas as ideias da campanha de que participa.")
-    if not servico.avaliacao_aberta_para_avaliadores(campanha):
-        abre = servico.abertura_para_avaliadores(campanha)
-        raise SemPermissao(f"A avaliação das ideias abre em {abre:%d/%m/%Y}.")
     return campanha
 
 
@@ -201,16 +199,11 @@ def prazo_das_ideias(db: SessaoDB, usuario: UsuarioParticipante) -> PrazoDasIdei
 
 @participante.get("/avaliacao", response_model=AvaliacaoDoAvaliador)
 def avaliacao_do_avaliador(db: SessaoDB, usuario: UsuarioAtual) -> AvaliacaoDoAvaliador:
-    """Para o avaliador de ideias: a campanha que ele avalia e desde quando."""
+    """Para o avaliador de ideias: a campanha que ele avalia."""
     if not usuario.avaliador_de_ideias:
         raise SemPermissao("Sua conta não está marcada para avaliar as ideias.")
     campanha = _campanha_do_participante(db, usuario)
-    return AvaliacaoDoAvaliador(
-        campanha_id=campanha.id,
-        campanha=campanha.nome,
-        aberta=servico.avaliacao_aberta_para_avaliadores(campanha),
-        abre_em=servico.abertura_para_avaliadores(campanha),
-    )
+    return AvaliacaoDoAvaliador(campanha_id=campanha.id, campanha=campanha.nome)
 
 
 @participante.get("", response_model=list[MinhaSugestao])

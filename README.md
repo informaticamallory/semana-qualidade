@@ -308,7 +308,7 @@ nome exibido, e o Avaliador de ideias é um participante com uma marcação.
 |---|---|---|
 | **Superadmin** (`ADMIN`) | Tudo: administrar usuários e permissões (promover, rebaixar, bloquear, desbloquear, recuperar acesso e excluir conta que nunca participou — ARQUITETURA 3.37), importar e administrar a base do RH, histórico administrativo, setores e turnos, e tudo o que o gestor faz. | Participar da jornada. |
 | **Gestor da Qualidade** (`SGQ`) | Administrar **todas** as campanhas: criar, editar, publicar, encerrar, arquivar e excluir; banco de questões; estações e calendário; liberação manual; avaliar respostas e sugestões; ajustes; indicadores, respostas, ranking e pódio. | Administrar contas (nem as de participantes), participar, pontuar, aparecer no ranking ou concorrer à premiação. |
-| **Avaliador de ideias** (`COLABORADOR` com `avalia_ideias`) | Tudo o que o participante faz e, a partir do dia seguinte ao prazo das ideias, dar nota nas ideias dos colegas. | Avaliar a própria ideia, escolher as melhores, mudar status, ver a observação interna ou qualquer outra função de gestão. |
+| **Avaliador de ideias** (`COLABORADOR` com `avalia_ideias`) | Tudo o que o participante faz e dar nota nas ideias dos colegas, assim que elas chegam. | Avaliar a própria ideia, escolher as melhores, mudar status, ver a observação interna ou qualquer outra função de gestão. |
 | **Participante** (`COLABORADOR`) | A própria jornada: responder, enviar sugestões, acumular pontos e medalhas, ranking, passaporte, perfil e senha. | Qualquer função administrativa. |
 
 **Toda conta nasce como Participante**, pelo cadastro próprio. Não existe
@@ -331,7 +331,7 @@ a contar se a pessoa for rebaixada para participante.
 perfil, **Avaliador de ideias**, entre Participante e Gestor. No banco ele é
 participante com a marcação `avalia_ideias`: continua na jornada, no ranking e
 na premiação, não tem nenhuma função de gestão e ganha só o item **Avaliar
-ideias** no menu, para dar nota na Ideia que Vale. A tela abre no dia seguinte ao prazo das ideias. Ela não
+ideias** no menu, para dar nota na Ideia que Vale. A tela mostra as ideias assim que chegam. Ela não
 avalia a própria ideia, não escolhe as melhores, não muda status e não vê a
 observação interna. Tudo é conferido no servidor; ARQUITETURA, 3.44.
 

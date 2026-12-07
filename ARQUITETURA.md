@@ -1032,11 +1032,9 @@ dá nota nas ideias, sem ser gestora.
   perfil). Fica no histórico administrativo (`AVALIADOR_IDEIAS_LIGADO` /
   `_DESLIGADO`). Qualquer troca de perfil desliga a marcação. A permissão
   aparece na ficha como `AVALIAR_IDEIAS`.
-- **Abre no dia seguinte ao prazo das ideias** (`sugestoes_ate + 1`, ou
-  `data_fim + 1` sem prazo; `services/sugestoes.abertura_para_avaliadores`).
-  Enquanto ainda dá para enviar, as ideias dos colegas ficam fechadas para ele.
-  `GET /jornada/sugestoes/avaliacao` diz à tela qual campanha, se está aberta e
-  quando abre (403 para quem não é avaliador).
+- ~~Abre no dia seguinte ao prazo das ideias.~~ **Desde 07/12/2026 abre
+  assim que as ideias chegam** (ver 3.55). `GET /jornada/sugestoes/avaliacao`
+  diz à tela qual campanha ele avalia (403 para quem não é avaliador).
 - **Mesmas rotas da gestão, com a dependência `campanha_das_ideias`:** resumo,
   lista, detalhe, histórico e avaliar aceitam a gestão como antes, e o
   avaliador só na campanha em que está inscrito e depois da abertura. Escolher
@@ -1338,6 +1336,25 @@ dele: **tudo digitado**, como na planilha, e **só a gestão** preenche e vê.
   Campanha arquivada recusa (409); encerrada aceita, porque a dinâmica pode
   ser conferida depois do fim.
 - **Testes:** `tests/test_pontuacao_tripulacoes.py`.
+
+### 3.55 Avaliador de ideias sem espera pelo prazo
+
+Pedido do cliente (07/12/2026): o avaliador de ideias vê e dá nota nas ideias
+a partir de hoje, sem esperar o dia seguinte ao prazo de envio (10/12 na
+#SDQ26). Entre "data configurável na campanha" e "tirar a trava de vez", ele
+escolheu **tirar a trava de vez**, sabendo que o avaliador ainda pode enviar a
+própria ideia depois de ler as dos colegas.
+
+- **Saíram** `abertura_para_avaliadores` e `avaliacao_aberta_para_avaliadores`
+  (`services/sugestoes`), a recusa 403 "A avaliação das ideias abre em…" de
+  `campanha_das_ideias` e os campos `aberta` / `abre_em` de
+  `GET /jornada/sugestoes/avaliacao`. A tela "A avaliação abre em…" também saiu.
+- **Continua igual:** só na campanha em que ele está inscrito, nunca a própria
+  ideia, sem escolher as melhores, sem status e sem a observação interna.
+- **A nota vale na hora**, como a da gestão: entra no ranking ao salvar (ledger
+  `SUGESTAO`), exceto ideia não pontuável, e o autor é notificado.
+- **Testes:** `test_dentro_do_prazo_o_avaliador_ja_le_e_da_a_nota` em
+  `tests/test_avaliador_ideias.py`.
 
 ---
 

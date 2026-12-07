@@ -702,12 +702,10 @@ export interface PrazoDasIdeias {
   encerrado: boolean
 }
 
-/** Para o avaliador de ideias: a campanha e desde quando ele dá nota. */
+/** Para o avaliador de ideias: a campanha que ele avalia. */
 export interface AvaliacaoDoAvaliador {
   campanha_id: number
   campanha: string
-  aberta: boolean
-  abre_em: string
 }
 
 export interface MinhaSugestao {

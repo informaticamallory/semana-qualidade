@@ -372,9 +372,11 @@ function numeroOuNulo(valor: string): number | null {
 
 function Bloco({ titulo, detalhe, children }: { titulo: string; detalhe: string; children: ReactNode }) {
   return (
-    <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4">
+    // Os blocos lado a lado têm a mesma altura (grade); o texto ocupa o que
+    // sobra e os campos ficam na base, alinhados com os do bloco vizinho.
+    <fieldset className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4">
       <legend className="px-1 text-sm font-bold text-azul-900">{titulo}</legend>
-      <p className="-mt-1 text-xs text-slate-500">{detalhe}</p>
+      <p className="flex-1 text-xs text-slate-500">{detalhe}</p>
       {children}
     </fieldset>
   )
@@ -438,9 +440,12 @@ function FormularioTripulacao({
     nome: string,
   ) {
     return (
-      <div className="grid gap-3 sm:grid-cols-3">
+      // Rótulos curtos e campos alinhados pela base: rótulo que quebra em duas
+      // linhas não empurra o campo dele para baixo dos outros. A data ganha
+      // mais espaço para o "dd/mm/aaaa" não ser cortado.
+      <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1fr)]">
         <Selecao
-          rotulo={`Postou no Feedz com #${linha.codigo}?`}
+          rotulo="Postou?"
           value={valor.postou}
           onChange={(evento) => mudar({ ...valor, postou: evento.target.value as SimNao })}
           aria-label={`${nome}: postou no Feedz?`}
@@ -450,14 +455,14 @@ function FormularioTripulacao({
           <option value="nao">Não</option>
         </Selecao>
         <Campo
-          rotulo="Data da postagem"
+          rotulo="Data"
           type="date"
           value={valor.data}
           onChange={(evento) => mudar({ ...valor, data: evento.target.value })}
           aria-label={`${nome}: data da postagem`}
         />
         <Selecao
-          rotulo="Participação ≥ 50%?"
+          rotulo="≥ 50% na foto?"
           value={valor.metade}
           onChange={(evento) => mudar({ ...valor, metade: evento.target.value as SimNao })}
           aria-label={`${nome}: a foto mostra pelo menos 50% da tripulação?`}
@@ -484,9 +489,9 @@ function FormularioTripulacao({
           titulo={`Participação na plataforma (até ${formatarPontos(parametros.peso_participacao)})`}
           detalhe={`Nº de colaboradores da lista oficial do RH e, do relatório da plataforma, as estações realizadas (somando as ${parametros.estacoes_por_colaborador} de todos; estação iniciada conta) e a soma dos pontos, para o desempate.`}
         >
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid items-end gap-3 sm:grid-cols-3">
             <Campo
-              rotulo="Nº de colaboradores"
+              rotulo="Colaboradores"
               type="number"
               min={0}
               step={1}
@@ -514,14 +519,14 @@ function FormularioTripulacao({
 
         <Bloco
           titulo={`SEGUNDOU – Diálogo + Mural (${formatarPontos(parametros.pontos_segundou)})`}
-          detalhe={`Postagem no Feedz até ${formatarData(parametros.prazo_segundou)}, com a foto mostrando pelo menos 50% da tripulação.`}
+          detalhe={`Postagem no Feedz com #${linha.codigo} até ${formatarData(parametros.prazo_segundou)}, com a foto mostrando pelo menos 50% da tripulação.`}
         >
           {atividade(segundou, setSegundou, 'SEGUNDOU')}
         </Bloco>
 
         <Bloco
           titulo={`Dinâmica da Atitude ao Resultado (${formatarPontos(parametros.pontos_dinamica)})`}
-          detalhe={`Postagem no Feedz de ${formatarData(parametros.inicio_dinamica)} a ${formatarData(parametros.prazo_dinamica)}, com a foto mostrando pelo menos 50% da tripulação.`}
+          detalhe={`Postagem no Feedz com #${linha.codigo} de ${formatarData(parametros.inicio_dinamica)} a ${formatarData(parametros.prazo_dinamica)}, com a foto mostrando pelo menos 50% da tripulação.`}
         >
           {atividade(dinamica, setDinamica, 'Dinâmica')}
         </Bloco>

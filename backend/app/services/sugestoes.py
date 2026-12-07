@@ -11,7 +11,7 @@ Dois pontos definem este módulo:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -103,21 +103,6 @@ def prazo_encerrado(campanha: Campanha, hoje: date | None = None) -> bool:
     if campanha.sugestoes_ate is None:
         return False
     return (hoje or hoje_local()) > campanha.sugestoes_ate
-
-
-def abertura_para_avaliadores(campanha: Campanha) -> date:
-    """Primeiro dia em que o avaliador de ideias pode dar nota.
-
-    O dia seguinte ao prazo das ideias: enquanto ainda dá para enviar, quem
-    avalia também concorre e não pode ler as ideias dos colegas. Sem prazo
-    definido, o dia seguinte ao fim da campanha.
-    """
-    ultimo_dia = campanha.sugestoes_ate or campanha.data_fim
-    return ultimo_dia + timedelta(days=1)
-
-
-def avaliacao_aberta_para_avaliadores(campanha: Campanha, hoje: date | None = None) -> bool:
-    return (hoje or hoje_local()) >= abertura_para_avaliadores(campanha)
 
 
 def exige_sugestao(estacao: Estacao) -> bool:

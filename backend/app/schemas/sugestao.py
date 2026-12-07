@@ -25,12 +25,14 @@ class PrazoDasIdeias(BaseModel):
 
 
 class AvaliacaoDoAvaliador(BaseModel):
-    """Para o avaliador de ideias: qual campanha e desde quando ele dá nota."""
+    """Para o avaliador de ideias: qual campanha ele avalia.
+
+    Sem data de abertura desde 07/12/2026: o cliente liberou a avaliação
+    assim que as ideias chegam (ver ARQUITETURA 3.55).
+    """
 
     campanha_id: int
     campanha: str
-    aberta: bool
-    abre_em: date
 
 
 class SugestaoEntrada(BaseModel):
