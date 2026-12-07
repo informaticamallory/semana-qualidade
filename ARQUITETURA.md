@@ -1149,6 +1149,31 @@ Junto com o 3.46 e o 3.47: o aviso de medalha apontava para `/conquistas`, que n
 existe (página de erro). Agora leva a Minha Gamificação (`/gamificacao`), e
 `/conquistas` redireciona para lá, para os avisos já gravados.
 
+### 3.48 Caminhos da Decisão: caso reescrito e card de início
+
+HTML `Caminhos_da_Decisao/index.html` (07/12/2026), aprovado na prévia local:
+
+- **Conteúdo** (`app/conteudo/sdq26/decidir.json`): "O erro que ninguém viu"
+  reescrito. A 1ª cena tem 4 pistas (2 fichas, −3 no Prazo cada); as cenas têm
+  até 4 alternativas; há uma 3ª decisão (s3, as cópias da ficha antiga no
+  posto). Pontos: 40 + 35 + 25 = 100 no melhor caminho; 18 finais possíveis
+  (100, 90, 88, 87, 83, 78, 75, 71, 64, 58, 52, 48, 46, 45, 36, 30, 15, 0).
+- **Final "Decisão de Qualidade" só com 100** (`final_exige_100`): quem chega
+  ao fim do melhor caminho sem ter registrado o erro (88) fica com "Qualidade
+  protegida, mas faltou algo", como no original.
+- **Ordem sorteada** (`embaralhar_opcoes`): o motor sorteia a ordem das
+  alternativas de cada cena ao começar a partida (semente da partida) e guarda
+  em `estado["ordens"]`. A tela manda a posição clicada; o servidor traduz para
+  a opção do conteúdo. Recarregar não muda a ordem. Partidas sem `ordens`
+  (anteriores) seguem a ordem do conteúdo.
+- **Card de início** (`InicioCaminhos`): título do caso, medidores, as três
+  caixas (Leia, Investigue, Decida) e o card "Começar" com a frase do caso,
+  mais o aviso da partida única.
+- **Migração `0018_decidir_caso_novo`:** troca o `conteudo_jogo` no lugar só
+  onde ainda é o original e ninguém começou partida nem respondeu (a partida
+  guarda índices do conteúdo); com partida, mantém e avisa no log. Troca
+  também o "Para levar para a rotina" onde ainda é o original.
+
 ---
 
 ## 4. Modelo de dados

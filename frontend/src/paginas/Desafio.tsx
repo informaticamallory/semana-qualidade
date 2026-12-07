@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link, useBlocker, useParams } from 'react-router-dom'
 import { ConfirmarSaida } from '@/componentes/ConfirmarSaida'
 import { FormularioSugestao } from '@/componentes/FormularioSugestao'
+import { InicioCaminhos } from '@/componentes/jogos/CaminhosDaDecisao'
 import { ComoJogarRelogio } from '@/componentes/jogos/ContraORelogio'
 import { useJogoDaEstacao, type Visivel } from '@/componentes/jogos/controle'
 import { JogoDaEstacao, TIPOS_DE_JOGO } from '@/componentes/jogos/JogoDaEstacao'
@@ -68,6 +69,9 @@ export default function Desafio() {
     : dados.partida === null && !algumaRespondida && !dados.sugestao_enviada
   // Jeito Certo de Fazer: o card de início do jogo original, com o texto dentro.
   const cardDoFazer = naoComecou && !itemJogo && dados.atitude === 'FAZER'
+  // Caminhos da Decisão: as caixas e o card "Começar" do jogo original.
+  const cardDoDecidir = naoComecou && itemJogo?.questao.tipo === 'CAMINHOS_DECISAO'
+  const cardProprio = (cardDoFazer || cardDoDecidir) && dados.estado.aceita_resposta
 
   function aoTerminarJogo(resultado: JogadaSaida) {
     setErro(null)
@@ -101,7 +105,7 @@ export default function Desafio() {
         </p>
         <h1 className="mt-1 text-2xl font-bold text-azul-900">{dados.nome}</h1>
 
-        {dados.mensagem_apresentacao && !(cardDoFazer && dados.estado.aceita_resposta) && (
+        {dados.mensagem_apresentacao && !cardProprio && (
           <p className="mt-3 text-sm leading-relaxed text-slate-700">
             {dados.mensagem_apresentacao}
           </p>
@@ -134,7 +138,11 @@ export default function Desafio() {
           />
         )}
 
-        {naoComecou && !cardDoFazer && dados.estado.aceita_resposta && (
+        {cardDoDecidir && dados.estado.aceita_resposta && (
+          <InicioCaminhos carregando={comecar.isPending} aoComecar={() => comecar.mutate()} />
+        )}
+
+        {naoComecou && !cardDoFazer && !cardDoDecidir && dados.estado.aceita_resposta && (
           <div className="mt-5 rounded-2xl bg-azul-900 p-4 text-white sm:p-5">
             {itemJogo?.questao.tipo === 'CONTRA_O_RELOGIO' && (
               <div className="mb-5">

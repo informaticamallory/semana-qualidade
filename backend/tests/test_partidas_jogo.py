@@ -218,14 +218,27 @@ def test_decidir_pela_api_soma_o_caminho(
     decidir = estacao(db, campanha, AtitudeEstacao.DECIDIR)
     cabecalho = autenticar("0123")
     comecar(client, decidir.id, cabecalho)
+    conteudo = ler("decidir")
 
-    primeira = jogar(client, decidir.id, cabecalho, tipo="escolher", opcao=1)
-    segunda = jogar(client, decidir.id, cabecalho, tipo="escolher", opcao=0)
+    def melhor(cena: str):
+        """Clica na posição em que a tela mostra a opção de mais pontos."""
+        db.expire_all()
+        estado = db.query(Partida).filter_by(estacao_id=decidir.id).one().estado
+        opcoes = conteudo["cenas"][cena]["opcoes"]
+        original = max(range(len(opcoes)), key=lambda i: opcoes[i]["pontos"])
+        return jogar(
+            client, decidir.id, cabecalho, tipo="escolher",
+            opcao=estado["ordens"][cena].index(original),
+        )
+
+    primeira = melhor("s1")
+    melhor("s2")
+    terceira = melhor("s3")
 
     assert primeira.json()["retorno"]["consequencia"]
-    assert segunda.json()["encerrada"] is True
-    assert Decimal(segunda.json()["pontos"]) == Decimal("100")
-    assert segunda.json()["jogo"]["final"]["titulo"] == "Decisão de Qualidade"
+    assert terceira.json()["encerrada"] is True
+    assert Decimal(terceira.json()["pontos"]) == Decimal("100")
+    assert terceira.json()["jogo"]["final"]["titulo"] == "Decisão de Qualidade"
 
 
 IDEIA = {
@@ -348,16 +361,17 @@ def test_gestao_testa_o_jogo_sem_gravar_nada(
     url = f"/api/v1/campanhas/{campanha.id}/questoes/{questao.id}/testar-jogo"
     gestao = autenticar("SGQ001")
 
+    def escolher(estado: dict, original: int) -> dict:
+        posicao = estado["ordens"][estado["cena"]].index(original)
+        acao = {"tipo": "escolher", "opcao": posicao}
+        return client.post(url, headers=gestao, json={"estado": estado, "acao": acao}).json()
+
     inicio = client.post(url, headers=gestao, json={}).json()
-    meio = client.post(
-        url, headers=gestao, json={"estado": inicio["estado"], "acao": {"tipo": "escolher", "opcao": 2}}
-    ).json()
-    fim = client.post(
-        url, headers=gestao, json={"estado": meio["estado"], "acao": {"tipo": "escolher", "opcao": 0}}
-    ).json()
+    meio = escolher(inicio["estado"], 2)  # corrigir sem identificar (15) → auditoria
+    fim = escolher(meio["estado"], 0)  # explicar com sinceridade (30)
 
     assert fim["terminou"] is True
-    assert Decimal(fim["pontos"]) == Decimal("50")
+    assert Decimal(fim["pontos"]) == Decimal("45")
     assert db.query(Partida).count() == 0
     assert db.query(Resposta).count() == 0
     assert client.post(url, headers=autenticar("0123"), json={}).status_code == 403

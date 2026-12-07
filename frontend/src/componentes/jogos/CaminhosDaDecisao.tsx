@@ -1,4 +1,4 @@
-import { ArrowRight, Search } from 'lucide-react'
+import { ArrowRight, Flag, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Botao } from '@/componentes/ui'
 import type { ControleDoJogo } from './controle'
@@ -45,7 +45,65 @@ interface Consequencia {
   terminou: boolean
 }
 
-const LETRAS = 'ABC'
+const LETRAS = 'ABCD'
+
+const COMO_JOGAR = [
+  ['1. Leia a situação', 'Ela pode acontecer na produção ou no escritório.'],
+  ['2. Investigue', 'Use suas fichas para buscar pistas antes de decidir.'],
+  ['3. Decida', 'Veja a consequência e siga o caminho até o final.'],
+] as const
+
+/**
+ * A tela antes do "Começar", como no jogo original (07/12/2026): o título do
+ * caso, os medidores, as três caixas (.how) e o card do caso (.case), que é o
+ * próprio botão. Começar já conta como estação iniciada (partida única).
+ */
+export function InicioCaminhos({
+  carregando,
+  aoComecar,
+}: {
+  carregando: boolean
+  aoComecar: () => void
+}) {
+  return (
+    <div className="mt-5">
+      <h2 className="font-titulo text-xl font-bold text-slate-900 sm:text-[26px]">
+        O erro que ninguém viu
+      </h2>
+      <p className="mt-1.5 text-[15px] text-slate-600">
+        Cada escolha muda os medidores de <b className="text-slate-900">Cliente</b>,{' '}
+        <b className="text-slate-900">Prazo</b>, <b className="text-slate-900">Custo</b> e{' '}
+        <b className="text-slate-900">Confiança</b>. Não existe atalho sem consequência.
+      </p>
+      <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+        {COMO_JOGAR.map(([titulo, texto]) => (
+          <li key={titulo} className="rounded-xl bg-slate-50 px-4 py-3.5 text-sm text-slate-600">
+            <b className="mb-0.5 block text-base text-slate-900">{titulo}</b>
+            {texto}
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        disabled={carregando}
+        onClick={aoComecar}
+        className="mt-4 block w-full max-w-[460px] rounded-2xl border-2 border-azul-900 bg-azul-900 px-5 py-[18px] text-left text-white transition-colors hover:border-amarelo-400 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-amarelo-400 disabled:cursor-wait disabled:opacity-80"
+      >
+        <b className="mb-1.5 block font-titulo text-[22px] leading-tight text-amarelo-400">
+          {carregando ? 'Começando…' : 'Começar'}
+        </b>
+        <span className="text-sm text-slate-300">
+          Você descobre um erro seu que já seguiu adiante. Contar ou deixar quieto?
+        </span>
+      </button>
+      <p className="mt-4 flex items-start gap-2 text-sm text-slate-600">
+        <Flag className="mt-0.5 h-4 w-4 shrink-0 text-laranja-500" aria-hidden />
+        Vale só a primeira partida. Ao começar, a estação já conta para os brindes do dia; se a
+        página fechar, você volta de onde parou.
+      </p>
+    </div>
+  )
+}
 
 /** As faixas do jogo original: verde a partir de 65, amarelo a partir de 40. */
 function corDoMedidor(valor: number): string {
@@ -55,7 +113,8 @@ function corDoMedidor(valor: number): string {
 }
 
 /**
- * Decidir · Caminhos da Decisão: duas decisões em árvore.
+ * Decidir · Caminhos da Decisão: até três decisões em árvore. A ordem das
+ * alternativas vem sorteada do servidor; a tela manda a posição clicada.
  *
  * A pontuação de cada opção só aparece no fim; durante o jogo, a tela mostra
  * os medidores e a consequência de cada escolha, como no jogo original.

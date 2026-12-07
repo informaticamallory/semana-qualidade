@@ -1,19 +1,26 @@
-"""Decidir · Caminhos da Decisão: duas decisões em árvore.
+"""Decidir · Caminhos da Decisão: decisões em árvore.
 
-Regras do jogo aprovado (pacote SDQ26, 3_Decidir_Caminhos_da_Decisao):
+Regras do jogo aprovado (Caminhos_da_Decisao/index.html, 07/12/2026):
 
-* a 2ª decisão depende da 1ª (cenas s1 → s2, sq ou sh); são 7 caminhos;
-* cada opção soma pontos fixos (0, 10, 20, 30 ou 50): total de 0 a 100;
+* cada decisão leva à próxima cena ou a um final (s1 → s2, sq ou sh;
+  s2 → s3 ou final); até 3 decisões;
+* cada opção soma pontos fixos; o melhor caminho dá 40 + 35 + 25 = 100;
+* ``final_exige_100``: o final "best" só vale com 100 pontos; abaixo disso
+  vira "mid" (no original: ``if(e==='best'&&score<100)e='mid'``);
 * os medidores Cliente, Prazo, Custo e Confiança começam em 60 e ficam entre
   0 e 100; são só visuais;
-* na 1ª cena há 3 pistas e 2 fichas; cada pista tira 3 do Prazo e não tira
-  pontos.
+* na 1ª cena há 4 pistas e 2 fichas; cada pista tira 3 do Prazo e não tira
+  pontos;
+* ``embaralhar_opcoes``: a ordem das alternativas é sorteada em cada cena,
+  fixa na partida (recarregar a página não muda a ordem). A tela manda a
+  posição mostrada; o servidor traduz para a opção do conteúdo.
 
 Os pontos e os efeitos de cada opção só aparecem depois da escolha.
 """
 
 from __future__ import annotations
 
+import random
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -33,6 +40,25 @@ def _aplicar(estado: dict, efeito: dict[str, int]) -> None:
         estado["medidores"][codigo] = _limitar(estado["medidores"][codigo] + delta)
 
 
+def _ordens(conteudo: dict[str, Any], semente: str) -> dict[str, list[int]]:
+    """A ordem mostrada das opções de cada cena, sorteada uma vez por partida."""
+    ordens = {}
+    for codigo, cena in conteudo["cenas"].items():
+        indices = list(range(len(cena["opcoes"])))
+        if conteudo.get("embaralhar_opcoes"):
+            random.Random(f"{semente}:{codigo}").shuffle(indices)
+        ordens[codigo] = indices
+    return ordens
+
+
+def _ordem(estado: dict, conteudo: dict[str, Any]) -> list[int]:
+    # Partidas começadas antes do sorteio não têm ``ordens``: ordem do conteúdo.
+    ordens = estado.get("ordens") or {}
+    return ordens.get(estado["cena"]) or list(
+        range(len(conteudo["cenas"][estado["cena"]]["opcoes"]))
+    )
+
+
 class _Caminhos:
     def iniciar(self, conteudo: dict[str, Any], semente: str, agora: datetime) -> dict:
         return {
@@ -44,6 +70,7 @@ class _Caminhos:
             "medidores": {
                 item["codigo"]: conteudo["medidor_inicial"] for item in conteudo["medidores"]
             },
+            "ordens": _ordens(conteudo, semente),
             "ultima": None,
             "final": None,
         }
@@ -67,21 +94,27 @@ class _Caminhos:
             return {"resultado": "pista", "pista": pistas[indice], "efeito": conteudo["custo_pista"]}
 
         exigir(tipo == ESCOLHER, "Jogada inválida.")
-        indice = inteiro(acao, "opcao")
-        exigir(0 <= indice < len(cena["opcoes"]), "Opção inexistente.")
+        posicao = inteiro(acao, "opcao")
+        ordem = _ordem(estado, conteudo)
+        exigir(0 <= posicao < len(ordem), "Opção inexistente.")
+        indice = ordem[posicao]
         opcao = cena["opcoes"][indice]
 
         _aplicar(estado, opcao["efeito"])
         estado["pontos"] += opcao["pontos"]
         estado["caminho"].append({"cena": estado["cena"], "opcao": indice})
         estado["ultima"] = {
-            "opcao": indice,
+            "opcao": posicao,
             "texto": opcao["texto"],
             "consequencia": opcao["consequencia"],
             "efeito": opcao["efeito"],
         }
         if "final" in opcao:
-            estado["final"] = opcao["final"]
+            final = opcao["final"]
+            rebaixar = (conteudo.get("final_exige_100") or {}).get(final)
+            if rebaixar and estado["pontos"] < 100:
+                final = rebaixar
+            estado["final"] = final
         else:
             estado["cena"] = opcao["proxima"]
             # As pistas são da cena; as fichas valem para a partida inteira.
@@ -126,7 +159,10 @@ class _Caminhos:
                 "texto": cena["texto"],
                 "contexto": cena.get("contexto"),
                 "pergunta": cena["pergunta"],
-                "opcoes": [{"texto": opcao["texto"]} for opcao in cena["opcoes"]],
+                "opcoes": [
+                    {"texto": cena["opcoes"][indice]["texto"]}
+                    for indice in _ordem(estado, conteudo)
+                ],
                 "pistas": [
                     {
                         "titulo": pista["titulo"],

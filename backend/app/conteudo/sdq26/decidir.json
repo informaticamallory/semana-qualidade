@@ -1,14 +1,16 @@
 {
-  "origem": "Pacote SDQ26, 03_Estacoes/3_Decidir_Caminhos_da_Decisao/index.html (CASES.erro, ENDS, MK)",
+  "origem": "Caminhos_da_Decisao/index.html (07/12/2026): CASES.erro, ENDS, MK",
   "atitude": "DECIDIR",
   "titulo": "O erro que ninguém viu",
   "teaser": "Você descobre um erro seu que já seguiu adiante. Contar ou deixar quieto?",
   "mensagem_apresentacao": "Cada escolha muda os medidores de Cliente, Prazo, Custo e Confiança. Não existe atalho sem consequência. Leia a situação, use suas fichas para buscar pistas e decida.",
-  "feedback_educativo": "Erros acontecem com todos. O que define a Qualidade é a decisão depois do erro: comunicar cedo, tratar a causa e registrar. Esconder transforma um pequeno erro em um grande problema.",
+  "feedback_educativo": "Erros acontecem com todos. O que faz a diferença é a decisão depois do erro: corrigir de forma rastreável, avisar quem foi afetado, registrar e tratar a causa. Esconder transforma um erro pequeno em um problema grande.",
   "inicio": "s1",
   "fichas": 2,
   "custo_pista": {"pr": -3},
   "medidor_inicial": 60,
+  "embaralhar_opcoes": true,
+  "final_exige_100": {"best": "mid"},
   "medidores": [
     {"codigo": "cl", "nome": "Cliente"},
     {"codigo": "pr", "nome": "Prazo"},
@@ -17,46 +19,60 @@
   ],
   "cenas": {
     "s1": {
-      "texto": "Revisando suas tarefas, você percebe que um trabalho seu, entregue na semana passada, tinha um erro. Ninguém percebeu ainda.",
-      "contexto": "Pode ser uma medida registrada errada, um valor digitado errado numa planilha ou uma etapa esquecida.",
+      "texto": "Revisando suas tarefas, você percebe que um trabalho seu, feito na semana passada, tinha um erro. Ninguém percebeu ainda.",
+      "contexto": "Pode ser uma medida anotada errada na ficha da linha, uma etapa esquecida na montagem ou um valor digitado errado numa planilha.",
       "pistas": [
-        {"titulo": "Verificar o impacto", "texto": "A informação errada já foi usada por outra área para tomar decisões."},
-        {"titulo": "Consultar o procedimento", "texto": "Não conformidades devem ser comunicadas e registradas, mesmo as pequenas."},
-        {"titulo": "Ver se já aconteceu antes", "texto": "O mesmo tipo de erro aconteceu duas vezes este ano, com pessoas diferentes."}
+        {"titulo": "Ver o impacto", "texto": "Outra área já usou essa informação para tomar uma decisão."},
+        {"titulo": "Consultar o procedimento", "texto": "Quem encontra o erro pode corrigir, desde que a alteração fique identificada (o que mudou, quando e por quem) e o erro seja registrado."},
+        {"titulo": "Ver se já aconteceu antes", "texto": "O mesmo erro já aconteceu duas vezes este ano, com pessoas diferentes, de áreas diferentes, usando a mesma ficha de registro."},
+        {"titulo": "Perguntar a um colega", "texto": "Ele acha que não vale a pena mexer nisso agora, porque o fechamento do mês vai acertar os números."}
       ],
       "pergunta": "O que você faz?",
       "opcoes": [
-        {"texto": "Ficar quieto: ninguém percebeu, e corrigir agora pode me expor.", "pontos": 0, "efeito": {"cl": -15, "cu": -10, "cf": -15}, "consequencia": "Duas semanas depois, outra área toma uma decisão com base na informação errada, e o problema chega ao cliente.", "proxima": "sq"},
-        {"texto": "Comunicar o líder, avaliar o impacto e corrigir.", "pontos": 50, "efeito": {"pr": -5, "cu": -5, "cf": 15}, "consequencia": "O líder agradece por você ter avisado cedo. O impacto foi avaliado e a informação corrigida antes de causar dano.", "proxima": "s2"},
-        {"texto": "Corrigir o registro escondido, sem contar a ninguém.", "pontos": 20, "efeito": {"cl": -5, "cf": -15}, "consequencia": "O registro ficou certo, mas quem já tinha usado a informação errada continua sem saber.", "proxima": "sh"}
+        {"texto": "Registrar o erro e esperar o fechamento do mês para corrigir tudo de uma vez, sem retrabalho.", "pontos": 0, "efeito": {"cl": -15, "cu": -10, "cf": -15}, "consequencia": "Enquanto o fechamento não chegava, outra área tomou uma decisão com base na informação errada, e o problema chegou ao cliente.", "proxima": "sq"},
+        {"texto": "Corrigir identificando a alteração, avisar a área que usou a informação e registrar o erro.", "pontos": 40, "efeito": {"pr": -5, "cu": -5, "cf": 15}, "consequencia": "A outra área ajustou a decisão a tempo, a correção ficou rastreável e o erro ficou registrado. Agora dá para olhar a causa.", "proxima": "s2"},
+        {"texto": "Corrigir o valor direto no arquivo, registrar o erro e seguir o trabalho.", "pontos": 15, "efeito": {"cl": -5, "cf": -15}, "consequencia": "O erro foi registrado, mas a correção ficou sem identificação. E quem já tinha usado a informação errada continua sem saber.", "proxima": "sh"},
+        {"texto": "Corrigir identificando a alteração e avisar a área que usou a informação, que já vai ajustar a decisão.", "pontos": 28, "efeito": {"pr": -5, "cf": 5}, "consequencia": "A outra área ajustou a decisão a tempo. Mas o erro não foi registrado: ninguém vai saber que ele aconteceu, nem perceber se ele se repetir.", "proxima": "s2"}
       ]
     },
     "s2": {
-      "texto": "O líder pergunta: “E como evitamos que isso aconteça de novo?”",
-      "contexto": "O erro foi corrigido. Agora é hora de pensar na causa.",
-      "pergunta": "Qual é a sua proposta?",
+      "texto": "Depois da correção, vem a pergunta: “Como fazer para esse erro não acontecer de novo?”",
+      "contexto": "Lembre-se do que você descobriu ao investigar.",
+      "pergunta": "O que você propõe?",
       "opcoes": [
-        {"texto": "Registrar uma ação corretiva e investigar por que o erro aconteceu (por exemplo, um formulário confuso).", "pontos": 50, "efeito": {"cl": 10, "cu": 5, "cf": 15}, "consequencia": "A investigação mostrou que o formulário induzia ao erro. Ele foi revisado e o problema não se repetiu com ninguém.", "final": "best"},
-        {"texto": "Prometer prestar mais atenção da próxima vez.", "pontos": 30, "efeito": {"cf": 5}, "consequencia": "Você ficou mais atento, mas a causa continuou lá. Um mês depois, outro colega cometeu o mesmo erro.", "final": "mid"},
-        {"texto": "Melhor não registrar, para não pegar mal no indicador.", "pontos": 10, "efeito": {"cl": -5, "cf": -10}, "consequencia": "O indicador ficou bonito, mas não mostrava a realidade. A causa nunca foi tratada.", "final": "shift"}
+        {"texto": "Abrir uma ação corretiva para investigar o que, na ficha ou no processo, leva ao erro.", "pontos": 35, "efeito": {"cl": 10, "cu": 5, "cf": 15}, "consequencia": "A investigação mostrou que um campo da ficha é confuso e leva ao erro, em qualquer área que a use. A ficha foi corrigida.", "proxima": "s3"},
+        {"texto": "Abrir uma ação corretiva para retreinar todas as pessoas que preenchem a ficha.", "pontos": 24, "efeito": {"cu": -5, "cf": 5}, "consequencia": "O treinamento foi feito com todos, mas a ficha continuou confusa. Com o tempo, o mesmo erro voltou a aparecer, em outra área.", "final": "mid"},
+        {"texto": "Abrir uma ação corretiva para incluir uma conferência, feita por outra pessoa, antes de cada entrega.", "pontos": 18, "efeito": {"pr": -10, "cu": -10, "cf": 5}, "consequencia": "A conferência pegou alguns erros, mas toma tempo toda semana e não acaba com o que causa o erro. Ele continua acontecendo; só é barrado depois.", "final": "mid"},
+        {"texto": "Abrir uma ação corretiva para colar, ao lado da ficha, um aviso reforçando a atenção no preenchimento.", "pontos": 8, "efeito": {"cf": 5}, "consequencia": "O aviso chamou a atenção nas primeiras semanas, mas logo virou parte da paisagem. O campo confuso continuou lá, e o erro voltou.", "final": "mid"}
+      ]
+    },
+    "s3": {
+      "texto": "A ficha nova, corrigida, chegou. Mas no seu posto de trabalho ainda tem várias cópias da ficha antiga impressas.",
+      "contexto": "A ficha antiga é justamente a que causava o erro.",
+      "pergunta": "O que você faz?",
+      "opcoes": [
+        {"texto": "Recolher as cópias antigas, avisar os colegas que também usam a ficha e passar a usar só a nova.", "pontos": 25, "efeito": {"cl": 10, "cf": 10}, "consequencia": "Ninguém mais usou a ficha antiga por engano. Meses depois, o erro não tinha voltado a acontecer.", "final": "best"},
+        {"texto": "Passar a usar a ficha nova e deixar as antigas separadas na gaveta, com um aviso de “não usar”.", "pontos": 15, "efeito": {"cf": -5}, "consequencia": "Num dia corrido, um colega pegou uma ficha da gaveta sem ver o aviso, e o erro voltou.", "final": "mid"},
+        {"texto": "Recolher as cópias antigas do seu posto e passar a usar só a nova.", "pontos": 12, "efeito": {"cf": 5}, "consequencia": "No seu posto deu certo, mas os colegas não souberam da ficha nova, e outros postos continuaram usando a velha.", "final": "mid"},
+        {"texto": "Usar as cópias antigas até acabarem, corrigindo à mão o campo confuso, para não desperdiçar.", "pontos": 8, "efeito": {"cf": -5}, "consequencia": "Nem todo mundo corrigiu o campo à mão. Durante semanas a ficha confusa continuou em uso, e o erro aconteceu de novo.", "final": "mid"}
       ]
     },
     "sq": {
-      "texto": "O problema chegou ao cliente e a equipe tenta entender a origem.",
+      "texto": "O problema chegou ao cliente, e a equipe tenta descobrir de onde ele veio.",
       "contexto": "Você sabe de onde veio a informação errada.",
-      "pergunta": "Como você age?",
+      "pergunta": "O que você faz?",
       "opcoes": [
-        {"texto": "Assumir, explicar o que aconteceu e ajudar a tratar.", "pontos": 30, "efeito": {"cl": 5, "cu": -10, "cf": 10}, "consequencia": "Com a origem identificada, a correção foi rápida e o cliente recebeu uma resposta clara.", "final": "recover"},
-        {"texto": "Continuar em silêncio.", "pontos": 0, "efeito": {"cl": -20, "cu": -20, "cf": -30}, "consequencia": "Sem saber a origem, a equipe gastou dias investigando, e o cliente esperou.", "final": "worst"}
+        {"texto": "Assumir, contar o que aconteceu e ajudar a resolver.", "pontos": 30, "efeito": {"cl": 5, "cu": -10, "cf": 10}, "consequencia": "Sabendo a origem, a correção foi rápida e o cliente recebeu uma resposta clara.", "final": "recover"},
+        {"texto": "Esperar a equipe terminar de investigar, para ter certeza de que o erro foi mesmo seu.", "pontos": 0, "efeito": {"cl": -20, "cu": -20, "cf": -30}, "consequencia": "Sem saber a origem, a equipe gastou dias investigando, e o cliente esperou.", "final": "worst"}
       ]
     },
     "sh": {
-      "texto": "Na auditoria interna, o auditor percebe a alteração no registro sem justificativa e pergunta o motivo.",
-      "contexto": "Registros alterados sem identificação são uma não conformidade.",
-      "pergunta": "Como você responde?",
+      "texto": "Na auditoria interna, o auditor percebe que o registro foi alterado sem identificação e pergunta o motivo.",
+      "contexto": "Registro alterado sem identificação é considerado um problema na auditoria.",
+      "pergunta": "O que você responde?",
       "opcoes": [
-        {"texto": "Explicar com transparência e registrar a correção da forma correta.", "pontos": 30, "efeito": {"cu": -5, "cf": 5}, "consequencia": "O auditor registrou uma oportunidade de melhoria e a correção foi formalizada. Transparência sempre conta a favor.", "final": "recover"},
-        {"texto": "Dizer que não sabe quem alterou.", "pontos": 0, "efeito": {"cl": -10, "cu": -10, "cf": -30}, "consequencia": "O registro perdeu a credibilidade e virou uma não conformidade na auditoria.", "final": "worst"}
+        {"texto": "Explicar com sinceridade e completar a identificação da correção do jeito certo.", "pontos": 30, "efeito": {"cu": -5, "cf": 5}, "consequencia": "O auditor anotou uma oportunidade de melhoria e a correção foi identificada. Ser transparente sempre conta a favor.", "final": "recover"},
+        {"texto": "Mostrar que o erro foi registrado e dizer que a alteração foi só um ajuste de digitação.", "pontos": 0, "efeito": {"cl": -10, "cu": -10, "cf": -30}, "consequencia": "O auditor pediu a evidência do ajuste e ela não existia. O registro perdeu a confiança e virou um problema na auditoria.", "final": "worst"}
       ]
     }
   },

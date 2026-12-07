@@ -208,36 +208,91 @@ def test_perceber_clique_fora_da_cena_e_recusado() -> None:
 # --------------------------------------------------------------------------
 # Decidir · Caminhos da Decisão
 # --------------------------------------------------------------------------
+def escolher_original(conteudo: dict, estado: dict, original: int) -> dict:
+    """Escolhe pela opção do conteúdo: acha a posição em que a tela a mostra."""
+    posicao = estado["ordens"][estado["cena"]].index(original)
+    return caminhos.MOTOR.jogar(conteudo, estado, {"tipo": "escolher", "opcao": posicao}, AGORA)
+
+
 @pytest.mark.parametrize(
-    ("primeira", "segunda", "pontos", "final"),
+    ("escolhas", "pontos", "final"),
     [
-        (0, 0, 30, "recover"),
-        (0, 1, 0, "worst"),
-        (1, 0, 100, "best"),
-        (1, 1, 80, "mid"),
-        (1, 2, 60, "shift"),
-        (2, 0, 50, "recover"),
-        (2, 1, 20, "worst"),
+        # Os 18 finais do HTML de 07/12/2026 (comentário "Finais possíveis").
+        ([1, 0, 0], 100, "best"),
+        ([1, 0, 1], 90, "mid"),
+        ([3, 0, 0], 88, "mid"),  # caminho do "best", mas sem 100: vira "mid"
+        ([1, 0, 2], 87, "mid"),
+        ([1, 0, 3], 83, "mid"),
+        ([3, 0, 1], 78, "mid"),
+        ([3, 0, 2], 75, "mid"),
+        ([3, 0, 3], 71, "mid"),
+        ([1, 1], 64, "mid"),
+        ([1, 2], 58, "mid"),
+        ([3, 1], 52, "mid"),
+        ([1, 3], 48, "mid"),
+        ([3, 2], 46, "mid"),
+        ([2, 0], 45, "recover"),
+        ([3, 3], 36, "mid"),
+        ([0, 0], 30, "recover"),
+        ([2, 1], 15, "worst"),
+        ([0, 1], 0, "worst"),
     ],
 )
-def test_decidir_os_sete_caminhos(primeira, segunda, pontos, final) -> None:
+def test_decidir_os_dezoito_finais(escolhas, pontos, final) -> None:
     conteudo = ler("decidir")
     estado = caminhos.MOTOR.iniciar(conteudo, "s", AGORA)
 
-    caminhos.MOTOR.jogar(conteudo, estado, {"tipo": "escolher", "opcao": primeira}, AGORA)
-    caminhos.MOTOR.jogar(conteudo, estado, {"tipo": "escolher", "opcao": segunda}, AGORA)
+    for original in escolhas:
+        assert not caminhos.MOTOR.terminou(estado)
+        escolher_original(conteudo, estado, original)
 
     assert caminhos.MOTOR.terminou(estado)
     assert caminhos.MOTOR.pontos(conteudo, estado, AGORA, abandonada=False) == Decimal(pontos)
     assert estado["final"] == final
+    detalhe = caminhos.MOTOR.detalhe(conteudo, estado)
+    assert [passo["opcao"] for passo in detalhe["caminho"]] == escolhas
+
+
+def test_decidir_ordem_sorteada_fixa_na_partida() -> None:
+    conteudo = ler("decidir")
+    estado = caminhos.MOTOR.iniciar(conteudo, "semente-a", AGORA)
+    ordem = estado["ordens"]["s1"]
+    textos = [o["texto"] for o in conteudo["cenas"]["s1"]["opcoes"]]
+
+    tela = caminhos.MOTOR.visivel(conteudo, estado, AGORA)
+    assert [o["texto"] for o in tela["cena"]["opcoes"]] == [textos[i] for i in ordem]
+    # A mesma semente dá a mesma ordem (recarregar não muda nada).
+    assert caminhos.MOTOR.iniciar(conteudo, "semente-a", AGORA)["ordens"] == estado["ordens"]
+    # Sementes diferentes sorteiam ordens diferentes em alguma partida.
+    assert any(
+        caminhos.MOTOR.iniciar(conteudo, f"outra-{n}", AGORA)["ordens"]["s1"] != ordem
+        for n in range(10)
+    )
+
+    # A posição clicada vale a opção que estava naquela posição.
+    retorno = caminhos.MOTOR.jogar(conteudo, estado, {"tipo": "escolher", "opcao": 0}, AGORA)
+    assert retorno["texto"] == textos[ordem[0]]
+    assert retorno["opcao"] == 0
+
+
+def test_decidir_partida_antiga_sem_sorteio_usa_a_ordem_do_conteudo() -> None:
+    conteudo = ler("decidir")
+    estado = caminhos.MOTOR.iniciar(conteudo, "s", AGORA)
+    del estado["ordens"]
+
+    retorno = caminhos.MOTOR.jogar(conteudo, estado, {"tipo": "escolher", "opcao": 1}, AGORA)
+
+    assert retorno["texto"] == conteudo["cenas"]["s1"]["opcoes"][1]["texto"]
+    assert estado["cena"] == "s2"
 
 
 def test_decidir_pistas_custam_prazo_e_acabam() -> None:
     conteudo = ler("decidir")
     estado = caminhos.MOTOR.iniciar(conteudo, "s", AGORA)
+    assert len(conteudo["cenas"]["s1"]["pistas"]) == 4
 
     caminhos.MOTOR.jogar(conteudo, estado, {"tipo": "pista", "indice": 0}, AGORA)
-    caminhos.MOTOR.jogar(conteudo, estado, {"tipo": "pista", "indice": 2}, AGORA)
+    caminhos.MOTOR.jogar(conteudo, estado, {"tipo": "pista", "indice": 3}, AGORA)
 
     assert estado["medidores"]["pr"] == 54
     assert estado["fichas"] == 0
