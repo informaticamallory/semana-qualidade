@@ -1,11 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Lightbulb, Search, Star } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChevronLeft, ChevronRight, Lightbulb, RotateCcw, Search, Star } from 'lucide-react'
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Modal } from '@/componentes/Modal'
 import { ComCampanhaEmFoco } from '@/componentes/SeletorCampanha'
 import { Alerta, Botao, Campo, Carregando, Cartao, Selecao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
 import { formatarDataHora, formatarPontos } from '@/lib/formato'
 import { ROTULO_TIPO_QUESTAO } from '@/lib/rotulos'
 import { TIPOS_DE_JOGO } from '@/componentes/jogos/JogoDaEstacao'
@@ -19,6 +20,7 @@ import type {
   RespostaRecebida,
   SituacaoJornada,
   SugestaoGestor,
+  TentativaNaEstacao,
 } from '@/lib/tipos'
 
 const TAMANHO = 25
@@ -322,7 +324,12 @@ function PorPessoa({ campanhaId }: { campanhaId: number }) {
           aoFechar={() => setAberta(null)}
           largura="lg"
         >
-          <JornadaDaPessoa campanhaId={campanhaId} pessoa={aberta} />
+          {/* Da lista recarregada: depois de recomeçar uma estação, pontos e
+              situação mudam com a ficha ainda aberta. */}
+          <JornadaDaPessoa
+            campanhaId={campanhaId}
+            pessoa={lista.find((item) => item.usuario_id === aberta.usuario_id) ?? aberta}
+          />
         </Modal>
       )}
     </>
@@ -359,6 +366,19 @@ function JornadaDaPessoa({
         })
       ).data,
   })
+  // Só o Superadmin vê as partidas e pode recomeçar (o servidor confere).
+  const { ehAdmin } = useAuth()
+  const [aviso, setAviso] = useState<string | null>(null)
+  const tentativas = useQuery({
+    enabled: ehAdmin,
+    queryKey: ['campanha', campanhaId, 'tentativas', pessoa.usuario_id],
+    queryFn: async () =>
+      (
+        await api.get<TentativaNaEstacao[]>(
+          `/api/v1/campanhas/${campanhaId}/participantes/${pessoa.usuario_id}/estacoes`,
+        )
+      ).data,
+  })
 
   if (respostas.isPending || estacoes.isPending) return <Carregando texto="Carregando a jornada…" />
   if (respostas.isError) return <Alerta tipo="erro">{mensagemDeErro(respostas.error)}</Alerta>
@@ -369,6 +389,7 @@ function JornadaDaPessoa({
     itens: respostas.data.itens
       .filter((item) => item.estacao === estacao.nome)
       .sort((a, b) => a.enviado_em.localeCompare(b.enviado_em)),
+    tentativa: tentativas.data?.find((item) => item.estacao_id === estacao.id),
   }))
 
   return (
@@ -383,13 +404,29 @@ function JornadaDaPessoa({
         <span className="font-bold text-azul-900">{formatarPontos(pessoa.pontos)} pontos</span>
       </div>
 
-      {porEstacao.map(({ estacao, itens }) => (
+      {aviso && <Alerta tipo="sucesso">{aviso}</Alerta>}
+
+      {porEstacao.map(({ estacao, itens, tentativa }) => (
         <section key={estacao.id}>
-          <h3 className="text-sm font-bold text-azul-900">
-            {estacao.ordem}. {estacao.nome}
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-azul-900">
+              {estacao.ordem}. {estacao.nome}
+            </h3>
+            {tentativa && (tentativa.pode_recomecar || tentativa.iniciada_em) && (
+              <RecomecarEstacao
+                campanhaId={campanhaId}
+                pessoa={pessoa}
+                tentativa={tentativa}
+                aoRecomecar={setAviso}
+              />
+            )}
+          </div>
           {itens.length === 0 ? (
-            <p className="mt-1 text-sm text-slate-400">Ainda não respondeu.</p>
+            <p className="mt-1 text-sm text-slate-400">
+              {tentativa?.iniciada_em
+                ? `Começou em ${formatarDataHora(tentativa.iniciada_em)} e não respondeu.`
+                : 'Ainda não respondeu.'}
+            </p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {itens.map((resposta) => (
@@ -439,6 +476,119 @@ function JornadaDaPessoa({
         )}
       </section>
     </div>
+  )
+}
+
+/**
+ * Recomeçar a estação de uma pessoa — só o Superadmin. É a saída para quem
+ * clicou sem querer e perdeu a partida única. Pede motivo e explica o efeito
+ * antes; a tentativa anterior fica no Histórico Administrativo.
+ */
+function RecomecarEstacao({
+  campanhaId,
+  pessoa,
+  tentativa,
+  aoRecomecar,
+}: {
+  campanhaId: number
+  pessoa: LinhaParticipacao
+  tentativa: TentativaNaEstacao
+  aoRecomecar: (mensagem: string) => void
+}) {
+  const clienteQuery = useQueryClient()
+  const [aberto, setAberto] = useState(false)
+  const [motivo, setMotivo] = useState('')
+  const idMotivo = useId()
+
+  const recomecar = useMutation({
+    mutationFn: async () =>
+      (
+        await api.post<{ mensagem: string }>(
+          `/api/v1/campanhas/${campanhaId}/participantes/${pessoa.usuario_id}/estacoes/${tentativa.estacao_id}/recomecar`,
+          { motivo: motivo.trim() },
+        )
+      ).data,
+    onSuccess: (dados) => {
+      setAberto(false)
+      setMotivo('')
+      aoRecomecar(dados.mensagem)
+      // Respostas, participação, pontos e a própria lista de partidas.
+      void clienteQuery.invalidateQueries({ queryKey: ['campanha', campanhaId] })
+    },
+  })
+
+  const motivoValido = motivo.trim().length >= 5
+  const pontos = Number(tentativa.pontos)
+
+  return (
+    <>
+      <Botao
+        type="button"
+        variante="contorno"
+        className="!min-h-9 !px-3 text-xs"
+        iconeEsquerda={<RotateCcw className="h-3.5 w-3.5" aria-hidden />}
+        disabled={!tentativa.pode_recomecar || aberto}
+        title={tentativa.bloqueio ?? 'Apagar esta partida para a pessoa jogar de novo'}
+        onClick={() => {
+          recomecar.reset()
+          setAberto(true)
+        }}
+      >
+        Recomeçar
+      </Botao>
+      {aberto && (
+        <div className="basis-full space-y-3 rounded-xl border border-amarelo-300 bg-amarelo-50 p-4 text-sm text-slate-700">
+          <p className="font-bold text-azul-900">
+            Recomeçar {tentativa.nome} para {pessoa.nome_completo}?
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              A partida
+              {tentativa.respostas > 0 && `, ${tentativa.respostas} resposta(s)`}
+              {pontos > 0 && ` e ${formatarPontos(tentativa.pontos)} ponto(s)`} desta estação saem
+              da jornada e do ranking.
+            </li>
+            <li>A pessoa joga de novo, do começo, e recebe um aviso. Vale a nova partida.</li>
+            <li>A Ideia que Vale, se houver, não é apagada.</li>
+            <li>A tentativa anterior fica guardada no Histórico Administrativo.</li>
+          </ul>
+          <div>
+            <label className="rotulo" htmlFor={idMotivo}>
+              Motivo
+            </label>
+            <textarea
+              id={idMotivo}
+              value={motivo}
+              onChange={(evento) => setMotivo(evento.target.value)}
+              maxLength={500}
+              rows={2}
+              placeholder="Ex.: clicou sem querer e saiu da estação."
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-laranja-500"
+            />
+            <p className="mt-1 text-xs text-slate-500">Pelo menos 5 caracteres.</p>
+          </div>
+          {recomecar.isError && <Alerta tipo="erro">{mensagemDeErro(recomecar.error)}</Alerta>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Botao
+              type="button"
+              variante="contorno"
+              onClick={() => setAberto(false)}
+              disabled={recomecar.isPending}
+            >
+              Cancelar
+            </Botao>
+            <Botao
+              type="button"
+              onClick={() => recomecar.mutate()}
+              disabled={!motivoValido}
+              carregando={recomecar.isPending}
+            >
+              Recomeçar estação
+            </Botao>
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 

@@ -35,7 +35,8 @@ interface VisivelCena {
   largura: number
   altura: number
   cliques: number
-  cenas: { codigo: string; nome: string; descricao: string | null }[]
+  /** ``bloqueada``: já jogada numa partida que o Superadmin recomeçou. */
+  cenas: { codigo: string; nome: string; descricao: string | null; bloqueada?: boolean }[]
   cena: string | null
   etapa: 'escolher_cena' | 'jogando' | 'fim'
   total_erros?: number
@@ -90,18 +91,33 @@ export function OlharDeQualidade({ controle }: { controle: ControleDoJogo }) {
           ))}
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          {jogo.cenas.map((cena) => (
-            <button
-              key={cena.codigo}
-              type="button"
-              disabled={controle.enviando}
-              onClick={() => controle.jogar({ tipo: 'escolher_cena', cena: cena.codigo })}
-              className="rounded-[14px] border-2 border-azul-900 bg-azul-900 px-5 py-[18px] text-left text-white transition-colors hover:border-amarelo-400 disabled:opacity-60"
-            >
-              <b className="mb-1 block font-titulo text-2xl text-amarelo-400">{cena.nome}</b>
-              <span className="text-sm text-slate-300">{cena.descricao}</span>
-            </button>
-          ))}
+          {jogo.cenas.map((cena) =>
+            cena.bloqueada ? (
+              // Partida recomeçada: a cena já jogada não volta (o servidor
+              // também recusa).
+              <div
+                key={cena.codigo}
+                aria-disabled="true"
+                className="rounded-[14px] border-2 border-dashed border-slate-300 bg-slate-100 px-5 py-[18px] text-left"
+              >
+                <b className="mb-1 block font-titulo text-2xl text-slate-400">{cena.nome}</b>
+                <span className="text-sm text-slate-500">
+                  Você já jogou esta cena. Nesta nova partida, jogue a outra.
+                </span>
+              </div>
+            ) : (
+              <button
+                key={cena.codigo}
+                type="button"
+                disabled={controle.enviando}
+                onClick={() => controle.jogar({ tipo: 'escolher_cena', cena: cena.codigo })}
+                className="rounded-[14px] border-2 border-azul-900 bg-azul-900 px-5 py-[18px] text-left text-white transition-colors hover:border-amarelo-400 disabled:opacity-60"
+              >
+                <b className="mb-1 block font-titulo text-2xl text-amarelo-400">{cena.nome}</b>
+                <span className="text-sm text-slate-300">{cena.descricao}</span>
+              </button>
+            ),
+          )}
         </div>
       </div>
     )

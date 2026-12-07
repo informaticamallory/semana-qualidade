@@ -23,13 +23,16 @@ import {
   UserCog,
   type LucideIcon,
 } from 'lucide-react'
+import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Avatar } from '@/componentes/Avatar'
+import { ConfirmarSaida } from '@/componentes/ConfirmarSaida'
 import { LogoMallory } from '@/componentes/Marca'
 import { Notificacoes } from '@/componentes/Notificacoes'
 import { useAuth } from '@/lib/auth'
 import { useTesteAberto } from '@/lib/campanhaEmFoco'
 import { primeiroNome } from '@/lib/formato'
+import { protegerSaida, saidaProtegida } from '@/lib/saidaProtegida'
 
 export interface ItemNavegacao {
   rotulo: string
@@ -189,6 +192,7 @@ export function Layout() {
     alternarModoColaborador,
   } = useAuth()
   const navegar = useNavigate()
+  const [avisoSaida, setAvisoSaida] = useState<string | null>(null)
 
   function trocarModo() {
     alternarModoColaborador(!modoColaborador)
@@ -218,13 +222,31 @@ export function Layout() {
       ]
     : [...ITENS_CELULAR, ...itemAvaliar]
 
-  async function aoSair() {
+  async function encerrarSessao() {
+    setAvisoSaida(null)
+    // Já confirmado: a estação não pergunta de novo na navegação abaixo.
+    protegerSaida(null)
     await sair()
     navegar('/', { replace: true })
   }
 
+  function aoSair() {
+    // Partida em andamento numa estação: confirma antes (saidaProtegida).
+    const aviso = saidaProtegida()
+    if (aviso) setAvisoSaida(aviso)
+    else void encerrarSessao()
+  }
+
   return (
     <div className="min-h-dvh bg-slate-50">
+      {avisoSaida && (
+        <ConfirmarSaida
+          mensagem={avisoSaida}
+          rotuloSair="Sair da conta"
+          aoFicar={() => setAvisoSaida(null)}
+          aoSair={() => void encerrarSessao()}
+        />
+      )}
       {/* Cabeçalho marinho da identidade SDQ26: os logos têm o mesmo fundo. */}
       <header className="sticky top-0 z-30 bg-azul-900 text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">

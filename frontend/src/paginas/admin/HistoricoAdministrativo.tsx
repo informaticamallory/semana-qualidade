@@ -49,6 +49,7 @@ const ROTULO_ACAO: Record<string, string> = {
   SUGESTAO_STATUS_ALTERADO: 'Situação de sugestão alterada',
   SUGESTAO_DESTAQUE_REMOVIDO: 'Destaque de sugestão removido',
   PONTOS_AJUSTADOS: 'Pontos ajustados',
+  ESTACAO_RECOMECADA: 'Estação recomeçada para um participante',
   RANKING_FOTOGRAFADO: 'Posições do ranking registradas',
   RANKING_HOMOLOGADO: 'Ranking homologado',
   RANKING_REABERTO: 'Homologação revertida',

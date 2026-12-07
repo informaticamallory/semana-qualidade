@@ -23,7 +23,7 @@ from app.core.config import settings
 from app.core.erros import Conflito
 from app.core.tempo import agora_utc
 from app.models.campanha import Campanha, Estacao
-from app.models.enums import StatusConteudo
+from app.models.enums import StatusConteudo, TipoQuestao
 from app.models.partida import Partida
 from app.models.questao import Questao
 from app.models.usuario import Usuario
@@ -69,8 +69,30 @@ def preparar(db: Session, partida: Partida, questao: Questao, agora: datetime) -
         return
     motor = motor_de(questao.tipo)
     partida.questao_id = questao.id
-    partida.estado = motor.iniciar(questao.conteudo_jogo or {}, _semente(partida), agora)
+    estado = motor.iniciar(questao.conteudo_jogo or {}, _semente(partida), agora)
+    if questao.tipo is TipoQuestao.CENA_COM_ERROS:
+        estado["cenas_bloqueadas"] = _cenas_bloqueadas(db, partida, questao)
+    partida.estado = estado
     flag_modified(partida, "estado")
+
+
+def _cenas_bloqueadas(db: Session, partida: Partida, questao: Questao) -> list[str]:
+    """Olhar de Qualidade recomeçado: a cena já jogada não volta.
+
+    Quem jogou o Escritório recebe a Fábrica, e vice-versa. Se a pessoa já
+    jogou todas (recomeçou mais de uma vez), fica bloqueada só a última, para
+    sempre haver uma cena a escolher.
+    """
+    from app.services.recomecar_estacao import cenas_ja_jogadas
+
+    jogadas = cenas_ja_jogadas(db, partida.campanha_id, partida.usuario_id, partida.estacao_id)
+    if not jogadas:
+        return []
+    todas = {cena["codigo"] for cena in (questao.conteudo_jogo or {}).get("cenas", [])}
+    bloqueadas = set(jogadas) & todas
+    if bloqueadas >= todas:
+        bloqueadas = {jogadas[-1]}
+    return sorted(bloqueadas)
 
 
 def comecar(

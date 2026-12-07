@@ -14,6 +14,7 @@ from app.api.v1 import (
     perfil,
     pontuacao,
     questoes,
+    recomecar,
     relatorios,
     sugestoes,
     tripulacoes,
@@ -32,6 +33,7 @@ router.include_router(gamificacao.router)
 router.include_router(gamificacao.homologacao)
 router.include_router(questoes.router)
 router.include_router(pontuacao.router)
+router.include_router(recomecar.router)
 # Antes de /campanhas: "painel", "relatorios" e "premiacao" são rotas fixas e
 # não podem ser lidas como identificadores de estação ou desafio.
 router.include_router(relatorios.router)

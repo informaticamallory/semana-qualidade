@@ -1025,6 +1025,21 @@ export type SituacaoConta = 'COM_CONTA' | 'SEM_CONTA'
 
 export type SituacaoJornada = 'NAO_INICIADA' | 'EM_ANDAMENTO' | 'CONCLUIDA'
 
+/** O que a pessoa já fez numa estação, para o Superadmin recomeçar. */
+export interface TentativaNaEstacao {
+  estacao_id: number
+  ordem: number
+  nome: string
+  iniciada_em: string | null
+  encerrada_em: string | null
+  motivo_fim: string | null
+  respostas: number
+  pontos: string
+  concluida: boolean
+  pode_recomecar: boolean
+  bloqueio: string | null
+}
+
 export interface LinhaParticipacao {
   nome_completo: string
   matricula: string

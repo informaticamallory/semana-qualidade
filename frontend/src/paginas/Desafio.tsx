@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Flag, PartyPopper, Play, Sparkles } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useBlocker, useParams } from 'react-router-dom'
+import { ConfirmarSaida } from '@/componentes/ConfirmarSaida'
 import { FormularioSugestao } from '@/componentes/FormularioSugestao'
 import { ComoJogarRelogio } from '@/componentes/jogos/ContraORelogio'
 import { useJogoDaEstacao, type Visivel } from '@/componentes/jogos/controle'
@@ -11,6 +12,7 @@ import { Alerta, Botao, Carregando, Cartao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
 import { formatarDataHora, formatarPontos } from '@/lib/formato'
 import { ROTULO_ATITUDE } from '@/lib/rotulos'
+import { protegerSaida, saidaProtegida } from '@/lib/saidaProtegida'
 import type { DesafioDoDia, JogadaSaida, PartidaSaida } from '@/lib/tipos'
 
 interface ConclusaoDaJornada {
@@ -28,6 +30,9 @@ export default function Desafio() {
     queryFn: async () =>
       (await api.get<DesafioDoDia>(`/api/v1/jornada/estacoes/${estacaoId}`)).data,
   })
+
+  // Partida em andamento: confirma antes de sair (pedido de 07/12/2026).
+  const saida = useSaidaConfirmada(mensagemDeSaida(desafio.data))
 
   const comecar = useMutation({
     mutationFn: async () =>
@@ -72,6 +77,14 @@ export default function Desafio() {
 
   return (
     <div className="space-y-6">
+      {saida && (
+        <ConfirmarSaida
+          mensagem={saida.mensagem}
+          aoFicar={() => saida.bloqueio.reset?.()}
+          aoSair={() => saida.bloqueio.proceed?.()}
+        />
+      )}
+
       <Link
         to="/jornada"
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-azul-900 hover:underline"
@@ -306,6 +319,68 @@ export default function Desafio() {
       )}
     </div>
   )
+}
+
+/**
+ * O aviso de saída, quando a partida está em andamento: começou, não terminou
+ * e a estação ainda aceita resposta. Antes de começar e depois de terminar,
+ * sair não custa nada e não há pergunta.
+ */
+function mensagemDeSaida(dados: DesafioDoDia | undefined): string | null {
+  if (!dados?.partida || dados.partida.encerrada_em !== null) return null
+  if (!dados.estado.aceita_resposta) return null
+  const itemJogo = dados.itens.find((item) => TIPOS_DE_JOGO.has(item.questao.tipo))
+  // Na estação-jogo, a partida pode ter sido aberta só pela Ideia que Vale:
+  // conta o jogo começado.
+  if (itemJogo && !dados.partida.jogo) return null
+
+  const linhas = [
+    'Sua partida nesta estação está em andamento, e vale só uma partida.',
+    'Se sair agora, ela continua aberta: ao voltar, você segue de onde parou.',
+  ]
+  if (itemJogo?.questao.tipo === 'CONTRA_O_RELOGIO') {
+    linhas.push('Atenção: o tempo do Contra o Relógio continua correndo enquanto você estiver fora.')
+  }
+  return linhas.join('\n\n')
+}
+
+/**
+ * Com ``mensagem``, pede confirmação antes de sair da estação: links e menu do
+ * app, botão ou gesto de voltar e o Sair da conta (pelo registro em
+ * ``saidaProtegida``). Fechar ou recarregar a aba mostra o aviso do próprio
+ * navegador, cujo texto não pode ser trocado.
+ */
+function useSaidaConfirmada(mensagem: string | null) {
+  // Consulta o registro, e não só ``mensagem``: o Sair da conta, já
+  // confirmado no cabeçalho, limpa o registro e segue sem nova pergunta.
+  const bloqueio = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      saidaProtegida() !== null && currentLocation.pathname !== nextLocation.pathname,
+  )
+
+  useEffect(() => {
+    protegerSaida(mensagem)
+    return () => protegerSaida(null)
+  }, [mensagem])
+
+  useEffect(() => {
+    if (mensagem === null) return
+    function aoDescarregar(evento: BeforeUnloadEvent) {
+      evento.preventDefault()
+      // Navegadores antigos só mostram o aviso com returnValue preenchido.
+      evento.returnValue = ''
+    }
+    window.addEventListener('beforeunload', aoDescarregar)
+    return () => window.removeEventListener('beforeunload', aoDescarregar)
+  }, [mensagem])
+
+  // A partida terminou com uma saída pendente: não há mais o que proteger.
+  useEffect(() => {
+    if (bloqueio.state === 'blocked' && mensagem === null) bloqueio.reset()
+  }, [bloqueio, mensagem])
+
+  if (bloqueio.state !== 'blocked' || mensagem === null) return
+  return { bloqueio, mensagem }
 }
 
 /**

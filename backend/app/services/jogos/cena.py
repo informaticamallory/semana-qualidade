@@ -115,7 +115,13 @@ class _Cena:
 
         if tipo == ESCOLHER_CENA:
             exigir(estado["cena"] is None, "A cena já foi escolhida.")
-            estado["cena"] = _cena(conteudo, acao.get("cena"))["codigo"]
+            codigo = _cena(conteudo, acao.get("cena"))["codigo"]
+            # Partida recomeçada pelo Superadmin: a cena já jogada não volta.
+            exigir(
+                codigo not in estado.get("cenas_bloqueadas", []),
+                "Você já jogou esta cena. Escolha a outra.",
+            )
+            estado["cena"] = codigo
             return {"resultado": "cena_escolhida"}
 
         exigir(estado["cena"] is not None, "Escolha a cena primeiro.")
@@ -171,7 +177,12 @@ class _Cena:
             "altura": conteudo["altura"],
             "cliques": conteudo["cliques"],
             "cenas": [
-                {"codigo": cena["codigo"], "nome": cena["nome"], "descricao": cena.get("descricao")}
+                {
+                    "codigo": cena["codigo"],
+                    "nome": cena["nome"],
+                    "descricao": cena.get("descricao"),
+                    "bloqueada": cena["codigo"] in estado.get("cenas_bloqueadas", []),
+                }
                 for cena in conteudo["cenas"]
             ],
             "cena": estado["cena"],

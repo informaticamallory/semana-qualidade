@@ -1081,6 +1081,71 @@ Especificação TI (04/12/2026) e pacote `Jeito_Certo_de_Fazer_TI`:
 - Testes de aceite da especificação em `tests/test_conteudo_sdq26.py`.
 - Testes em `tests/test_avaliador_ideias.py`.
 
+### 3.46 Recomeçar a estação de um participante (só Superadmin)
+
+Pedido de 07/12/2026: por duas vezes alguém clicou sem querer e perdeu a
+estação, que é de partida única. A regra continua valendo para todos; o
+Superadmin ganha a saída para o caso a caso.
+
+- **Onde:** Respostas › Por pessoa › ficha da pessoa, botão **Recomeçar** em
+  cada estação. A ficha também passa a dizer "Começou em … e não respondeu"
+  quando há partida sem resposta. Gestor e participante não veem o botão, e as
+  rotas exigem `UsuarioSuperadmin` (403 para os outros):
+  `GET /campanhas/{id}/participantes/{usuario}/estacoes` e
+  `POST …/estacoes/{estacao}/recomecar` com `motivo` (5 a 500 caracteres).
+- **O que sai** (`services/recomecar_estacao.py`): a partida, as respostas da
+  estação com revisões e rascunhos, os lançamentos de pontos ligados a essas
+  respostas (inclusive ajustes), o progresso e as medalhas automáticas que
+  deixaram de ter critério (o carimbo da estação). Se a jornada estava
+  concluída, o passaporte volta a "em andamento". Tudo reaparece quando a pessoa
+  concluir de novo.
+- **O que fica:** a Ideia que Vale e os pontos dela, medalha manual e de ideia
+  em destaque, e ajustes avulsos de pontos (sem resposta ligada).
+- **Registro:** antes de apagar, a tentativa inteira vai para o Histórico
+  Administrativo (`ESTACAO_RECOMECADA`): partida e jogadas, respostas,
+  lançamentos, progresso, medalhas, pontos retirados e o motivo. O estado do
+  jogo (que tem o gabarito) não é copiado. A pessoa recebe um aviso com link
+  para a estação.
+- **Recusado (409):** ranking homologado, campanha encerrada ou arquivada,
+  estação fora do prazo (a pessoa não conseguiria jogar de novo — prorrogue
+  antes) e quando não há nada a recomeçar.
+- **Olhar de Qualidade recomeçado:** a nova partida não oferece a cena já
+  jogada (quem jogou a Fábrica recebe o Escritório, e vice-versa), porque a
+  pessoa já viu os erros dela. A cena sai do registro do recomeço no Histórico
+  (`participante_id` e `partida.cena` em `dados_anteriores`), lido por
+  `recomecar_estacao.cenas_ja_jogadas`; `partidas_jogo.preparar` grava
+  `cenas_bloqueadas` no estado do jogo e o motor recusa a escolha (409). Na
+  tela, o cartão fica cinza, com "Você já jogou esta cena". Se a pessoa não
+  chegou a escolher cena, as duas ficam livres; se já jogou as duas, fica
+  bloqueada só a última. Sem tabela nem migração nova.
+- Testes em `tests/test_recomecar_estacao.py`.
+
+### 3.47 "Deseja realmente sair?" com a partida em andamento
+
+Pedido de 07/12/2026, junto com o 3.46: quem tenta sair de uma estação com a
+partida em andamento (começou, não terminou, ainda no prazo) vê a pergunta
+antes. Antes de começar e depois de terminar, sai sem pergunta.
+
+- **Texto** (`mensagemDeSaida` em `paginas/Desafio.tsx`): a partida vale uma
+  vez, continua aberta e a pessoa volta de onde parou; no Contra o Relógio,
+  avisa que o tempo continua correndo. Botões "Continuar na estação"
+  (principal) e "Sair mesmo assim" (`componentes/ConfirmarSaida.tsx`).
+- **O que pergunta:** link "Minha Jornada", menu lateral e barra do celular,
+  notificações, botão ou gesto de voltar (`useBlocker`) e o Sair da conta (o
+  cabeçalho consulta `lib/saidaProtegida.ts`). Fechar ou recarregar a aba
+  mostra o aviso do próprio navegador (`beforeunload`), cujo texto não muda.
+- **Roteador:** o `useBlocker` só existe no roteador de dados, então o app
+  trocou `BrowserRouter` por `createBrowserRouter` com as mesmas rotas
+  (`createRoutesFromElements`). O `ProvedorAuth` ficou fora do roteador, porque
+  não usa navegação.
+- Só no front; o servidor não muda. Conferido no navegador (dev): Contra o
+  Relógio e Jeito Certo de Fazer, sem pergunta antes de começar, link, menu,
+  voltar, Sair da conta (ficar e sair) e a 375 px.
+
+Junto com o 3.46 e o 3.47: o aviso de medalha apontava para `/conquistas`, que não
+existe (página de erro). Agora leva a Minha Gamificação (`/gamificacao`), e
+`/conquistas` redireciona para lá, para os avisos já gravados.
+
 ---
 
 ## 4. Modelo de dados

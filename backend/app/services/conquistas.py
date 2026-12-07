@@ -285,7 +285,8 @@ def avaliar(db: Session, campanha: Campanha, usuario: Usuario) -> list[Conquista
             tipo=TipoNotificacao.MEDALHA_CONQUISTADA,
             titulo="Nova conquista!",
             mensagem=f"Você conquistou a medalha {conquista.nome}.",
-            link="/conquistas",
+            # As medalhas ficam em Minha Gamificação; /conquistas não existe.
+            link="/gamificacao",
         )
 
     db.flush()
