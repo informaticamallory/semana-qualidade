@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from fastapi.testclient import TestClient
@@ -810,3 +810,108 @@ def test_lista_de_ideias_traz_a_area_e_filtra_por_ela(
     assert [item["area"] for item in da_area] == ["Fábrica"]
     assert outra == []
     assert len(por_onde) == 1
+
+
+# --------------------------------------------------------------------------
+# Excluir ideia (só o Superadmin, pedido de 07/12/2026)
+# --------------------------------------------------------------------------
+def _url_excluir(campanha_id: int, sugestao_id: int) -> str:
+    return f"/api/v1/campanhas/{campanha_id}/sugestoes/{sugestao_id}/excluir"
+
+
+def test_so_o_superadmin_exclui_ideia_e_com_motivo(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
+    url = _url_excluir(campanha.id, sugestao_id)
+    motivo = {"motivo": "Ideia de teste da implantação."}
+
+    assert client.post(url, headers=autenticar("SGQ001"), json=motivo).status_code == 403
+    assert client.post(url, headers=autenticar("0123"), json=motivo).status_code == 403
+    curto = client.post(url, headers=autenticar("ADM001"), json={"motivo": "x"})
+    assert curto.status_code == 422
+    assert db.query(Sugestao).count() == 1
+
+
+def test_excluir_ideia_avaliada_tira_os_pontos_e_registra(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    campanha, participante, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
+    base = f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}"
+    avaliada = client.post(
+        f"{base}/avaliar", headers=autenticar("SGQ001"), json={"nota": "90.00", "destaque": True}
+    )
+    assert avaliada.status_code == 200, avaliada.text
+    assert db.query(LancamentoPonto).count() == 1
+
+    resposta = client.post(
+        _url_excluir(campanha.id, sugestao_id),
+        headers=autenticar("ADM001"),
+        json={"motivo": "Ideia de teste da implantação."},
+    )
+
+    assert resposta.status_code == 200, resposta.text
+    assert "90.00 ponto(s) saíram do ranking" in resposta.json()["mensagem"]
+    db.expire_all()
+    assert db.query(Sugestao).count() == 0
+    assert db.query(AvaliacaoSugestao).count() == 0
+    assert db.query(LancamentoPonto).filter_by(usuario_id=participante.id).count() == 0
+    log = db.query(LogAuditoria).filter_by(acao="SUGESTAO_EXCLUIDA").one()
+    assert log.descricao == "Ideia de teste da implantação."
+    assert log.dados_anteriores["descricao"] == TEXTO
+    assert log.dados_anteriores["nota"] == "90.00"
+    assert log.dados_anteriores["pontos_retirados"] == "90.00"
+
+
+def test_excluir_a_primeira_ideia_faz_a_seguinte_valer_nota(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    campanha, participante, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
+    cabecalho = autenticar("0123")
+    primeira = enviar(client, cabecalho).json()["id"]
+    segunda = enviar(client, cabecalho, descricao=TEXTO + " Outra ideia.").json()["id"]
+    gestor = autenticar("SGQ001")
+    url = f"/api/v1/campanhas/{campanha.id}/sugestoes"
+    client.post(f"{url}/{primeira}/avaliar", headers=gestor, json={"nota": "40.00"})
+    sem_pontos = client.post(f"{url}/{segunda}/avaliar", headers=gestor, json={"nota": "70.00"})
+    assert sem_pontos.json()["pontos_creditados"] == "0.00"
+
+    resposta = client.post(
+        _url_excluir(campanha.id, primeira),
+        headers=autenticar("ADM001"),
+        json={"motivo": "Enviada por engano, duplicada."},
+    )
+
+    assert resposta.status_code == 200, resposta.text
+    assert "passou a contar pontos" in resposta.json()["mensagem"]
+    db.expire_all()
+    restante = db.get(Sugestao, segunda)
+    assert restante.pontuavel is True
+    total = sum(
+        item.pontos for item in db.query(LancamentoPonto).filter_by(usuario_id=participante.id)
+    )
+    assert total == Decimal("70.00")
+
+
+def test_nao_exclui_ideia_com_ranking_homologado(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    criar_usuario(matricula="ADM001", perfil=PerfilUsuario.ADMIN)
+    sugestao_id = enviar(client, autenticar("0123")).json()["id"]
+    campanha.homologada_em = datetime.now(UTC)
+    db.commit()
+
+    resposta = client.post(
+        _url_excluir(campanha.id, sugestao_id),
+        headers=autenticar("ADM001"),
+        json={"motivo": "Ideia de teste da implantação."},
+    )
+
+    assert resposta.status_code == 409
+    assert db.query(Sugestao).count() == 1

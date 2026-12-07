@@ -1,11 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Columns3, Inbox, Lightbulb, Lock, Search, Star, StarOff } from 'lucide-react'
+import {
+  Check,
+  Columns3,
+  Inbox,
+  Lightbulb,
+  Lock,
+  Search,
+  Star,
+  StarOff,
+  Trash2,
+} from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Avatar } from '@/componentes/Avatar'
 import { Modal } from '@/componentes/Modal'
 import { ComCampanhaEmFoco } from '@/componentes/SeletorCampanha'
 import { Alerta, Botao, Campo, Carregando, Cartao, Selecao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
 import { formatarDataHora, formatarPontos } from '@/lib/formato'
 import type {
   BeneficioDisponivel,
@@ -64,6 +75,8 @@ export function PainelIdeias({
   meuId?: number
 }) {
   const clienteQuery = useQueryClient()
+  // Excluir ideia é só do Superadmin; o servidor também confere.
+  const { ehAdmin } = useAuth()
   // Sem escolha, abre em 'A avaliar'; se não houver nada a avaliar, em 'Todas'.
   const [abaEscolhida, setAba] = useState<Aba | null>(null)
   const [ordem, setOrdem] = useState<Ordem>('recentes')
@@ -294,6 +307,11 @@ export function PainelIdeias({
             aoFalhar={falhar}
             modoAvaliador={modoAvaliador}
             propria={modoAvaliador && selecionada.participante.id === meuId}
+            podeExcluir={ehAdmin && !modoAvaliador}
+            aoExcluir={(mensagem) => {
+              setAberta(null)
+              recarregar(mensagem)
+            }}
           />
         </Modal>
       )}
@@ -466,6 +484,8 @@ function PainelDaIdeia({
   aoFalhar,
   modoAvaliador = false,
   propria = false,
+  podeExcluir = false,
+  aoExcluir,
 }: {
   campanhaId: number
   sugestao: SugestaoGestor
@@ -476,6 +496,8 @@ function PainelDaIdeia({
   aoFalhar: (falha: unknown) => void
   modoAvaliador?: boolean
   propria?: boolean
+  podeExcluir?: boolean
+  aoExcluir?: (mensagem: string) => void
 }) {
   const jaAvaliada = sugestao.avaliado_em !== null
   const [editando, setEditando] = useState(!jaAvaliada)
@@ -530,6 +552,18 @@ function PainelDaIdeia({
       ),
     onError: aoFalhar,
   })
+
+  // Excluir de vez (só o Superadmin): some a ideia, as notas e os pontos.
+  const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)
+  const [motivoExclusao, setMotivoExclusao] = useState('')
+  const excluir = useMutation({
+    mutationFn: async () =>
+      (await api.post<{ mensagem: string }>(`${url}/excluir`, { motivo: motivoExclusao.trim() }))
+        .data,
+    onSuccess: (dados) => aoExcluir?.(dados.mensagem),
+    onError: aoFalhar,
+  })
+  const motivoExclusaoValido = motivoExclusao.trim().length >= 5
 
   const notaNumero = Number(nota)
   const notaValida =
@@ -705,6 +739,67 @@ function PainelDaIdeia({
           </Botao>
         </div>
       )}
+
+      {/* Excluir de vez (só o Superadmin) -------------------------------- */}
+      {podeExcluir &&
+        (confirmandoExclusao ? (
+          <div className="space-y-3 rounded-xl border-2 border-red-200 bg-red-50 px-4 py-3">
+            <p className="text-sm text-red-900">
+              <strong>Excluir de vez?</strong> A ideia, as notas e os pontos dela saem do
+              ranking e não voltam. Se {sugestao.participante.nome_completo} mandou outra ideia,
+              a seguinte passa a valer.
+            </p>
+            <div>
+              <label className="rotulo" htmlFor={`motivo-exclusao-${sugestao.id}`}>
+                Motivo (fica no Histórico Administrativo)
+              </label>
+              <textarea
+                id={`motivo-exclusao-${sugestao.id}`}
+                rows={2}
+                maxLength={500}
+                value={motivoExclusao}
+                onChange={(evento) => setMotivoExclusao(evento.target.value)}
+                autoFocus
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 focus:border-laranja-500"
+              />
+              {!motivoExclusaoValido && (
+                <p className="mt-1 text-xs text-slate-600">Pelo menos 5 caracteres.</p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Botao
+                className="!bg-red-600 hover:!bg-red-800"
+                carregando={excluir.isPending}
+                disabled={!motivoExclusaoValido || excluir.isPending}
+                onClick={() => excluir.mutate()}
+                iconeEsquerda={<Trash2 className="h-4 w-4" aria-hidden />}
+              >
+                Excluir de vez
+              </Botao>
+              <Botao
+                variante="sutil"
+                disabled={excluir.isPending}
+                onClick={() => {
+                  setConfirmandoExclusao(false)
+                  setMotivoExclusao('')
+                }}
+              >
+                Cancelar
+              </Botao>
+            </div>
+          </div>
+        ) : (
+          <div className="flex justify-end">
+            <Botao
+              variante="sutil"
+              className="!text-red-600 hover:!bg-red-50"
+              onClick={() => setConfirmandoExclusao(true)}
+              iconeEsquerda={<Trash2 className="h-4 w-4" aria-hidden />}
+            >
+              Excluir ideia
+            </Botao>
+          </div>
+        ))}
       </div>
     </div>
   )

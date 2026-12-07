@@ -499,6 +499,77 @@ def mudar_status(
     sugestao.status = status
 
 
+def excluir(
+    db: Session, *, campanha: Campanha, sugestao: Sugestao, autor: Usuario
+) -> dict[str, object]:
+    """Apaga a ideia de vez (só o Superadmin; pedido de 07/12/2026).
+
+    Saem a ideia, as avaliações e os pontos que ela lançou. Se era a ideia que
+    valia nota (a primeira da pessoa), a seguinte passa a valer, e a nota que
+    ela já tinha volta ao ranking. A "Ideia em Destaque" sai se a pessoa não
+    tiver outra escolhida. A partida e o progresso da estação ficam: a ideia é
+    opcional e a estação concluída continua concluída.
+
+    Devolve o que existia, para o Histórico Administrativo guardar.
+    """
+    from app.models.enums import CriterioConquista
+    from app.services.recomecar_estacao import _retirar_medalhas_sem_criterio
+
+    lancamentos = db.scalars(
+        select(LancamentoPonto)
+        .where(LancamentoPonto.sugestao_id == sugestao.id)
+        .order_by(LancamentoPonto.id)
+    ).all()
+    registro: dict[str, object] = {
+        "participante_id": sugestao.usuario_id,
+        "enviado_em": sugestao.enviado_em.isoformat(),
+        "onde": sugestao.onde,
+        "problema": sugestao.problema,
+        "descricao": sugestao.descricao,
+        "beneficios": list(sugestao.beneficios or []),
+        "status": sugestao.status.value,
+        "destaque": sugestao.destaque,
+        "pontuavel": sugestao.pontuavel,
+        "nota": str(sugestao.nota_original) if sugestao.nota_original is not None else None,
+        "avaliacoes": len(historico(db, sugestao.id)),
+        "lancamentos": [
+            {"id": item.id, "origem": item.origem.value, "pontos": str(item.pontos)}
+            for item in lancamentos
+        ],
+    }
+    pontos_retirados = sum((item.pontos for item in lancamentos), Decimal("0"))
+
+    usuario_id = sugestao.usuario_id
+    era_pontuavel = sugestao.pontuavel
+    if lancamentos:
+        for item in lancamentos:
+            db.delete(item)
+    db.delete(sugestao)  # as avaliações vão junto (cascade)
+    db.flush()
+
+    if era_pontuavel:
+        proxima = db.scalar(
+            select(Sugestao)
+            .where(Sugestao.campanha_id == campanha.id, Sugestao.usuario_id == usuario_id)
+            .order_by(Sugestao.enviado_em, Sugestao.id)
+            .limit(1)
+        )
+        if proxima is not None:
+            proxima.pontuavel = True
+            registro["passou_a_valer"] = proxima.id
+            if proxima.avaliado_em is not None:
+                _sincronizar_pontos(db, campanha=campanha, sugestao=proxima, autor=autor)
+
+    medalhas, lancamentos_medalha = _retirar_medalhas_sem_criterio(
+        db, campanha, usuario_id, so_criterios=(CriterioConquista.SUGESTAO_DESTAQUE,)
+    )
+    pontos_retirados += sum((item.pontos for item in lancamentos_medalha), Decimal("0"))
+    registro["medalhas_retiradas"] = medalhas
+    registro["pontos_retirados"] = str(pontos_retirados.quantize(Decimal("0.01")))
+    db.flush()
+    return registro
+
+
 def contar_por_status(db: Session, campanha_id: int) -> dict[str, int]:
     linhas = db.execute(
         select(Sugestao.status, func.count(Sugestao.id))

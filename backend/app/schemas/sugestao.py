@@ -127,6 +127,12 @@ class StatusEntrada(BaseModel):
     status: StatusSugestao
 
 
+class ExclusaoDeIdeiaEntrada(BaseModel):
+    """Motivo de apagar a ideia de vez; fica no Histórico Administrativo."""
+
+    motivo: str = Field(min_length=5, max_length=500)
+
+
 class ResultadoAvaliacaoSugestao(BaseModel):
     sugestao_id: int
     nota_original: Decimal

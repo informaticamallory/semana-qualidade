@@ -356,18 +356,28 @@ def _lancamento(item: LancamentoPonto) -> dict[str, Any]:
 
 
 def _retirar_medalhas_sem_criterio(
-    db: Session, campanha: Campanha, usuario_id: int
+    db: Session,
+    campanha: Campanha,
+    usuario_id: int,
+    so_criterios: tuple[CriterioConquista, ...] | None = None,
 ) -> tuple[list[str], list[LancamentoPonto]]:
     """Tira as medalhas automáticas que deixaram de ter critério.
 
     É o caso do carimbo da estação recomeçada (e de "primeiro passo" ou
     "jornada concluída", se ativas). Elas voltam sozinhas quando a pessoa
     concluir de novo: ``conquistas.avaliar`` é idempotente. Medalha manual e
-    ideia em destaque não dependem da estação e ficam.
+    ideia em destaque não dependem da estação e ficam. Com ``so_criterios``,
+    confere só as medalhas desses critérios (a exclusão de uma ideia olha só
+    a "Ideia em Destaque").
     """
     usuario = db.get(Usuario, usuario_id)
     if usuario is None:  # pragma: no cover - conferido antes
         return [], []
+    filtro_criterio = (
+        Conquista.criterio.in_(so_criterios)
+        if so_criterios is not None
+        else Conquista.criterio.notin_([CriterioConquista.MANUAL, CriterioConquista.SUGESTAO_DESTAQUE])
+    )
     nomes: list[str] = []
     lancamentos: list[LancamentoPonto] = []
     for medalha, conquista in db.execute(
@@ -376,7 +386,7 @@ def _retirar_medalhas_sem_criterio(
         .where(
             ConquistaUsuario.campanha_id == campanha.id,
             ConquistaUsuario.usuario_id == usuario_id,
-            Conquista.criterio.notin_([CriterioConquista.MANUAL, CriterioConquista.SUGESTAO_DESTAQUE]),
+            filtro_criterio,
         )
     ).all():
         if conquistas._criterio_atendido(db, campanha, usuario, conquista):

@@ -19,6 +19,7 @@ from app.api.deps import (
     UsuarioAtual,
     UsuarioGestao,
     UsuarioParticipante,
+    UsuarioSuperadmin,
 )
 from app.core.erros import NaoEncontrado, SemPermissao
 from app.models.campanha import Campanha, Estacao
@@ -32,6 +33,7 @@ from app.schemas.sugestao import (
     AvaliacaoNoHistorico,
     AvaliacaoSugestaoEntrada,
     BeneficioDisponivel,
+    ExclusaoDeIdeiaEntrada,
     MinhaSugestao,
     PrazoDasIdeias,
     ResultadoAvaliacaoSugestao,
@@ -535,3 +537,41 @@ def remover_destaque(
     )
     db.commit()
     return Mensagem(mensagem="Destaque removido.")
+
+
+@gestao.post("/{sugestao_id}/excluir", response_model=Mensagem)
+def excluir_ideia(
+    sugestao_id: int,
+    dados: ExclusaoDeIdeiaEntrada,
+    db: SessaoDB,
+    campanha: CampanhaGerida,
+    autor: UsuarioSuperadmin,
+    ip: IpCliente,
+) -> Mensagem:
+    """Apaga a ideia de vez, com motivo. Só o Superadmin (pedido de 07/12/2026).
+
+    O que existia (textos, nota, pontos) fica no Histórico Administrativo.
+    """
+    campanhas.garantir_editavel(campanha, "excluir ideias")
+    sugestao = servico.obter(db, campanha, sugestao_id)
+    nome = sugestao.usuario.nome_completo if sugestao.usuario else "participante"
+    registro = servico.excluir(db, campanha=campanha, sugestao=sugestao, autor=autor)
+
+    auditoria.registrar(
+        db,
+        acao="SUGESTAO_EXCLUIDA",
+        entidade="sugestoes",
+        entidade_id=sugestao_id,
+        campanha_id=campanha.id,
+        usuario_id=autor.id,
+        descricao=dados.motivo.strip(),
+        dados_anteriores=registro,
+        ip=ip,
+    )
+    db.commit()
+
+    pontos = Decimal(str(registro["pontos_retirados"]))
+    detalhe = f" {pontos} ponto(s) saíram do ranking." if pontos else ""
+    if "passou_a_valer" in registro:
+        detalhe += " A ideia seguinte dessa pessoa passou a contar pontos."
+    return Mensagem(mensagem=f"Ideia de {nome} excluída.{detalhe}")

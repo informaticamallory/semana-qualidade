@@ -1248,6 +1248,32 @@ aberta. Decisão dele: **aceitar a ideia a qualquer momento** da campanha.
   chamada (`/avaliar` com `destaque`, que o servidor só aceita da gestão). A
   escolha separada continua exigindo nota salva quando a campanha tem teto.
 
+### 3.51 Excluir ideia (só o Superadmin)
+
+Pedido do cliente (07/12/2026): um botão para o admin excluir a ideia,
+"mas somente para o admin". Escolha dele: **excluir de vez**, não esconder.
+
+- **Quem:** só o perfil ADMIN (`UsuarioSuperadmin` na rota
+  `POST /campanhas/{id}/sugestoes/{sugestao_id}/excluir`). Gestor SGQ,
+  avaliador e participante recebem 403; na tela o botão só aparece com
+  `ehAdmin` e fora do modo avaliador. Campanha encerrada, arquivada ou com
+  ranking homologado recusa (409, `garantir_editavel`).
+- **Motivo obrigatório** (5 a 500 caracteres). Vai para o Histórico
+  Administrativo (`SUGESTAO_EXCLUIDA`), com uma cópia da ideia em
+  `dados_anteriores`: autor, textos, nota, situação, quantas avaliações e os
+  lançamentos de pontos retirados. É o único lugar onde o conteúdo fica.
+- **O que sai** (`sugestoes.excluir`): a ideia, as avaliações dela e os
+  lançamentos de pontos ligados a ela (o ranking cai na mesma hora). Se era a
+  ideia que contava pontos e a pessoa mandou outra, a mais antiga das
+  restantes passa a contar, e a nota que ela já tinha é creditada. A medalha
+  de ideia escolhida sai se a pessoa deixar de ter ideia escolhida.
+- **O que fica:** a partida e o progresso da estação Melhorar. Quem jogou a
+  estação não volta a vê-la como pendente.
+- **Testes:** `test_so_o_superadmin_exclui_ideia_e_com_motivo`,
+  `test_excluir_ideia_avaliada_tira_os_pontos_e_registra`,
+  `test_excluir_a_primeira_ideia_faz_a_seguinte_valer_nota`,
+  `test_nao_exclui_ideia_com_ranking_homologado`.
+
 ---
 
 ## 4. Modelo de dados

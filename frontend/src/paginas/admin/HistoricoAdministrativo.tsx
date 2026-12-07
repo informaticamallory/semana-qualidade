@@ -48,6 +48,7 @@ const ROTULO_ACAO: Record<string, string> = {
   SUGESTAO_REAVALIADA: 'Ideia reavaliada',
   SUGESTAO_STATUS_ALTERADO: 'Situação de ideia alterada',
   SUGESTAO_DESTAQUE_REMOVIDO: 'Destaque de ideia removido',
+  SUGESTAO_EXCLUIDA: 'Ideia excluída',
   PONTOS_AJUSTADOS: 'Pontos ajustados',
   ESTACAO_RECOMECADA: 'Estação recomeçada para um participante',
   RANKING_FOTOGRAFADO: 'Posições do ranking registradas',
