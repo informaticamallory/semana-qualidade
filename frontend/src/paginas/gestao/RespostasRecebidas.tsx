@@ -366,11 +366,12 @@ function JornadaDaPessoa({
         })
       ).data,
   })
-  // Só o Superadmin vê as partidas e pode recomeçar (o servidor confere).
-  const { ehAdmin } = useAuth()
+  // A gestão (Superadmin e Gestor) vê as partidas e pode recomeçar; o
+  // servidor confere.
+  const { ehGestao } = useAuth()
   const [aviso, setAviso] = useState<string | null>(null)
   const tentativas = useQuery({
-    enabled: ehAdmin,
+    enabled: ehGestao,
     queryKey: ['campanha', campanhaId, 'tentativas', pessoa.usuario_id],
     queryFn: async () =>
       (
@@ -479,8 +480,26 @@ function JornadaDaPessoa({
   )
 }
 
+/** "A partida sai…" ou "A partida, 1 resposta e 10 pontos … saem…". */
+function oQueSai(tentativa: TentativaNaEstacao): string {
+  const partes = ['A partida']
+  if (tentativa.respostas > 0) {
+    partes.push(`${tentativa.respostas} ${tentativa.respostas === 1 ? 'resposta' : 'respostas'}`)
+  }
+  const pontos = Number(tentativa.pontos)
+  if (pontos > 0) {
+    partes.push(`${formatarPontos(tentativa.pontos)} ${pontos === 1 ? 'ponto' : 'pontos'}`)
+  }
+  const lista =
+    partes.length === 1
+      ? partes[0]
+      : `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`
+  return `${lista} desta estação ${partes.length === 1 ? 'sai' : 'saem'} da jornada e do ranking.`
+}
+
 /**
- * Recomeçar a estação de uma pessoa — só o Superadmin. É a saída para quem
+ * Recomeçar a estação de uma pessoa — gestão (Superadmin e Gestor da
+ * Qualidade, pedido de 07/12/2026). É a saída para quem
  * clicou sem querer e perdeu a partida única. Pede motivo e explica o efeito
  * antes; a tentativa anterior fica no Histórico Administrativo.
  */
@@ -518,7 +537,6 @@ function RecomecarEstacao({
   })
 
   const motivoValido = motivo.trim().length >= 5
-  const pontos = Number(tentativa.pontos)
 
   return (
     <>
@@ -542,12 +560,7 @@ function RecomecarEstacao({
             Recomeçar {tentativa.nome} para {pessoa.nome_completo}?
           </p>
           <ul className="list-disc space-y-1 pl-5">
-            <li>
-              A partida
-              {tentativa.respostas > 0 && `, ${tentativa.respostas} resposta(s)`}
-              {pontos > 0 && ` e ${formatarPontos(tentativa.pontos)} ponto(s)`} desta estação saem
-              da jornada e do ranking.
-            </li>
+            <li>{oQueSai(tentativa)}</li>
             <li>A pessoa joga de novo, do começo, e recebe um aviso. Vale a nova partida.</li>
             <li>A Ideia que Vale, se houver, não é apagada.</li>
             <li>A tentativa anterior fica guardada no Histórico Administrativo.</li>

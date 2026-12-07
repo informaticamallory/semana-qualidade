@@ -35,7 +35,7 @@ interface VisivelCena {
   largura: number
   altura: number
   cliques: number
-  /** ``bloqueada``: já jogada numa partida que o Superadmin recomeçou. */
+  /** ``bloqueada``: já jogada numa partida que a gestão recomeçou. */
   cenas: { codigo: string; nome: string; descricao: string | null; bloqueada?: boolean }[]
   cena: string | null
   etapa: 'escolher_cena' | 'jogando' | 'fim'

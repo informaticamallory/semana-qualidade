@@ -1,4 +1,4 @@
-"""Recomeçar a estação de um participante (só o Superadmin)."""
+"""Recomeçar a estação de um participante (gestão: Superadmin e Gestor)."""
 
 from __future__ import annotations
 

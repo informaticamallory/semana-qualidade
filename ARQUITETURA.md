@@ -1081,16 +1081,19 @@ Especificação TI (04/12/2026) e pacote `Jeito_Certo_de_Fazer_TI`:
 - Testes de aceite da especificação em `tests/test_conteudo_sdq26.py`.
 - Testes em `tests/test_avaliador_ideias.py`.
 
-### 3.46 Recomeçar a estação de um participante (só Superadmin)
+### 3.46 Recomeçar a estação de um participante (gestão)
 
 Pedido de 07/12/2026: por duas vezes alguém clicou sem querer e perdeu a
-estação, que é de partida única. A regra continua valendo para todos; o
-Superadmin ganha a saída para o caso a caso.
+estação, que é de partida única. A regra continua valendo para todos; a
+gestão ganha a saída para o caso a caso. No começo era só o Superadmin; no
+mesmo dia o cliente pediu que o Gestor da Qualidade também pudesse.
 
 - **Onde:** Respostas › Por pessoa › ficha da pessoa, botão **Recomeçar** em
   cada estação. A ficha também passa a dizer "Começou em … e não respondeu"
-  quando há partida sem resposta. Gestor e participante não veem o botão, e as
-  rotas exigem `UsuarioSuperadmin` (403 para os outros):
+  quando há partida sem resposta. Participante não vê o botão, e as rotas
+  exigem `UsuarioGestao` (Superadmin e Gestor; 403 para os outros). A gestão
+  não recomeça a própria partida do modo colaborador: só quem conta como
+  participante da campanha entra na lista.
   `GET /campanhas/{id}/participantes/{usuario}/estacoes` e
   `POST …/estacoes/{estacao}/recomecar` com `motivo` (5 a 500 caracteres).
 - **O que sai** (`services/recomecar_estacao.py`): a partida, as respostas da

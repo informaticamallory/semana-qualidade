@@ -116,7 +116,7 @@ class _Cena:
         if tipo == ESCOLHER_CENA:
             exigir(estado["cena"] is None, "A cena já foi escolhida.")
             codigo = _cena(conteudo, acao.get("cena"))["codigo"]
-            # Partida recomeçada pelo Superadmin: a cena já jogada não volta.
+            # Partida recomeçada pela gestão: a cena já jogada não volta.
             exigir(
                 codigo not in estado.get("cenas_bloqueadas", []),
                 "Você já jogou esta cena. Escolha a outra.",

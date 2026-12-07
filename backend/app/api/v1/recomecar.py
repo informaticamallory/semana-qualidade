@@ -1,4 +1,4 @@
-"""Recomeçar a estação de um participante — exclusivo do Superadmin.
+"""Recomeçar a estação de um participante — gestão (Superadmin e Gestor).
 
 A partida única continua valendo para todos; esta é a saída para quem clicou
 sem querer e perdeu a estação. Cada recomeço exige motivo e fica no Histórico
@@ -11,7 +11,7 @@ from dataclasses import asdict
 
 from fastapi import APIRouter
 
-from app.api.deps import IpCliente, SessaoDB, UsuarioSuperadmin
+from app.api.deps import IpCliente, SessaoDB, UsuarioGestao
 from app.models.enums import TipoNotificacao
 from app.schemas.comum import Mensagem
 from app.schemas.recomecar import RecomecoEntrada, TentativaNaEstacaoSaida
@@ -27,7 +27,7 @@ router = APIRouter(
 
 @router.get("", response_model=list[TentativaNaEstacaoSaida])
 def listar(
-    campanha_id: int, usuario_id: int, db: SessaoDB, autor: UsuarioSuperadmin
+    campanha_id: int, usuario_id: int, db: SessaoDB, autor: UsuarioGestao
 ) -> list[TentativaNaEstacaoSaida]:
     """O que o participante já fez em cada estação e se dá para recomeçar."""
     campanha = campanhas.obter_para_gestao(db, campanha_id, autor)
@@ -41,7 +41,7 @@ def recomecar(
     estacao_id: int,
     dados: RecomecoEntrada,
     db: SessaoDB,
-    autor: UsuarioSuperadmin,
+    autor: UsuarioGestao,
     ip: IpCliente,
 ) -> Mensagem:
     """Apaga a tentativa da estação para a pessoa jogar de novo, do zero."""

@@ -1,9 +1,9 @@
-"""Recomeçar a estação de um participante (só o Superadmin).
+"""Recomeçar a estação de um participante (gestão: Superadmin e Gestor).
 
 A regra da campanha é a partida única: quem começa uma estação não joga de
 novo. Na prática, já houve quem clicasse sem querer e perdesse a estação. Para
-esses casos o Superadmin pode devolver a estação ao participante, sempre com
-motivo.
+esses casos a gestão (Superadmin e Gestor da Qualidade, pedido de 07/12/2026)
+pode devolver a estação ao participante, sempre com motivo.
 
 O que sai é só a tentativa daquela estação: a partida, as respostas (com as
 revisões e os rascunhos), os pontos lançados por elas, o progresso e o carimbo.
@@ -46,7 +46,7 @@ ACAO_RECOMECO = "ESTACAO_RECOMECADA"
 
 @dataclass
 class TentativaNaEstacao:
-    """O que o participante já fez numa estação, para a tela do Superadmin."""
+    """O que o participante já fez numa estação, para a tela da gestão."""
 
     estacao_id: int
     ordem: int

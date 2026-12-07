@@ -147,18 +147,33 @@ def test_lista_diz_quando_nao_ha_o_que_recomecar(
     assert resposta.status_code == 409
 
 
-def test_so_o_superadmin_recomeca(
+def test_participante_nao_recomeca(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
     campanha, _, ana, estacao = cenario(client, criar_usuario, criar_campanha, autenticar, db)
+    cabecalho = autenticar("0123")
 
-    for matricula in ("SGQ001", "0123"):
-        cabecalho = autenticar(matricula)
-        assert client.get(url(campanha, ana), headers=cabecalho).status_code == 403
-        assert recomecar(client, campanha, ana, estacao, cabecalho).status_code == 403
-
+    assert client.get(url(campanha, ana), headers=cabecalho).status_code == 403
+    assert recomecar(client, campanha, ana, estacao, cabecalho).status_code == 403
     assert db.query(Resposta).count() == 1
     assert db.query(LogAuditoria).filter_by(acao="ESTACAO_RECOMECADA").count() == 0
+
+
+def test_gestor_tambem_recomeca(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    """Pedido de 07/12/2026: o Gestor da Qualidade também recomeça."""
+    campanha, _, ana, estacao = cenario(client, criar_usuario, criar_campanha, autenticar, db)
+    gestor = autenticar("SGQ001")
+
+    [linha] = client.get(url(campanha, ana), headers=gestor).json()
+    resposta = recomecar(client, campanha, ana, estacao, gestor)
+
+    assert linha["pode_recomecar"] is True
+    assert resposta.status_code == 200, resposta.text
+    assert db.query(Resposta).count() == 0
+    log = db.query(LogAuditoria).filter_by(acao="ESTACAO_RECOMECADA").one()
+    assert log.usuario_id == db.query(Usuario).filter_by(matricula="SGQ001").one().id
 
 
 def test_exige_motivo(client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session) -> None:
