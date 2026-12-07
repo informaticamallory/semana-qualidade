@@ -281,7 +281,7 @@ export function PainelIdeias({
         <Modal
           titulo={`Ideia de ${selecionada.participante.nome_completo}`}
           aoFechar={() => setAberta(null)}
-          largura="lg"
+          largura="xl"
         >
           <PainelDaIdeia
             key={selecionada.id}
@@ -488,22 +488,31 @@ function PainelDaIdeia({
   const url = `/api/v1/campanhas/${campanhaId}/sugestoes/${sugestao.id}`
 
   const avaliar = useMutation({
-    mutationFn: async () =>
-      (
+    // ``escolher``: salva a nota e já escolhe entre as melhores, numa chamada
+    // só (o servidor só aceita a escolha da gestão). Sem ele, a nota mantém a
+    // escolha como está.
+    mutationFn: async (escolher: boolean) => {
+      const destaque = escolher || sugestao.destaque
+      const dados = (
         await api.post<ResultadoAvaliacaoSugestao>(`${url}/avaliar`, {
           nota,
           justificativa: justificativa || null,
-          // A escolha entre as melhores é o botão abaixo; a nota não a desfaz.
-          status: sugestao.destaque ? 'SELECIONADA' : 'AVALIADA',
-          destaque: sugestao.destaque,
+          status: destaque ? 'SELECIONADA' : 'AVALIADA',
+          destaque,
           observacao_interna: observacao || null,
           motivo_revisao: motivo || null,
         })
-      ).data,
-    onSuccess: (dados) => {
+      ).data
+      return { dados, escolher }
+    },
+    onSuccess: ({ dados, escolher }) => {
       setEditando(false)
       setMotivo('')
-      aoConcluir(dados.mensagem)
+      aoConcluir(
+        escolher
+          ? `${dados.mensagem} Ideia de ${sugestao.participante.nome_completo} escolhida entre as melhores.`
+          : dados.mensagem,
+      )
     },
     onError: aoFalhar,
   })
@@ -528,61 +537,43 @@ function PainelDaIdeia({
   const motivoFalta = jaAvaliada && motivo.trim().length === 0
   const podeEscolher = sugestao.destaque || semPontos || jaAvaliada
 
+  // A gestão pode salvar a nota e já escolher, sem esperar o botão separado.
+  const podeSalvarEEscolher = !modoAvaliador && !sugestao.destaque && !semPontos
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <Avatar
-          nome={sugestao.participante.nome_completo}
-          fotoUrl={sugestao.participante.foto_url}
-          tamanho="p"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm text-slate-600">
-            Matrícula {sugestao.participante.matricula}
-            {sugestao.participante.setor && ` · ${sugestao.participante.setor.nome}`}
-            {sugestao.area && ` · ${sugestao.area}`}
-          </p>
-          <p className="text-xs text-slate-500">Enviada em {formatarDataHora(sugestao.enviado_em)}</p>
+    // No computador, a ideia à esquerda e a avaliação à direita: cabe na tela
+    // sem rolar (pedido de 07/12/2026). No celular, uma coluna.
+    <div className="grid gap-5 lg:grid-cols-2 lg:gap-6">
+      <div className="min-w-0 space-y-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Avatar
+            nome={sugestao.participante.nome_completo}
+            fotoUrl={sugestao.participante.foto_url}
+            tamanho="p"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-slate-600">
+              Matrícula {sugestao.participante.matricula}
+              {sugestao.participante.setor && ` · ${sugestao.participante.setor.nome}`}
+              {sugestao.area && ` · ${sugestao.area}`}
+            </p>
+            <p className="text-xs text-slate-500">
+              Enviada em {formatarDataHora(sugestao.enviado_em)}
+            </p>
+          </div>
+          <Etiquetas sugestao={sugestao} semPontos={semPontos} notaMaxima={notaMaxima} />
         </div>
-        <Etiquetas sugestao={sugestao} semPontos={semPontos} notaMaxima={notaMaxima} />
+
+        <ConteudoDaIdeia sugestao={sugestao} rotuloBeneficio={rotuloBeneficio} />
+
+        {propria && (
+          <Alerta tipo="info">
+            Esta é a sua ideia. Quem dá a nota é outra pessoa: você não avalia a própria ideia.
+          </Alerta>
+        )}
       </div>
 
-      <ConteudoDaIdeia sugestao={sugestao} rotuloBeneficio={rotuloBeneficio} />
-
-      {propria && (
-        <Alerta tipo="info">
-          Esta é a sua ideia. Quem dá a nota é outra pessoa: você não avalia a própria ideia.
-        </Alerta>
-      )}
-
-      {/* Escolher entre as melhores (só a gestão) ------------------------ */}
-      {!modoAvaliador && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-amarelo-400 bg-amarelo-50 px-4 py-3">
-          <p className="text-sm text-azul-900">
-            {sugestao.destaque
-              ? 'Esta ideia está entre as escolhidas.'
-              : podeEscolher
-                ? 'Gostou? Escolha esta ideia entre as melhores.'
-                : 'Dê a nota antes de escolher esta ideia entre as melhores.'}
-          </p>
-          <Botao
-            variante={sugestao.destaque ? 'contorno' : 'secundario'}
-            disabled={!podeEscolher}
-            carregando={escolher.isPending}
-            onClick={() => escolher.mutate()}
-            iconeEsquerda={
-              sugestao.destaque ? (
-                <StarOff className="h-4 w-4" aria-hidden />
-              ) : (
-                <Star className="h-4 w-4" aria-hidden />
-              )
-            }
-          >
-            {sugestao.destaque ? 'Tirar da escolha' : 'Escolher como melhor'}
-          </Botao>
-        </div>
-      )}
-
+      <div className="min-w-0 space-y-4">
       {/* Nota ------------------------------------------------------------ */}
       {propria ? null : !editando ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -607,7 +598,7 @@ function PainelDaIdeia({
           </Botao>
         </div>
       ) : (
-        <div className="space-y-4 border-t border-slate-200 pt-4">
+        <div className="space-y-4 max-lg:border-t max-lg:border-slate-200 max-lg:pt-4">
           {!semPontos && (
             <div className="max-w-xs">
               <Campo
@@ -663,13 +654,24 @@ function PainelDaIdeia({
           )}
           <div className="flex flex-wrap gap-2">
             <Botao
-              carregando={avaliar.isPending}
-              disabled={!notaValida || motivoFalta}
-              onClick={() => avaliar.mutate()}
+              carregando={avaliar.isPending && avaliar.variables === false}
+              disabled={!notaValida || motivoFalta || avaliar.isPending}
+              onClick={() => avaliar.mutate(false)}
               iconeEsquerda={<Check className="h-4 w-4" aria-hidden />}
             >
               {semPontos ? 'Marcar como avaliada' : 'Salvar nota'}
             </Botao>
+            {podeSalvarEEscolher && (
+              <Botao
+                variante="secundario"
+                carregando={avaliar.isPending && avaliar.variables === true}
+                disabled={!notaValida || motivoFalta || avaliar.isPending}
+                onClick={() => avaliar.mutate(true)}
+                iconeEsquerda={<Star className="h-4 w-4" aria-hidden />}
+              >
+                Salvar e escolher como melhor
+              </Botao>
+            )}
             {jaAvaliada && (
               <Botao variante="sutil" onClick={() => setEditando(false)}>
                 Cancelar
@@ -678,6 +680,32 @@ function PainelDaIdeia({
           </div>
         </div>
       )}
+
+      {/* Escolher entre as melhores (só a gestão), depois da nota --------- */}
+      {!modoAvaliador && podeEscolher && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-amarelo-400 bg-amarelo-50 px-4 py-3">
+          <p className="text-sm text-azul-900">
+            {sugestao.destaque
+              ? 'Esta ideia está entre as escolhidas.'
+              : 'Gostou? Escolha esta ideia entre as melhores.'}
+          </p>
+          <Botao
+            variante={sugestao.destaque ? 'contorno' : 'secundario'}
+            carregando={escolher.isPending}
+            onClick={() => escolher.mutate()}
+            iconeEsquerda={
+              sugestao.destaque ? (
+                <StarOff className="h-4 w-4" aria-hidden />
+              ) : (
+                <Star className="h-4 w-4" aria-hidden />
+              )
+            }
+          >
+            {sugestao.destaque ? 'Tirar da escolha' : 'Escolher como melhor'}
+          </Botao>
+        </div>
+      )}
+      </div>
     </div>
   )
 }

@@ -1242,6 +1242,11 @@ aberta. Decisão dele: **aceitar a ideia a qualquer momento** da campanha.
   pontos já gravados guardam o texto antigo ("Sugestão de melhoria").
 - **Teste:** `test_ideia_antes_de_a_estacao_abrir_e_aceita_sem_mexer_na_estacao`
   substitui o que exigia a recusa (403).
+- **Janela da ideia na gestão:** em duas colunas no computador (ideia à
+  esquerda, nota à direita), sem rolagem em 1366×768. A nota vem antes da
+  escolha, e o botão "Salvar e escolher como melhor" faz as duas coisas numa
+  chamada (`/avaliar` com `destaque`, que o servidor só aceita da gestão). A
+  escolha separada continua exigindo nota salva quando a campanha tem teto.
 
 ---
 
