@@ -30,7 +30,7 @@ from app.models.questao import Questao
 from app.models.resposta import ProgressoEstacao, RascunhoResposta, Resposta, RespostaRevisao
 from app.models.sugestao import Sugestao
 from app.models.usuario import Usuario
-from app.services import calendario, conquistas, partidas
+from app.services import calendario, conquistas, cronometro, partidas
 from app.services.correcao import ResultadoCorrecao, corrigir
 from app.services.pontuacao import aplicar_atraso
 from app.services.questoes import gabarito_associacao
@@ -428,6 +428,9 @@ def enviar(
     partida, _ = partidas.comecar(
         db, campanha=campanha, usuario=usuario, estacao=estacao, agora=instante
     )
+    # Estação com tempo: depois do fim (com a tolerância), a resposta não vale.
+    if cronometro.esgotado(partida, instante):
+        raise Conflito(cronometro.MENSAGEM_ESGOTADO)
 
     resultado = corrigir(
         questao,

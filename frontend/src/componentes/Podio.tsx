@@ -1,6 +1,6 @@
 import { Medal } from 'lucide-react'
 import { Avatar } from '@/componentes/Avatar'
-import { formatarPontos } from '@/lib/formato'
+import { formatarDuracao, formatarPontos } from '@/lib/formato'
 import type { LinhaDoRanking } from '@/lib/tipos'
 
 /** A medalha segue a colocação: empatados em 1º levam ouro, mesmo no degrau do lado. */
@@ -68,8 +68,13 @@ export function Podio({
               <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-snug">
                 {linha.participante.nome_completo}
               </span>
-              <span className="shrink-0 text-xs font-bold">
+              <span className="shrink-0 text-right text-xs font-bold">
                 {formatarPontos(linha.pontos)} pts
+                {linha.tempo_segundos !== null && (
+                  <span className="block text-[11px] font-semibold opacity-75">
+                    {formatarDuracao(linha.tempo_segundos, 2)}
+                  </span>
+                )}
               </span>
             </li>
           ))}
@@ -131,6 +136,14 @@ function DegrausDoPodio({
                 <p className="text-xs font-semibold text-white">
                   {formatarPontos(linha.pontos)} pts
                 </p>
+                {linha.tempo_segundos !== null && (
+                  <p
+                    className="text-[11px] text-slate-300"
+                    title="Tempo somado nas estações com tempo (desempate)"
+                  >
+                    {formatarDuracao(linha.tempo_segundos, 2)}
+                  </p>
+                )}
               </div>
             </div>
           </li>

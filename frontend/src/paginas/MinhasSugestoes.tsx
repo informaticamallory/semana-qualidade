@@ -27,7 +27,7 @@ export default function MinhasSugestoes() {
   const rotuloBeneficio = (codigo: string) =>
     beneficios.data?.find((item) => item.codigo === codigo)?.rotulo ?? codigo
 
-  if (sugestoes.isPending) return <Carregando texto="Carregando suas sugestões…" />
+  if (sugestoes.isPending) return <Carregando texto="Carregando suas ideias…" />
 
   if (sugestoes.isError) {
     const semCampanha =
@@ -39,13 +39,13 @@ export default function MinhasSugestoes() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-azul-900">Sugestões de melhoria</h1>
+      <h1 className="text-2xl font-bold text-azul-900">Ideias de melhoria</h1>
 
       <FormularioSugestao jaEnviou={sugestoes.data.length > 0} />
 
       {sugestoes.data.length > 0 && (
         <Cartao>
-          <h2 className="text-lg font-bold text-azul-900">Suas sugestões</h2>
+          <h2 className="text-lg font-bold text-azul-900">Suas ideias</h2>
 
           <ul className="mt-4 space-y-4">
             {sugestoes.data.map((sugestao) => (
@@ -105,7 +105,7 @@ export default function MinhasSugestoes() {
                     <p className="text-sm font-semibold text-emerald-800">
                       {sugestao.pontuavel
                         ? `${formatarPontos(sugestao.pontuacao_final)} ponto(s) creditado(s)`
-                        : 'Avaliada (sem pontos: não é a sua primeira sugestão)'}
+                        : 'Avaliada (sem pontos: não é a sua primeira ideia)'}
                     </p>
                     {sugestao.pontuavel && sugestao.dias_atraso > 0 && (
                       <p className="mt-0.5 text-xs text-emerald-700">

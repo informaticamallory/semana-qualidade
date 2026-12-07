@@ -225,9 +225,11 @@ def enviar_sugestao(
     )
 
     estacao = servico.estacao_de_melhoria(db, campanha.id)
-    if estacao is not None:
-        # Mandar a Ideia que Vale também abre a partida da estação. A ideia é
-        # opcional: a estação conclui com o jogo.
+    # Com a estação aberta (a ideia ganhou referência de liberação), mandar a
+    # Ideia que Vale também abre a partida da estação. Antes de a estação abrir
+    # a ideia é só registrada: a partida e o progresso esperam a estação. A
+    # ideia é opcional: a estação conclui com o jogo.
+    if estacao is not None and sugestao.liberado_em is not None:
         servico_partidas.comecar(db, campanha=campanha, usuario=usuario, estacao=estacao)
         servico_respostas.marcar_inicio(db, campanha, usuario, estacao)
         servico_respostas.atualizar_progresso(db, campanha, usuario, estacao)
@@ -361,7 +363,7 @@ def avaliar(
     de ideias: o sistema não pontua sozinho nem classifica por inteligência
     artificial (seção 13.3). Ninguém avalia a própria ideia.
     """
-    campanhas.garantir_editavel(campanha, "avaliar sugestões")
+    campanhas.garantir_editavel(campanha, "avaliar ideias")
     sugestao = servico.obter(db, campanha, sugestao_id)
 
     vigente = servico.avaliacao_vigente(db, sugestao.id)
@@ -411,7 +413,7 @@ def avaliar(
 
     if not sugestao.pontuavel:
         mensagem = (
-            "Sugestão avaliada. Como não é a primeira do participante nesta campanha, "
+            "Ideia avaliada. Como não é a primeira do participante nesta campanha, "
             "ela não gera pontos."
         )
     elif reavaliacao:
@@ -421,7 +423,7 @@ def avaliar(
             else "Avaliação revisada. A pontuação não mudou."
         )
     else:
-        mensagem = f"Sugestão avaliada: {sugestao.pontuacao_final} ponto(s) creditado(s)."
+        mensagem = f"Ideia avaliada: {sugestao.pontuacao_final} ponto(s) creditado(s)."
 
     return ResultadoAvaliacaoSugestao(
         sugestao_id=sugestao.id,
@@ -445,7 +447,7 @@ def mudar_status(
     ip: IpCliente,
 ) -> SugestaoGestor:
     """Move a sugestão no fluxo sem atribuir nota (seção 13.2)."""
-    campanhas.garantir_editavel(campanha, "alterar sugestões")
+    campanhas.garantir_editavel(campanha, "alterar ideias")
     sugestao = servico.obter(db, campanha, sugestao_id)
     anterior = sugestao.status
 
@@ -488,7 +490,7 @@ def escolher_destaque(
     ip: IpCliente,
 ) -> SugestaoGestor:
     """Escolhe a ideia entre as melhores, com um clique (tela de Ideias)."""
-    campanhas.garantir_editavel(campanha, "alterar sugestões")
+    campanhas.garantir_editavel(campanha, "alterar ideias")
     sugestao = servico.obter(db, campanha, sugestao_id)
     servico.escolher_como_melhor(db, campanha=campanha, sugestao=sugestao, autor=autor)
     auditoria.registrar(
@@ -513,7 +515,7 @@ def remover_destaque(
     autor: UsuarioGestao,
     ip: IpCliente,
 ) -> Mensagem:
-    campanhas.garantir_editavel(campanha, "alterar sugestões")
+    campanhas.garantir_editavel(campanha, "alterar ideias")
     sugestao = servico.obter(db, campanha, sugestao_id)
     sugestao.destaque = False
     # Quem saiu da escolha volta a ser só avaliada (ou recebida, sem nota).

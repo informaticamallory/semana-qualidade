@@ -48,7 +48,7 @@ const TITULO_LISTA: Record<ListaIndicador, string> = {
 
 const DESCRICAO_LISTA: Record<ListaIndicador, string> = {
   TODOS: 'Participantes com inscrição na campanha.',
-  INICIOU: 'Participantes que enviaram ao menos uma resposta ou sugestão.',
+  INICIOU: 'Participantes que enviaram ao menos uma resposta ou ideia.',
   CONCLUIDA: 'Participantes que concluíram todas as etapas obrigatórias.',
 }
 

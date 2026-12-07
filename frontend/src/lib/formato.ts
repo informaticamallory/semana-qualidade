@@ -42,6 +42,34 @@ export function formatarPontos(valor: number | string | null | undefined): strin
 }
 
 /**
+ * Duração em minutos e segundos: "2 min", "1 min 30 s", "45 s".
+ * Com `casas`, os segundos levam decimais ("1 min 23,45 s"): é o tempo do
+ * desempate, que conta centésimos.
+ */
+export function formatarDuracao(
+  segundos: number | string | null | undefined,
+  casas = 0,
+): string {
+  if (segundos === null || segundos === undefined) return '-'
+  const total = Math.max(0, typeof segundos === 'string' ? Number(segundos) : segundos)
+  const minutos = Math.floor(total / 60)
+  const resto = total - minutos * 60
+  const textoResto = new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: casas,
+    maximumFractionDigits: casas,
+  }).format(casas ? resto : Math.round(resto))
+  if (minutos === 0) return `${textoResto} s`
+  if (Number(resto.toFixed(casas)) === 0) return `${minutos} min`
+  return `${minutos} min ${textoResto} s`
+}
+
+/** Contagem regressiva no formato de relógio: "1:05", "0:09". */
+export function formatarRelogio(segundos: number): string {
+  const inteiro = Math.max(0, Math.ceil(segundos))
+  return `${Math.floor(inteiro / 60)}:${String(inteiro % 60).padStart(2, '0')}`
+}
+
+/**
  * Converte um instante UTC para o valor de um campo `datetime-local`.
  *
  * O locale sueco é usado de propósito: produz "2026-05-11 08:00", que vira

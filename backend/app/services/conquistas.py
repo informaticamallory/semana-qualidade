@@ -73,7 +73,7 @@ CATALOGO_INICIAL = [
     {
         "codigo": "IDEIA_EM_DESTAQUE",
         "nome": "Ideia em Destaque",
-        "descricao": "Teve uma sugestão selecionada pela gestão da qualidade.",
+        "descricao": "Teve uma ideia selecionada pela gestão da qualidade.",
         "icone": "lightbulb",
         "criterio": CriterioConquista.SUGESTAO_DESTAQUE,
         "config": {},

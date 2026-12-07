@@ -43,7 +43,7 @@ from app.schemas.jornada import (
 )
 from app.schemas.pontuacao import ExtratoPontuacao, LancamentoSaida, RespostaNoExtrato
 from app.schemas.relatorio import MinhaElegibilidade
-from app.services import auditoria, calendario
+from app.services import auditoria, calendario, cronometro
 from app.services import avaliacao as servico_avaliacao
 from app.services import campanhas as servico
 from app.services import curiosidades as servico_curiosidades
@@ -299,6 +299,9 @@ def abrir_estacao(estacao_id: int, db: SessaoDB, usuario: UsuarioParticipante) -
     )
     desafio = servico_respostas.obter_desafio(db, estacao.id)
 
+    # O tempo acabou com a página fechada (ou na contagem da tela): encerra
+    # agora, com o que foi feito, antes de montar a estação.
+    cronometro.fechar_se_esgotou(db, campanha=campanha, usuario=usuario, estacao=estacao)
     servico_respostas.marcar_inicio(db, campanha, usuario, estacao)
     # Recalcula aqui também: o gestor pode ter publicado perguntas novas desde
     # a última resposta, e o contador precisa refletir a estação de agora.
@@ -367,6 +370,7 @@ def abrir_estacao(estacao_id: int, db: SessaoDB, usuario: UsuarioParticipante) -
         pontuacao_maxima_sugestao=campanha.pontuacao_maxima_sugestao,
         permite_revisao=campanha.permite_revisao,
         partida=_partida_saida(db, partida) if partida is not None else None,
+        tempo_limite_segundos=estacao.tempo_limite_segundos,
     )
 
 
@@ -383,6 +387,11 @@ def _partida_saida(db: SessaoDB, partida: Partida) -> PartidaSaida:
         encerrada_em=partida.encerrada_em,
         motivo_fim=partida.motivo_fim,
         jogo=jogo,
+        tempo_limite_segundos=(
+            partida.tempo_limite_segundos if partida.cronometro_desde is not None else None
+        ),
+        tempo_restante=cronometro.restante(partida),
+        tempo_esgotado=cronometro.esgotado(partida),
     )
 
 
@@ -406,6 +415,7 @@ def comecar_estacao(
     estacao = _estacao_da_campanha(db, campanha, estacao_id)
 
     servico_respostas.garantir_estacao_liberada(db, campanha, estacao, para_responder=True)
+    cronometro.fechar_se_esgotou(db, campanha=campanha, usuario=usuario, estacao=estacao)
     partida, _ = servico_jogos.comecar(db, campanha=campanha, usuario=usuario, estacao=estacao)
     servico_respostas.marcar_inicio(db, campanha, usuario, estacao)
     db.commit()

@@ -1,11 +1,20 @@
-import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, FlaskConical, ListOrdered, Pencil, Plus, X } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  CalendarClock,
+  FlaskConical,
+  ListOrdered,
+  Lock,
+  Pencil,
+  Plus,
+  Timer,
+  X,
+} from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { TesteComoColaborador } from '@/componentes/TesteComoColaborador'
 import { Alerta, Botao, Carregando, Cartao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
-import { formatarDataHora, formatarPontos } from '@/lib/formato'
+import { formatarDataHora, formatarDuracao, formatarPontos } from '@/lib/formato'
 import {
   ROTULO_ATITUDE,
   ROTULO_STATUS_CONTEUDO,
@@ -128,6 +137,7 @@ export function DesafiosDaCampanha({ campanhaId }: { campanhaId: number }) {
                     {lista.length === 0 ? 'Criar primeira pergunta' : 'Adicionar pergunta'}
                   </Botao>
                 </Link>
+                <TempoDaEstacao campanhaId={campanhaId} estacao={estacao} />
               </div>
             </div>
 
@@ -138,6 +148,16 @@ export function DesafiosDaCampanha({ campanhaId }: { campanhaId: number }) {
               </strong>{' '}
               em perguntas publicadas · {publicadas.filter((item) => item.obrigatoria).length}{' '}
               obrigatória(s)
+              {estacao.tempo_limite_segundos !== null && (
+                <>
+                  {' '}
+                  · tempo de{' '}
+                  <strong className="font-semibold text-azul-900">
+                    {formatarDuracao(estacao.tempo_limite_segundos)}
+                  </strong>
+                  {estacao.tempo_travado && ' (travado: a estação já tem partida)'}
+                </>
+              )}
             </p>
 
             {lista.length === 0 ? (
@@ -199,6 +219,81 @@ export function DesafiosDaCampanha({ campanhaId }: { campanhaId: number }) {
           </Cartao>
         )
       })}
+    </div>
+  )
+}
+
+/** Opções de tempo: de 30 s a 2 min, de 15 em 15 s (o servidor aceita 10 a 120). */
+const OPCOES_DE_TEMPO = [30, 45, 60, 75, 90, 105, 120]
+
+/**
+ * Tempo da partida da estação (pedido de 07/12/2026), para Superadmin e
+ * Gestor. Corre do "Começar"; ao acabar, a estação encerra com o que foi
+ * feito, e o tempo gasto desempata o ranking. Com partida começada o tempo
+ * trava, para valer igual para todos (o servidor também recusa).
+ */
+function TempoDaEstacao({ campanhaId, estacao }: { campanhaId: number; estacao: Estacao }) {
+  const clienteQuery = useQueryClient()
+  const [erro, setErro] = useState<string | null>(null)
+  const salvar = useMutation({
+    mutationFn: async (segundos: number | null) =>
+      (
+        await api.put<Estacao>(
+          `/api/v1/campanhas/${campanhaId}/estacoes/${estacao.id}/tempo`,
+          { segundos },
+        )
+      ).data,
+    onSuccess: () => {
+      setErro(null)
+      void clienteQuery.invalidateQueries({ queryKey: ['campanha', campanhaId, 'estacoes'] })
+    },
+    onError: (falha) => setErro(mensagemDeErro(falha)),
+  })
+
+  const atual = estacao.tempo_limite_segundos
+  const opcoes =
+    atual !== null && !OPCOES_DE_TEMPO.includes(atual) ? [...OPCOES_DE_TEMPO, atual] : OPCOES_DE_TEMPO
+  const travado = estacao.tempo_travado
+
+  return (
+    <div>
+      <label
+        className={`flex min-h-11 items-center gap-2 rounded-xl border-2 px-3 text-sm font-semibold ${
+          travado ? 'border-slate-200 bg-slate-50 text-slate-500' : 'border-slate-300 text-azul-900'
+        }`}
+        title={
+          travado
+            ? 'A estação já tem partida começada: o tempo não muda mais, para valer igual para todos.'
+            : 'Tempo da partida, a partir do Começar. Ao acabar, a estação encerra e vale o que foi feito.'
+        }
+      >
+        {travado ? (
+          <Lock className="h-4 w-4" aria-hidden />
+        ) : (
+          <Timer className="h-4 w-4" aria-hidden />
+        )}
+        Tempo
+        <select
+          value={atual ?? ''}
+          disabled={travado || salvar.isPending}
+          onChange={(evento) =>
+            salvar.mutate(evento.target.value === '' ? null : Number(evento.target.value))
+          }
+          className="min-h-9 rounded-lg bg-transparent pr-1 font-semibold focus:outline-none disabled:cursor-not-allowed"
+          aria-label={`Tempo da estação ${estacao.nome}`}
+        >
+          <option value="">Sem tempo</option>
+          {opcoes
+            .slice()
+            .sort((a, b) => a - b)
+            .map((segundos) => (
+              <option key={segundos} value={segundos}>
+                {formatarDuracao(segundos)}
+              </option>
+            ))}
+        </select>
+      </label>
+      {erro && <p className="mt-1 max-w-xs text-xs text-red-700">{erro}</p>}
     </div>
   )
 }

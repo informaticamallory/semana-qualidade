@@ -52,7 +52,7 @@ export const ROTULO_PERMISSAO: Record<string, string> = {
   GERIR_CAMPANHAS: 'Criar, editar, publicar, arquivar e excluir campanhas',
   GERIR_QUESTOES: 'Gerenciar o banco de questões',
   PROGRAMAR_DESAFIOS: 'Organizar estações e programar desafios',
-  AVALIAR_RESPOSTAS: 'Avaliar respostas e sugestões',
+  AVALIAR_RESPOSTAS: 'Avaliar respostas e ideias',
   ACOMPANHAR_RESULTADOS: 'Acompanhar participantes, respostas e indicadores',
   CONFIGURAR_RANKING: 'Configurar o pódio e o ranking',
   PARTICIPAR_JORNADA: 'Fazer a jornada e responder desafios',

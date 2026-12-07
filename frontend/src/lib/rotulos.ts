@@ -54,7 +54,7 @@ export const ROTULO_ORIGEM_PONTO: Record<
   string
 > = {
   QUESTAO: 'Desafio',
-  SUGESTAO: 'Sugestão de melhoria',
+  SUGESTAO: 'Ideia de melhoria',
   CONQUISTA: 'Conquista',
   AJUSTE: 'Ajuste',
 }

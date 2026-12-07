@@ -437,7 +437,7 @@ function ConteudoDaIdeia({
     <div className="space-y-3 rounded-xl bg-slate-50 p-4">
       {sugestao.onde && <Bloco titulo="Onde">{sugestao.onde}</Bloco>}
       {sugestao.problema && <Bloco titulo="Problema ou oportunidade">{sugestao.problema}</Bloco>}
-      <Bloco titulo="Sugestão">{sugestao.descricao}</Bloco>
+      <Bloco titulo="Ideia">{sugestao.descricao}</Bloco>
       {sugestao.beneficios.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {sugestao.beneficios.map((codigo) => (

@@ -216,6 +216,9 @@ class Estacao(Base, TimestampMixin):
     curiosidade: Mapped[str | None] = mapped_column(Text)
     icone: Mapped[str | None] = mapped_column(String(60))
     ativa: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Tempo da partida, em segundos (até 120); vazio = sem tempo. Conta do
+    # "Começar" e entra no desempate do ranking (services.cronometro).
+    tempo_limite_segundos: Mapped[int | None] = mapped_column(Integer)
 
     campanha = relationship("Campanha", back_populates="estacoes")
     desafio = relationship(

@@ -27,6 +27,8 @@ from app.models.usuario import Usuario
 
 MOTIVO_CONCLUIDA = "concluida"
 MOTIVO_ABANDONADA = "abandonada"
+# O tempo da estação acabou (services.cronometro): vale o que foi feito.
+MOTIVO_TEMPO_ESGOTADO = "tempo_esgotado"
 
 
 def obter(db: Session, campanha_id: int, usuario_id: int, estacao_id: int) -> Partida | None:

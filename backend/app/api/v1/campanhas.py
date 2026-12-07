@@ -29,11 +29,12 @@ from app.schemas.campanha import (
     GestorVinculado,
     PendenciaSaida,
     ProntidaoCampanha,
+    TempoDaEstacaoEntrada,
     VincularGestorEntrada,
 )
 from app.schemas.comum import Mensagem, Pagina
 from app.schemas.usuario import UsuarioResumo
-from app.services import auditoria, calendario, campanha_teste, curiosidades
+from app.services import auditoria, calendario, campanha_teste, cronometro, curiosidades
 from app.services import campanhas as servico
 from app.services.usuarios import obter_ou_404
 
@@ -63,6 +64,7 @@ def _detalhe(db: SessaoDB, campanha: Campanha) -> CampanhaDetalhe:
 def _estacao_saida(db: SessaoDB, campanha: Campanha, estacao: Estacao) -> EstacaoSaida:
     saida = EstacaoSaida.model_validate(estacao)
     saida.curiosidade_sugerida = curiosidades.sugestao_da_estacao(estacao)
+    saida.tempo_travado = cronometro.tem_partida(db, estacao.id)
 
     desafio = db.scalar(select(DesafioDiario).where(DesafioDiario.estacao_id == estacao.id))
     if desafio is not None:
@@ -652,6 +654,44 @@ def atualizar_estacao(
         dados_novos={k: str(v) for k, v in alteracoes.items()},
         ip=ip,
     )
+    db.commit()
+    db.refresh(estacao)
+    return _estacao_saida(db, campanha, estacao)
+
+
+@router.put("/{campanha_id}/estacoes/{estacao_id}/tempo", response_model=EstacaoSaida)
+def definir_tempo(
+    campanha_id: int,
+    estacao_id: int,
+    dados: TempoDaEstacaoEntrada,
+    db: SessaoDB,
+    autor: UsuarioGestao,
+    ip: IpCliente,
+) -> EstacaoSaida:
+    """Tempo da partida da estação (até 2 minutos), critério de desempate.
+
+    Gestão: Superadmin e Gestor. Só muda enquanto a estação não tem partida,
+    para o tempo valer igual para todos (services.cronometro).
+    """
+    campanha = servico.obter_para_gestao(db, campanha_id, autor)
+    servico.garantir_editavel(campanha, "alterar o tempo da estação")
+    estacao = servico.obter_estacao(db, campanha, estacao_id)
+
+    antes = estacao.tempo_limite_segundos
+    cronometro.definir_limite(db, estacao, dados.segundos)
+    if antes != estacao.tempo_limite_segundos:
+        auditoria.registrar(
+            db,
+            acao="TEMPO_DA_ESTACAO",
+            entidade="estacoes",
+            entidade_id=estacao.id,
+            campanha_id=campanha.id,
+            usuario_id=autor.id,
+            descricao=f"Estação {estacao.ordem} ({estacao.nome}).",
+            dados_anteriores={"tempo_limite_segundos": antes},
+            dados_novos={"tempo_limite_segundos": estacao.tempo_limite_segundos},
+            ip=ip,
+        )
     db.commit()
     db.refresh(estacao)
     return _estacao_saida(db, campanha, estacao)

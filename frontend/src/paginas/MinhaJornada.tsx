@@ -86,7 +86,7 @@ function JornadaDoParticipante() {
               variante="contorno"
               iconeEsquerda={<Lightbulb className="h-4 w-4" aria-hidden />}
             >
-              Sugestões
+              Ideias
             </Botao>
           </Link>
           <Link to="/jornada/pontuacao">

@@ -625,6 +625,9 @@ turnos da fábrica.
 A migração `0004` acrescentou os critérios ao `ranking_homologado`, para a
 classificação congelada guardar o que decidiu cada posição.
 
+*Depois (07/12/2026):* o tempo somado nas estações com tempo entrou entre as
+notas máximas e o Contra o Relógio (3.49).
+
 ### 3.33 Ideia que Vale obrigatória e com nota
 
 > Substituída em 04/12/2026: a ideia voltou a ser opcional (3.42). A nota
@@ -987,6 +990,7 @@ Pedido do cliente (04/12/2026): a Ideia que Vale não é obrigatória, e a frase
   do prazo o servidor recusa o envio (`sugestoes.prazo_encerrado`), a tela
   fecha o formulário e avisa; antes, mostra "Envie sua ideia até …". O jogo da
   Melhorar não muda. `GET /jornada/sugestoes/prazo` informa a tela.
+- *Depois (07/12/2026):* a ideia passou a valer antes de a estação abrir (3.50).
 
 ### 3.43 Olhar de Qualidade: nova pontuação
 
@@ -1173,6 +1177,70 @@ HTML `Caminhos_da_Decisao/index.html` (07/12/2026), aprovado na prévia local:
   onde ainda é o original e ninguém começou partida nem respondeu (a partida
   guarda índices do conteúdo); com partida, mantém e avisa no log. Troca
   também o "Para levar para a rotina" onde ainda é o original.
+
+### 3.49 Tempo por estação (desempate)
+
+Pedido do cliente (07/12/2026): a gestão põe até 2 minutos em cada estação, e
+o tempo serve de desempate. Decisões dele: **critério separado** (os pontos
+não mudam; nada de misturar o tempo em casas decimais da pontuação), **ao
+acabar o tempo a estação encerra** e vale o que foi feito, e o tempo entra
+**depois das notas máximas**.
+
+- **Quem define:** Superadmin e Gestor, em Gestão › Estações, no seletor ao
+  lado de "Adicionar pergunta" (sem tempo, ou de 30 s a 2 min, de 15 em 15).
+  Rota `PUT /campanhas/{id}/estacoes/{id}/tempo` com `UsuarioGestao`;
+  o servidor aceita de 10 a 120 s (422 fora disso) e audita
+  `TEMPO_DA_ESTACAO`. **Trava** (409) quando a estação já tem partida, para o
+  tempo valer igual para todos; a tela mostra o cadeado.
+- **Relógio no servidor** (`services/cronometro.py`): a partida copia o limite
+  (`partidas.tempo_limite_segundos`) e marca `cronometro_desde` no Começar. Em
+  Melhorar, a ideia enviada antes não liga o relógio; só o jogo. O navegador só
+  exibe a contagem: quem decide se acabou é o servidor, com 3 s de tolerância
+  para a rede.
+- **Ao esgotar:** jogada ou resposta depois do prazo recebe 409. A partida é
+  fechada com `motivo_fim = "tempo_esgotado"` e `encerrada_em` = início +
+  limite, por `fechar_se_esgotou`, chamado ao abrir e ao começar a estação, e
+  por `fechar_esgotadas` na homologação. Jogo: vale o último progresso, como
+  na partida abandonada. Perguntas: valem as respondidas e a estação conclui.
+  Na tela, o quiz vai direto ao resultado e marca as que faltaram como "sem
+  resposta".
+- **Ranking:** ordem pontos → estações concluídas → estações com 100 →
+  **menos tempo** → Contra o Relógio → sorteio. O tempo é a soma, nas
+  estações ativas com tempo, do tempo gasto (até o limite, em centésimos);
+  estação não jogada conta o limite inteiro. Sem nenhuma estação com tempo, o
+  critério não existe (`tempo_segundos` nulo). Aparece no pódio e na lista
+  ("1 min 19,86 s") e é congelado em `ranking_homologado.tempo_segundos`.
+- **Tela do participante:** aviso antes do Começar e relógio flutuante
+  (laranja abaixo de 15 s), que recarrega a estação ao zerar.
+- **Migração `0019_tempo_por_estacao`:** só colunas novas, todas nulas; nada
+  muda enquanto a gestão não definir tempo.
+- **Verificado:** `tests/test_cronometro.py` (6 testes) e, no navegador (dev),
+  gestão definindo 1 e 2 min, aviso, relógio, fim por tempo no Fazer e o tempo
+  no ranking.
+
+### 3.50 Ideia a qualquer momento e "ideia" no lugar de "sugestão"
+
+Relato do cliente (07/12/2026): em "Sugestões de melhoria" o formulário
+aparecia, mas o envio falhava com "A estação de melhorias ainda não foi
+liberada", porque o servidor só aceitava a ideia com a estação Melhorar
+aberta. Decisão dele: **aceitar a ideia a qualquer momento** da campanha.
+
+- **Regra** (`sugestoes.enviar`): a ideia é aceita com a campanha publicada,
+  dentro do período e até o prazo das ideias (3.42), com a estação aberta,
+  fechada ou bloqueada pela gestão. Só com a estação aberta ela grava a
+  referência de atraso (`liberado_em`, `dias_atraso`); antes, fica sem.
+- **A estação não é tocada antes de abrir:** a rota só abre a partida e
+  recalcula progresso e passaporte quando a ideia tem `liberado_em`. Assim
+  nenhuma partida nasce numa estação fechada. Quando a estação abre, o jogo
+  segue igual; a ideia já enviada conta para o progresso e para o desempate
+  como qualquer outra (o momento usado é o do jogo, se for depois).
+- **Textos:** "sugestão" virou "ideia" em tudo que aparece para as pessoas
+  (formulário, página "Ideias de melhoria", botão em Minha Jornada, gestão, relatórios e planilha,
+  histórico, notificações, extrato). Rotas, tabelas, campos e nomes no código
+  continuam `sugestao`/`sugestoes`, para não exigir migração. Lançamentos de
+  pontos já gravados guardam o texto antigo ("Sugestão de melhoria").
+- **Teste:** `test_ideia_antes_de_a_estacao_abrir_e_aceita_sem_mexer_na_estacao`
+  substitui o que exigia a recusa (403).
 
 ---
 

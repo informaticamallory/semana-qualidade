@@ -27,7 +27,7 @@ from app.models.enums import StatusConteudo, TipoQuestao
 from app.models.partida import Partida
 from app.models.questao import Questao
 from app.models.usuario import Usuario
-from app.services import calendario, partidas, respostas
+from app.services import calendario, cronometro, partidas, respostas
 from app.services.correcao import ResultadoCorrecao
 from app.services.jogos import motor_de
 from app.services.permissoes import participa_da
@@ -100,7 +100,7 @@ def comecar(
 ) -> tuple[Partida, Questao | None]:
     agora = agora_utc()
     questao = questao_do_jogo(db, estacao.id)
-    partida, _ = partidas.comecar(
+    partida, nova = partidas.comecar(
         db,
         campanha=campanha,
         usuario=usuario,
@@ -109,7 +109,14 @@ def comecar(
         agora=agora,
     )
     if questao is not None and partida.encerrada_em is None:
+        ja_tinha_jogo = partida.questao_id == questao.id and bool(partida.estado)
         preparar(db, partida, questao, agora)
+        # O relógio corre do começo do jogo. Na Melhoria em Cadeia a partida
+        # pode ter sido aberta antes pela Ideia que Vale, que fica fora do tempo.
+        if not ja_tinha_jogo:
+            cronometro.iniciar(partida, estacao, agora)
+    elif questao is None and nova:
+        cronometro.iniciar(partida, estacao, agora)
     return partida, questao
 
 
@@ -138,6 +145,10 @@ def jogar(
         raise Conflito("Jogadas demais nesta partida. Procure a gestão da qualidade.")
 
     agora = agora_utc()
+    # Acabou o tempo: a jogada não vale. Quem encerra a partida (com o último
+    # progresso) é a próxima abertura da estação (cronometro.fechar_se_esgotou).
+    if cronometro.esgotado(partida, agora):
+        raise Conflito(cronometro.MENSAGEM_ESGOTADO)
     motor = motor_de(questao.tipo)
     conteudo = questao.conteudo_jogo or {}
     estado = copy.deepcopy(partida.estado)
@@ -183,8 +194,12 @@ def finalizar(
     """Grava o resultado do jogo como a resposta da pergunta-jogo."""
     motor = motor_de(questao.tipo)
     conteudo = questao.conteudo_jogo or {}
+    # Tempo esgotado conta como abandonada: vale o último progresso.
     pontos = motor.pontos(
-        conteudo, partida.estado, agora, abandonada=motivo == partidas.MOTIVO_ABANDONADA
+        conteudo,
+        partida.estado,
+        agora,
+        abandonada=motivo in (partidas.MOTIVO_ABANDONADA, partidas.MOTIVO_TEMPO_ESGOTADO),
     )
     pontos = min(pontos, questao.pontuacao_maxima)
     desafio = respostas.obter_desafio(db, estacao.id)

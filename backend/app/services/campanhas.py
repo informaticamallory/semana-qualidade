@@ -370,7 +370,7 @@ def registros_de_participacao(db: Session, campanha_id: int) -> dict[str, int]:
     # As chaves são o texto mostrado ao gestor ("4 respostas", "1 sugestões"...).
     return {
         "respostas": contar(Resposta),
-        "sugestões": contar(Sugestao),
+        "ideias": contar(Sugestao),
         "lançamentos de pontos": contar(LancamentoPonto),
         "medalhas": contar(ConquistaUsuario),
         "estações iniciadas": contar(

@@ -26,7 +26,7 @@ from app.models.pontuacao import HistoricoRanking, LancamentoPonto, RankingHomol
 from app.models.questao import Questao
 from app.models.resposta import ProgressoEstacao, Resposta
 from app.models.usuario import Usuario
-from app.services import partidas
+from app.services import cronometro, partidas
 from app.services.campanhas import consulta_participantes
 
 # Padrão quando a campanha não define outro valor.
@@ -48,6 +48,8 @@ class LinhaRanking:
     notas_maximas: int = 0
     # Itens afetados no Contra o Relógio; None para quem não jogou.
     itens_afetados: Decimal | None = None
+    # Tempo somado nas estações com tempo (segundos); None se nenhuma tem.
+    tempo_segundos: Decimal | None = None
     posicao_anterior: int | None = None
     desempate_por_sorteio: bool = False
 
@@ -110,13 +112,16 @@ def _chave_desempate(linha: LinhaRanking) -> tuple:
     1. Maior pontuação total
     2. Mais estações concluídas
     3. Mais estações com a nota máxima (o "100" do dossiê)
-    4. Menos itens afetados no Contra o Relógio (quem não jogou fica atrás)
-    5. Persistindo o empate, mesma colocação: no pódio, quem decide é o
+    4. Menos tempo somado nas estações com tempo (pedido do cliente,
+       07/12/2026; services.cronometro). Vem depois das estações concluídas:
+       antes, quem fez menos estações somaria menos tempo
+    5. Menos itens afetados no Contra o Relógio (quem não jogou fica atrás)
+    6. Persistindo o empate, mesma colocação: no pódio, quem decide é o
        sorteio registrado na homologação (``aplicar_sorteios``)
-    6. Identificador interno, só para a ordenação ficar estável
+    7. Identificador interno, só para a ordenação ficar estável
 
-    Não há critério de tempo nem de ordem de participação: "quem concluiu
-    primeiro" penalizaria os turnos da fábrica.
+    O tempo é o de duração da partida, não a hora do dia: não há critério de
+    "quem concluiu primeiro", que penalizaria os turnos da fábrica.
     """
     sem_relogio = linha.itens_afetados is None
     itens = linha.itens_afetados if linha.itens_afetados is not None else Decimal("0")
@@ -125,6 +130,7 @@ def _chave_desempate(linha: LinhaRanking) -> tuple:
         -linha.pontos_total,
         -linha.estacoes_concluidas,
         -linha.notas_maximas,
+        linha.tempo_segundos if linha.tempo_segundos is not None else Decimal("0"),
         sem_relogio,
         itens,
         linha.usuario.id,
@@ -278,6 +284,8 @@ def calcular(
     estacoes = estacoes_concluidas(db, campanha.id)
     notas = notas_maximas(db, campanha.id)
     relogio = itens_afetados(db, campanha.id)
+    tempos = cronometro.tempos(db, campanha.id)
+    tempo_maximo = cronometro.tempo_total_maximo(db, campanha.id)
 
     def pontos(participante_id: int, campo: str) -> Decimal:
         """Sempre com duas casas, inclusive para quem ainda não pontuou.
@@ -299,6 +307,7 @@ def calcular(
             estacoes_concluidas=estacoes.get(participante.id, 0),
             notas_maximas=notas.get(participante.id, 0),
             itens_afetados=relogio.get(participante.id),
+            tempo_segundos=tempos.get(participante.id, tempo_maximo),
         )
         for participante in participantes
     ]
@@ -521,6 +530,7 @@ def congelar(
                 estacoes_concluidas=linha.estacoes_concluidas,
                 notas_maximas=linha.notas_maximas,
                 itens_afetados=linha.itens_afetados,
+                tempo_segundos=linha.tempo_segundos,
                 desempate_por_sorteio=linha.desempate_por_sorteio,
                 homologado_em=momento,
             )

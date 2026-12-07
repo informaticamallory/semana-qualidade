@@ -276,6 +276,10 @@ export interface Estacao {
   estado: EstadoDesafio | null
   total_questoes: number
   questoes_publicadas: number
+  /** Tempo da partida em segundos (até 120); null = sem tempo. */
+  tempo_limite_segundos: number | null
+  /** Já tem partida: o tempo não muda mais, para valer igual para todos. */
+  tempo_travado: boolean
 }
 
 export interface GestorVinculado {
@@ -528,6 +532,8 @@ export interface DesafioDoDia {
   permite_revisao: boolean
   /** Partida única da estação; sem ela, a tela mostra "Começar". */
   partida: PartidaSaida | null
+  /** Tempo da estação em segundos; null = sem tempo. */
+  tempo_limite_segundos: number | null
 }
 
 export interface PartidaSaida {
@@ -537,6 +543,10 @@ export interface PartidaSaida {
   motivo_fim: string | null
   /** Parte visível das estações-jogo; o estado completo fica no servidor. */
   jogo: Record<string, unknown> | null
+  /** Estação com tempo: o limite e quantos segundos faltam no servidor. */
+  tempo_limite_segundos: number | null
+  tempo_restante: string | null
+  tempo_esgotado: boolean
 }
 
 /** Resposta de uma jogada; quem decide o resultado é o servidor. */
@@ -799,6 +809,8 @@ export interface LinhaDoRanking {
   estacoes_concluidas: number
   notas_maximas: number
   itens_afetados: string | null
+  /** Tempo somado nas estações com tempo, em segundos; null se nenhuma tem. */
+  tempo_segundos: string | null
   desempate_por_sorteio: boolean
   posicao_anterior: number | null
   variacao: number | null

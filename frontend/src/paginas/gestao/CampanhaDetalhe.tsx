@@ -999,13 +999,13 @@ function FormularioDados({ campanha, editavel, aoSalvar, aoFalhar }: FormularioD
           </Selecao>
 
           <Campo
-            rotulo="Pontuação máxima da sugestão"
+            rotulo="Pontuação máxima da ideia"
             type="number"
             min={0}
             step="0.01"
             value={form.pontuacao_maxima_sugestao}
             onChange={(e) => atualizar('pontuacao_maxima_sugestao', e.target.value)}
-            auxiliar="Teto que o gestor pode atribuir na avaliação. Com 0, a sugestão vira ideia sem pontos (Ideia que Vale)."
+            auxiliar="Teto que o gestor pode atribuir na avaliação. Com 0, a ideia não soma pontos (Ideia que Vale)."
           />
 
           <Campo

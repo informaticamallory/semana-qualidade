@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Check, Clock, Send, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Clock, Minus, Send, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -49,6 +49,8 @@ function Licao({ texto }: { texto: string }) {
 interface Props {
   dados: DesafioDoDia
   podeResponder: boolean
+  /** O tempo da estação acabou: vai direto ao resultado, sem navegar pelas que faltaram. */
+  tempoEsgotado?: boolean
   aoResponder: (resultado: ResultadoEnvio) => void
   aoFalhar: (mensagem: string) => void
 }
@@ -60,7 +62,13 @@ interface Props {
  * A correção é sempre do servidor: a tela só sabe se acertou depois de
  * enviar. Múltipla escolha responde com um toque, como no jogo original.
  */
-export function QuizDaEstacao({ dados, podeResponder, aoResponder, aoFalhar }: Props) {
+export function QuizDaEstacao({
+  dados,
+  podeResponder,
+  tempoEsgotado = false,
+  aoResponder,
+  aoFalhar,
+}: Props) {
   const itens = dados.itens
   const total = itens.length
   const primeiraPendente = itens.findIndex((item) => !item.respondida)
@@ -92,7 +100,7 @@ export function QuizDaEstacao({ dados, podeResponder, aoResponder, aoFalhar }: P
 
   if (total === 0) return null
 
-  if (indice >= total) {
+  if (indice >= total || tempoEsgotado) {
     const acertos = itens.filter((item) => resultadoDe(item)?.correta === true).length
     return (
       <Cartao className="animate-sobe-suave">
@@ -108,6 +116,8 @@ export function QuizDaEstacao({ dados, podeResponder, aoResponder, aoFalhar }: P
           {itens.map((item, posicao) => {
             const resultado = resultadoDe(item)
             const certo = resultado?.correta === true
+            // Só acontece quando o tempo acabou antes: não é erro, ficou sem resposta.
+            const semResposta = resultado === null
             return (
               <li
                 key={item.questao.id}
@@ -115,14 +125,21 @@ export function QuizDaEstacao({ dados, podeResponder, aoResponder, aoFalhar }: P
               >
                 <span
                   className={`mt-px flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-white ${
-                    certo ? 'bg-emerald-600' : 'bg-red-600'
+                    semResposta ? 'bg-slate-400' : certo ? 'bg-emerald-600' : 'bg-red-600'
                   }`}
-                  aria-label={certo ? 'Acertou' : 'Errou'}
+                  aria-label={semResposta ? 'Sem resposta' : certo ? 'Acertou' : 'Errou'}
                 >
-                  {certo ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                  {semResposta ? (
+                    <Minus className="h-3 w-3" />
+                  ) : certo ? (
+                    <Check className="h-3 w-3" />
+                  ) : (
+                    <X className="h-3 w-3" />
+                  )}
                 </span>
                 <span className="text-slate-900">
                   {posicao + 1}. {resumoDaPergunta(item.questao)}
+                  {semResposta && <span className="text-slate-500"> (sem resposta)</span>}
                 </span>
               </li>
             )

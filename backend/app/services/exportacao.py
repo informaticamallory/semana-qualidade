@@ -313,10 +313,10 @@ def sugestoes(
     campanha: Campanha, linhas: list[LinhaSugestao], filtros: dict[str, Any]
 ) -> bytes:
     planilha = Workbook()
-    _capa(planilha, campanha, "Sugestões de melhoria", filtros)
+    _capa(planilha, campanha, "Ideias de melhoria", filtros)
     aba = _montar(
         planilha,
-        "Sugestões",
+        "Ideias",
         [
             "Autor",
             "Matrícula",

@@ -19,6 +19,7 @@ from app.models import (
     LogAuditoria,
     Notificacao,
     OrigemPonto,
+    Partida,
     PerfilUsuario,
     ProgressoEstacao,
     Setor,
@@ -248,11 +249,16 @@ def test_campanha_com_estacao_de_melhorias_sem_perguntas_publica(
     assert prontidao["pronta"] is True
 
 
-def test_sugestao_em_estacao_bloqueada_e_recusada(
+def test_ideia_antes_de_a_estacao_abrir_e_aceita_sem_mexer_na_estacao(
     client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
 ) -> None:
+    """Decisão do cliente (07/12/2026): a ideia vale a qualquer momento.
+
+    Com a estação Melhorar ainda fechada, a ideia é só registrada: sem
+    partida, sem progresso, sem referência de atraso.
+    """
     gestor = criar_usuario(matricula="SGQ001", perfil=PerfilUsuario.SGQ)
-    criar_usuario(matricula="0123")
+    participante = criar_usuario(matricula="0123")
     campanha = criar_campanha(
         gestor, estacoes=1, hora_local=0, inicio=hoje_local() + timedelta(days=3)
     )
@@ -263,7 +269,19 @@ def test_sugestao_em_estacao_bloqueada_e_recusada(
 
     resposta = enviar(client, autenticar("0123"))
 
-    assert resposta.status_code == 403
+    assert resposta.status_code == 201, resposta.text
+    assert resposta.json()["pontuavel"] is True
+    db.expire_all()
+    ideia = db.query(Sugestao).one()
+    assert ideia.liberado_em is None
+    assert ideia.dias_atraso == 0
+    assert db.query(Partida).filter_by(usuario_id=participante.id).count() == 0
+    assert (
+        db.query(ProgressoEstacao)
+        .filter_by(usuario_id=participante.id, estacao_id=estacao.id)
+        .one_or_none()
+        is None
+    )
 
 
 def test_listar_minhas_sugestoes(

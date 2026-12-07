@@ -20,7 +20,7 @@ import { api, mensagemDeErro } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useAreas, useSetores } from '@/lib/consultas'
 import { useMinhaJornada } from '@/paginas/MinhaJornada'
-import { formatarPontos } from '@/lib/formato'
+import { formatarDuracao, formatarPontos } from '@/lib/formato'
 import { escutarRanking } from '@/lib/tempoReal'
 import type {
   AreaComparada,
@@ -777,8 +777,16 @@ function LinhaRanking({ linha }: { linha: LinhaDoRanking }) {
       )}
 
       {/* Largura mínima, não fixa: no celular o nome precisa do espaço. */}
-      <span className="min-w-[3rem] shrink-0 text-right font-bold text-azul-900 sm:w-20">
+      <span className="min-w-[3rem] shrink-0 text-right font-bold text-azul-900 sm:w-24">
         {formatarPontos(linha.pontos)}
+        {linha.tempo_segundos !== null && (
+          <span
+            className="block text-[11px] font-semibold text-slate-500"
+            title="Tempo somado nas estações com tempo (desempate)"
+          >
+            {formatarDuracao(linha.tempo_segundos, 2)}
+          </span>
+        )}
       </span>
     </li>
   )

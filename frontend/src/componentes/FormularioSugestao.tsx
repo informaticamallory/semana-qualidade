@@ -95,7 +95,7 @@ export function FormularioSugestao({ aoEnviar, jaEnviou = false, pontuacaoMaxima
   function aoSubmeter(evento: FormEvent) {
     evento.preventDefault()
     if (!valido) {
-      setErro('Preencha onde, o problema e a sua sugestão.')
+      setErro('Preencha onde, o problema e a sua ideia.')
       return
     }
     enviar.mutate()
@@ -190,7 +190,7 @@ export function FormularioSugestao({ aoEnviar, jaEnviou = false, pontuacaoMaxima
           </div>
           <div>
             <label className="rotulo" htmlFor="sugestao-ideia">
-              Qual é a sua sugestão?
+              Qual é a sua ideia?
             </label>
             <textarea
               id="sugestao-ideia"

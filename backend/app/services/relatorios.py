@@ -870,7 +870,7 @@ class LinhaPontuacao:
 
 ROTULO_ORIGEM = {
     OrigemPonto.QUESTAO: "Desafio",
-    OrigemPonto.SUGESTAO: "Sugestão de melhoria",
+    OrigemPonto.SUGESTAO: "Ideia de melhoria",
     OrigemPonto.CONQUISTA: "Conquista",
     OrigemPonto.AJUSTE: "Ajuste manual",
 }
@@ -945,7 +945,7 @@ def pontuacao_detalhada(
         )
         if sugestao is not None and lancamento.origem is OrigemPonto.SUGESTAO:
             # Pode ter sido o avaliador de ideias, não só a gestão (3.44).
-            descricao = "Sugestão avaliada"
+            descricao = "Ideia avaliada"
             original = sugestao.nota_original or Decimal("0.00")
             dias_atraso = sugestao.dias_atraso
             fator = sugestao.fator_reducao or Decimal("1.000000")

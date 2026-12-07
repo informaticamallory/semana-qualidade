@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Flag, PartyPopper, Play, Sparkles } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowLeft, Flag, PartyPopper, Play, Sparkles, Timer } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useBlocker, useParams } from 'react-router-dom'
 import { ConfirmarSaida } from '@/componentes/ConfirmarSaida'
 import { FormularioSugestao } from '@/componentes/FormularioSugestao'
@@ -11,7 +11,12 @@ import { JogoDaEstacao, TIPOS_DE_JOGO } from '@/componentes/jogos/JogoDaEstacao'
 import { QuizDaEstacao } from '@/componentes/QuizDaEstacao'
 import { Alerta, Botao, Carregando, Cartao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
-import { formatarDataHora, formatarPontos } from '@/lib/formato'
+import {
+  formatarDataHora,
+  formatarDuracao,
+  formatarPontos,
+  formatarRelogio,
+} from '@/lib/formato'
 import { ROTULO_ATITUDE } from '@/lib/rotulos'
 import { protegerSaida, saidaProtegida } from '@/lib/saidaProtegida'
 import type { DesafioDoDia, JogadaSaida, PartidaSaida } from '@/lib/tipos'
@@ -72,6 +77,12 @@ export default function Desafio() {
   // Caminhos da Decisão: as caixas e o card "Começar" do jogo original.
   const cardDoDecidir = naoComecou && itemJogo?.questao.tipo === 'CAMINHOS_DECISAO'
   const cardProprio = (cardDoFazer || cardDoDecidir) && dados.estado.aceita_resposta
+  // Estação com tempo (07/12/2026): a contagem da partida aberta e o fim por tempo.
+  const tempoAberto =
+    dados.partida && dados.partida.encerrada_em === null && dados.partida.tempo_restante !== null
+      ? dados.partida
+      : null
+  const tempoEsgotado = dados.partida?.motivo_fim === 'tempo_esgotado'
 
   function aoTerminarJogo(resultado: JogadaSaida) {
     setErro(null)
@@ -99,6 +110,14 @@ export default function Desafio() {
 
       {erro && <Alerta tipo="erro">{erro}</Alerta>}
 
+      {tempoAberto && (
+        <Cronometro
+          key={`${tempoAberto.estacao_id}-${tempoAberto.iniciada_em}`}
+          restante={Number(tempoAberto.tempo_restante)}
+          aoEsgotar={recarregar}
+        />
+      )}
+
       <Cartao>
         <p className="text-xs font-bold uppercase tracking-wide text-laranja-700">
           Estação {String(dados.ordem).padStart(2, '0')} · {ROTULO_ATITUDE[dados.atitude]}
@@ -109,6 +128,21 @@ export default function Desafio() {
           <p className="mt-3 text-sm leading-relaxed text-slate-700">
             {dados.mensagem_apresentacao}
           </p>
+        )}
+
+        {dados.tempo_limite_segundos !== null && naoComecou && dados.estado.aceita_resposta && (
+          <AvisoDeTempo segundos={dados.tempo_limite_segundos} />
+        )}
+
+        {tempoEsgotado && (
+          <div className="mt-4">
+            <Alerta tipo="info" titulo="O tempo desta estação acabou">
+              Valeu o que você fez até o fim do tempo
+              {itemJogo?.resultado
+                ? `: ${formatarPontos(itemJogo.resultado.pontuacao_final)} ponto(s).`
+                : '. As perguntas sem resposta ficaram sem pontos.'}
+            </Alerta>
+          </div>
         )}
 
         {dados.estado.atrasado && Number(dados.estado.percentual_disponivel) < 100 && (
@@ -196,7 +230,11 @@ export default function Desafio() {
             <span className="inline-flex rounded-full bg-azul-900 px-2.5 py-1 text-xs font-bold text-amarelo-400">
               Parte 1 · Obrigatória · Vale pontos
             </span>
-            {jogoAberto ? (
+            {jogoAberto && tempoEsgotado ? (
+              <p className="mt-3 text-sm text-slate-600">
+                O tempo acabou. Valeu o que você fez até ali.
+              </p>
+            ) : jogoAberto ? (
               <div className="mt-4">
                 <PartidaDeJogo
                   key={dados.estacao_id}
@@ -240,7 +278,7 @@ export default function Desafio() {
         </>
       )}
 
-      {itemJogo && !duasPartes && jogoAberto && (
+      {itemJogo && !duasPartes && jogoAberto && !tempoEsgotado && (
         <Cartao>
           <PartidaDeJogo
             key={dados.estacao_id}
@@ -268,7 +306,8 @@ export default function Desafio() {
           <QuizDaEstacao
             key={dados.estacao_id}
             dados={dados}
-            podeResponder={dados.estado.aceita_resposta}
+            podeResponder={dados.estado.aceita_resposta && !tempoEsgotado}
+            tempoEsgotado={tempoEsgotado}
             aoResponder={(resultado) => {
               setErro(null)
               recarregar()
@@ -348,6 +387,10 @@ function mensagemDeSaida(dados: DesafioDoDia | undefined): string | null {
   ]
   if (itemJogo?.questao.tipo === 'CONTRA_O_RELOGIO') {
     linhas.push('Atenção: o tempo do Contra o Relógio continua correndo enquanto você estiver fora.')
+  } else if (dados.partida.tempo_restante !== null) {
+    linhas.push(
+      'Atenção: o tempo desta estação continua correndo enquanto você estiver fora. Quando acabar, vale o que você fez.',
+    )
   }
   return linhas.join('\n\n')
 }
@@ -453,6 +496,71 @@ function InicioDoFazer({
           Começar o desafio
         </Botao>
       </div>
+    </div>
+  )
+}
+
+/** Antes do "Começar": a estação tem tempo. */
+function AvisoDeTempo({ segundos }: { segundos: number }) {
+  return (
+    <p className="mt-4 flex items-start gap-2 rounded-xl border border-amarelo-400 bg-amarelo-400/15 px-4 py-3 text-sm text-azul-900">
+      <Timer className="mt-0.5 h-4 w-4 shrink-0 text-laranja-700" aria-hidden />
+      <span>
+        <b>Esta estação tem tempo: {formatarDuracao(segundos)}</b>, contando a partir do
+        Começar. Quando o tempo acabar, a estação encerra e vale o que você fez. Em caso de
+        empate no ranking, quem usou menos tempo fica na frente.
+      </span>
+    </p>
+  )
+}
+
+/**
+ * Contagem regressiva da partida com tempo, sempre à vista (canto da tela).
+ *
+ * Parte dos segundos que o servidor disse que faltavam; quem decide é o
+ * servidor, que aceita uma jogada até poucos segundos depois do zero. No zero,
+ * espera essa folga e recarrega a estação, que o servidor já encerrou.
+ */
+function Cronometro({ restante, aoEsgotar }: { restante: number; aoEsgotar: () => void }) {
+  const [fim] = useState(() => Date.now() + restante * 1000)
+  const [agora, setAgora] = useState(() => Date.now())
+  // A função muda a cada render da página; o efeito do zero usa a mais nova.
+  const aoEsgotarAtual = useRef(aoEsgotar)
+  aoEsgotarAtual.current = aoEsgotar
+  const falta = Math.max(0, (fim - agora) / 1000)
+  const zerou = falta === 0
+
+  useEffect(() => {
+    if (zerou) return
+    const intervalo = window.setInterval(() => setAgora(Date.now()), 250)
+    return () => window.clearInterval(intervalo)
+  }, [zerou])
+
+  useEffect(() => {
+    if (!zerou) return
+    const espera = window.setTimeout(() => aoEsgotarAtual.current(), 4000)
+    return () => window.clearTimeout(espera)
+  }, [zerou])
+
+  const cor =
+    falta === 0
+      ? 'bg-red-600 text-white'
+      : falta <= 15
+        ? 'bg-laranja-500 text-white'
+        : 'bg-azul-900 text-white'
+
+  return (
+    <div
+      role="timer"
+      aria-label={falta === 0 ? 'Tempo esgotado' : `Faltam ${formatarDuracao(falta)}`}
+      className={`fixed bottom-24 right-4 z-40 flex items-center gap-2 rounded-2xl px-4 py-2.5 shadow-lg md:bottom-6 md:right-6 ${cor}`}
+    >
+      <Timer className="h-5 w-5" aria-hidden />
+      {falta === 0 ? (
+        <span className="text-sm font-bold">Tempo esgotado</span>
+      ) : (
+        <span className="font-titulo text-2xl font-bold tabular-nums">{formatarRelogio(falta)}</span>
+      )}
     </div>
   )
 }

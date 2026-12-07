@@ -46,7 +46,14 @@ class Partida(Base):
     atualizada_em: Mapped[datetime] = mapped_column(DataHora, nullable=False)
     encerrada_em: Mapped[datetime | None] = mapped_column(DataHora)
     # concluida | abandonada (encerrada na homologação com o último progresso)
+    # | tempo_esgotado (o tempo da estação acabou; vale o que foi feito)
     motivo_fim: Mapped[str | None] = mapped_column(String(40))
+
+    # Tempo da estação que valeu para esta partida e quando o relógio começou
+    # (no "Começar"). Vazios = partida sem tempo. Gravados aqui para que mudar
+    # a estação depois não mude uma partida já começada.
+    tempo_limite_segundos: Mapped[int | None] = mapped_column(Integer)
+    cronometro_desde: Mapped[datetime | None] = mapped_column(DataHora)
 
     # Estado do jogo, só no servidor. Nunca é enviado inteiro ao navegador:
     # cada motor de jogo decide o que a tela pode ver (``visivel``).

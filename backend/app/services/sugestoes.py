@@ -17,8 +17,8 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.erros import Conflito, NaoEncontrado, SemPermissao
-from app.core.tempo import agora_utc, hoje_local
+from app.core.erros import Conflito, NaoEncontrado
+from app.core.tempo import agora_utc, data_local, hoje_local
 from app.models.campanha import Campanha, Estacao
 from app.models.enums import (
     AtitudeEstacao,
@@ -177,38 +177,34 @@ def enviar(
     texto = (descricao or "").strip()
     if len(texto) < MIN_CARACTERES_DESCRICAO:
         raise Conflito(
-            f"Descreva sua sugestão com pelo menos {MIN_CARACTERES_DESCRICAO} caracteres."
+            f"Descreva sua ideia com pelo menos {MIN_CARACTERES_DESCRICAO} caracteres."
         )
     if len(texto) > MAX_CARACTERES_DESCRICAO:
         raise Conflito("A descrição está longa demais.")
 
     escolhidos = validar_beneficios(beneficios)
 
+    agora = agora_utc()
+    if data_local(agora) > campanha.data_fim:
+        raise Conflito("A campanha terminou: o envio de ideias está encerrado.")
+
     estacao = estacao_de_melhoria(db, campanha.id)
     liberado_em = None
     atraso = 0
 
-    if estacao is not None:
-        desafio = obter_desafio(db, estacao.id)
-        if desafio is None:
-            raise Conflito("A estação de melhorias ainda não tem data de liberação.")
-
-        estado = calendario.estado(desafio, campanha)
-        if not estado.liberado:
-            raise SemPermissao(
-                "A estação de melhorias foi bloqueada pela gestão da qualidade."
-                if estado.bloqueado_pela_gestao
-                else "A estação de melhorias ainda não foi liberada. "
-                "Volte na data indicada na sua jornada."
-            )
-        if not estado.aceita_resposta:
-            raise Conflito("O prazo de envio de sugestões foi encerrado.")
-
-        # Referência do atraso, como nas respostas (ver calendario.prazo_desde).
-        liberado_em = estado.prazo_desde or estado.liberado_em
-        atraso = estado.dias_atraso
-
-    agora = agora_utc()
+    # A ideia vale a qualquer momento da campanha (decisão do cliente,
+    # 07/12/2026), mesmo com a estação Melhorar ainda fechada. Só com a estação
+    # aberta ela tem referência de atraso; antes disso fica sem (liberado_em
+    # nulo), e quem chama não mexe na partida nem no progresso da estação.
+    desafio = obter_desafio(db, estacao.id) if estacao is not None else None
+    if desafio is not None:
+        estado = calendario.estado(desafio, campanha, agora)
+        if estado.liberado:
+            if not estado.aceita_resposta:
+                raise Conflito("O prazo de envio de ideias foi encerrado.")
+            # Referência do atraso, como nas respostas (ver calendario.prazo_desde).
+            liberado_em = estado.prazo_desde or estado.liberado_em
+            atraso = estado.dias_atraso
     primeira = not ja_enviou(db, campanha.id, usuario.id)
 
     sugestao = Sugestao(
@@ -261,7 +257,7 @@ def obter(db: Session, campanha: Campanha, sugestao_id: int) -> Sugestao:
         )
     )
     if sugestao is None:
-        raise NaoEncontrado("Sugestão não encontrada nesta campanha.")
+        raise NaoEncontrado("Ideia não encontrada nesta campanha.")
     return sugestao
 
 
@@ -338,7 +334,7 @@ def _sincronizar_pontos(
                 origem=OrigemPonto.SUGESTAO,
                 referencia_id=sugestao.id,
                 pontos=depois,
-                descricao="Sugestão de melhoria",
+                descricao="Ideia de melhoria",
                 sugestao_id=sugestao.id,
                 estacao_id=sugestao.estacao_id,
                 criado_por_id=autor.id,
@@ -353,7 +349,7 @@ def _sincronizar_pontos(
                 origem=OrigemPonto.AJUSTE,
                 referencia_id=sugestao.id,
                 pontos=delta,
-                descricao="Ajuste: sugestão de melhoria reavaliada",
+                descricao="Ajuste: ideia de melhoria reavaliada",
                 observacao=f"De {antes} para {depois} pontos.",
                 sugestao_id=sugestao.id,
                 estacao_id=sugestao.estacao_id,
@@ -385,10 +381,10 @@ def avaliar(
     deixa de ser vigente, mas continua gravada (seção 13.5). Os pontos só
     entram no ranking depois desta confirmação (seção 13.4).
     """
-    garantir_que_nao_decide_sobre_si_mesmo(autor, sugestao.usuario_id, "avaliar esta sugestão")
+    garantir_que_nao_decide_sobre_si_mesmo(autor, sugestao.usuario_id, "avaliar esta ideia")
     proponente = db.get(Usuario, sugestao.usuario_id)
     if proponente is not None:
-        garantir_participante(proponente, "avaliar esta sugestão", campanha)
+        garantir_participante(proponente, "avaliar esta ideia", campanha)
 
     teto = campanha.pontuacao_maxima_sugestao
     if nota < 0:
@@ -439,11 +435,11 @@ def avaliar(
         usuario_id=sugestao.usuario_id,
         campanha_id=campanha.id,
         tipo=TipoNotificacao.SUGESTAO_AVALIADA,
-        titulo="Sua sugestão foi avaliada",
+        titulo="Sua ideia foi avaliada",
         mensagem=(
-            f"Você recebeu {pontos_creditados} ponto(s) pela sua sugestão de melhoria."
+            f"Você recebeu {pontos_creditados} ponto(s) pela sua ideia de melhoria."
             if pontos_creditados > 0
-            else "Sua sugestão de melhoria foi avaliada pela gestão da qualidade."
+            else "Sua ideia de melhoria foi avaliada pela gestão da qualidade."
         ),
         link="/sugestoes",
     )
@@ -467,7 +463,7 @@ def escolher_como_melhor(
     A medalha "Ideia em Destaque" é concedida aqui, como na avaliação.
     """
     garantir_que_nao_decide_sobre_si_mesmo(
-        autor, sugestao.usuario_id, "escolher esta sugestão"
+        autor, sugestao.usuario_id, "escolher esta ideia"
     )
     if campanha.pontuacao_maxima_sugestao > 0 and sugestao.avaliado_em is None:
         raise Conflito("Dê a nota desta ideia antes de escolhê-la entre as melhores.")
@@ -494,7 +490,7 @@ def mudar_status(
 ) -> None:
     """Move a sugestão no fluxo sem atribuir nota (seção 13.2)."""
     garantir_que_nao_decide_sobre_si_mesmo(
-        autor, sugestao.usuario_id, "mudar a situação desta sugestão"
+        autor, sugestao.usuario_id, "mudar a situação desta ideia"
     )
     if status not in STATUS_SEM_NOTA:
         raise Conflito(

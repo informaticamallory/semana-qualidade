@@ -36,6 +36,8 @@ class LinhaDoRanking(BaseModel):
     estacoes_concluidas: int = 0
     notas_maximas: int = 0
     itens_afetados: Decimal | None = None
+    # Tempo somado nas estações com tempo (segundos); vazio se nenhuma tem.
+    tempo_segundos: Decimal | None = None
     desempate_por_sorteio: bool = False
     posicao_anterior: int | None = None
     variacao: int | None = None

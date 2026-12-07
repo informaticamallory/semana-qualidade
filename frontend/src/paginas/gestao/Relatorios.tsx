@@ -25,7 +25,7 @@ const ABAS: { chave: Aba; rotulo: string }[] = [
   { chave: 'participacao', rotulo: 'Participação' },
   { chave: 'respostas', rotulo: 'Respostas' },
   { chave: 'pontuacao', rotulo: 'Pontuação' },
-  { chave: 'sugestoes', rotulo: 'Sugestões' },
+  { chave: 'sugestoes', rotulo: 'Ideias' },
   { chave: 'elegibilidade', rotulo: 'Premiação' },
 ]
 
@@ -230,7 +230,7 @@ export function PainelRelatorios({ campanhaId }: { campanhaId: number }) {
 
         {aba === 'sugestoes' && (
           <Selecao
-            rotulo="Situação da sugestão"
+            rotulo="Situação da ideia"
             value={statusSugestao}
             onChange={(evento) => setStatusSugestao(evento.target.value)}
           >
@@ -576,7 +576,7 @@ function ListaSugestoes({
     return (
       <Cartao>
         <p className="text-sm text-slate-500">
-          Nenhuma sugestão encontrada com os filtros atuais.
+          Nenhuma ideia encontrada com os filtros atuais.
         </p>
       </Cartao>
     )

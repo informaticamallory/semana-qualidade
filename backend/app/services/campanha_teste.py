@@ -173,6 +173,7 @@ def _copiar_estacao(
         curiosidade=estacao.curiosidade,
         icone=estacao.icone,
         ativa=estacao.ativa,
+        tempo_limite_segundos=estacao.tempo_limite_segundos,
     )
     db.add(nova)
     db.flush()

@@ -197,7 +197,7 @@ def participacao(db: Session, usuario: Usuario) -> dict[str, int]:
     itens = {
         "resposta(s)": Resposta,
         "revisão(ões) de resposta": RespostaRevisao,
-        "sugestão(ões)": Sugestao,
+        "ideia(s)": Sugestao,
         "lançamento(s) de pontos": LancamentoPonto,
         "partida(s)": Partida,
         "medalha(s)": ConquistaUsuario,

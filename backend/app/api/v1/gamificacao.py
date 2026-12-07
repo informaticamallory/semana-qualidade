@@ -50,6 +50,7 @@ from app.services import (
     avaliacao,
     campanhas,
     conquistas,
+    cronometro,
     notificacoes,
     partidas_jogo,
     ranking,
@@ -134,6 +135,7 @@ def _linha_saida(
         estacoes_concluidas=linha.estacoes_concluidas,
         notas_maximas=linha.notas_maximas,
         itens_afetados=linha.itens_afetados,
+        tempo_segundos=linha.tempo_segundos,
         desempate_por_sorteio=linha.desempate_por_sorteio,
         posicao_anterior=linha.posicao_anterior,
         variacao=linha.variacao,
@@ -535,7 +537,7 @@ def prontidao_homologacao(
     # Sugestão sem pontos (Ideia que Vale) não mexe no ranking: avaliá-la
     # depois não muda nada do que está sendo congelado.
     if sugestoes_pendentes and campanha.pontuacao_maxima_sugestao > 0:
-        pendencias.append(f"{sugestoes_pendentes} sugestão(ões) aguardando avaliação.")
+        pendencias.append(f"{sugestoes_pendentes} ideia(s) aguardando avaliação.")
     if campanha.data_fim >= date.today() and campanha.status is StatusCampanha.PUBLICADA:
         pendencias.append(
             "A campanha ainda está no período de participação. "
@@ -595,7 +597,9 @@ def homologar(
     # Quem fechou a página no meio de um jogo fica com o último progresso
     # (dossiê, seção 4); a partida em aberto é encerrada agora, antes de
     # congelar. No Contra o Relógio, partida sem fim vale 0.
-    abandonadas = partidas_jogo.encerrar_abandonadas(db, campanha)
+    # Antes, as partidas com tempo que acabou: fecham no fim do tempo, não agora.
+    abandonadas = cronometro.fechar_esgotadas(db, campanha)
+    abandonadas += partidas_jogo.encerrar_abandonadas(db, campanha)
 
     momento = agora_utc()
     total = ranking.congelar(db, campanha, momento, sorteios)
@@ -688,6 +692,7 @@ def ranking_final(
                 estacoes_concluidas=linha.estacoes_concluidas,
                 notas_maximas=linha.notas_maximas,
                 itens_afetados=linha.itens_afetados,
+                tempo_segundos=linha.tempo_segundos,
                 desempate_por_sorteio=linha.desempate_por_sorteio,
                 eu=participante.id == usuario.id,
             )

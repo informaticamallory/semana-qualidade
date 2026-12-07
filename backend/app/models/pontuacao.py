@@ -126,6 +126,8 @@ class RankingHomologado(Base):
         Integer, default=0, server_default="0", nullable=False
     )
     itens_afetados: Mapped[Decimal | None] = mapped_column(Pontos)
+    # Tempo somado nas estações com tempo (segundos); vazio se nenhuma tinha.
+    tempo_segundos: Mapped[Decimal | None] = mapped_column(Pontos)
     # Empate no pódio decidido pelo sorteio registrado na homologação.
     desempate_por_sorteio: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False

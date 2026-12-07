@@ -96,6 +96,11 @@ class PartidaSaida(BaseModel):
     encerrada_em: datetime | None = None
     motivo_fim: str | None = None
     jogo: dict[str, Any] | None = None
+    # Estação com tempo: o limite da partida e quantos segundos faltam, no
+    # relógio do servidor. A tela só anima a contagem; quem decide é o servidor.
+    tempo_limite_segundos: int | None = None
+    tempo_restante: Decimal | None = None
+    tempo_esgotado: bool = False
 
 
 class TesteDeJogoEntrada(BaseModel):
@@ -154,6 +159,8 @@ class DesafioDoDia(BaseModel):
     permite_revisao: bool = True
     # Sem partida, a tela mostra "Começar"; com ela, retoma de onde parou.
     partida: PartidaSaida | None = None
+    # Tempo da estação (segundos), para avisar antes do "Começar".
+    tempo_limite_segundos: int | None = None
 
 
 class EnvioResposta(BaseModel):

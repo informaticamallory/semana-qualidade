@@ -279,6 +279,16 @@ class EstacaoSaida(SchemaBase):
     estado: EstadoDesafioSaida | None = None
     total_questoes: int = 0
     questoes_publicadas: int = 0
+    # Tempo da partida (segundos, até 120); vazio = sem tempo. Com partida
+    # começada, ``tempo_travado``: o tempo não muda mais, para valer igual.
+    tempo_limite_segundos: int | None = None
+    tempo_travado: bool = False
+
+
+class TempoDaEstacaoEntrada(BaseModel):
+    """Tempo da estação, de 10 segundos a 2 minutos; vazio tira o tempo."""
+
+    segundos: int | None = Field(default=None, ge=10, le=120)
 
 
 # --------------------------------------------------------------------------
