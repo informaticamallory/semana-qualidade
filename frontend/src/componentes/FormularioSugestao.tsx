@@ -87,15 +87,33 @@ export function FormularioSugestao({ aoEnviar, jaEnviou = false, pontuacaoMaxima
     )
   }
 
-  const valido =
-    onde.trim().length > 0 &&
-    problema.trim().length > 0 &&
-    descricao.trim().length >= MIN_CARACTERES
+  const tamanhoIdeia = descricao.trim().length
+
+  /** Diz exatamente o que falta, em vez de uma mensagem única para tudo. */
+  function oQueFalta(): string | null {
+    const vazios = [
+      onde.trim() ? null : 'onde',
+      problema.trim() ? null : 'o problema',
+      tamanhoIdeia ? null : 'a sua ideia',
+    ].filter(Boolean)
+    if (vazios.length > 0) {
+      const lista =
+        vazios.length === 1
+          ? vazios[0]
+          : `${vazios.slice(0, -1).join(', ')} e ${vazios[vazios.length - 1]}`
+      return `Preencha ${lista}.`
+    }
+    if (tamanhoIdeia < MIN_CARACTERES) {
+      return `Conte um pouco mais da sua ideia: pelo menos ${MIN_CARACTERES} caracteres (agora tem ${tamanhoIdeia}).`
+    }
+    return null
+  }
 
   function aoSubmeter(evento: FormEvent) {
     evento.preventDefault()
-    if (!valido) {
-      setErro('Preencha onde, o problema e a sua ideia.')
+    const falta = oQueFalta()
+    if (falta) {
+      setErro(falta)
       return
     }
     enviar.mutate()
@@ -199,8 +217,14 @@ export function FormularioSugestao({ aoEnviar, jaEnviou = false, pontuacaoMaxima
               onChange={(e) => setDescricao(e.target.value)}
               maxLength={4000}
               placeholder="O que você mudaria? Como?"
+              aria-describedby="sugestao-ideia-ajuda"
               className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 focus:border-laranja-500"
             />
+            <p id="sugestao-ideia-ajuda" className="mt-1 text-xs text-slate-500">
+              Pelo menos {MIN_CARACTERES} caracteres.
+              {tamanhoIdeia > 0 && tamanhoIdeia < MIN_CARACTERES &&
+                ` Faltam ${MIN_CARACTERES - tamanhoIdeia}.`}
+            </p>
           </div>
 
           <fieldset>
