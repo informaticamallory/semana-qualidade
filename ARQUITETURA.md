@@ -1187,7 +1187,8 @@ acabar o tempo a estação encerra** e vale o que foi feito, e o tempo entra
 **depois das notas máximas**.
 
 - **Quem define:** Superadmin e Gestor, em Gestão › Estações, no seletor ao
-  lado de "Adicionar pergunta" (sem tempo, ou de 30 s a 2 min, de 15 em 15).
+  lado de "Adicionar pergunta": sem tempo, sugestões de 30 s a 2 min (de 15
+  em 15) ou "Outro tempo…", em que o gestor digita minutos e segundos.
   Rota `PUT /campanhas/{id}/estacoes/{id}/tempo` com `UsuarioGestao`;
   o servidor aceita de 10 a 120 s (422 fora disso) e audita
   `TEMPO_DA_ESTACAO`. **Trava** (409) quando a estação já tem partida, para o

@@ -9,7 +9,7 @@ import {
   Timer,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { TesteComoColaborador } from '@/componentes/TesteComoColaborador'
 import { Alerta, Botao, Carregando, Cartao } from '@/componentes/ui'
@@ -223,8 +223,12 @@ export function DesafiosDaCampanha({ campanhaId }: { campanhaId: number }) {
   )
 }
 
-/** Opções de tempo: de 30 s a 2 min, de 15 em 15 s (o servidor aceita 10 a 120). */
+/** Sugestões de tempo: de 30 s a 2 min, de 15 em 15 s. */
 const OPCOES_DE_TEMPO = [30, 45, 60, 75, 90, 105, 120]
+/** O mesmo intervalo que o servidor aceita (cronometro.LIMITE_MINIMO/MAXIMO). */
+const TEMPO_MINIMO = 10
+const TEMPO_MAXIMO = 120
+const OUTRO_TEMPO = 'outro'
 
 /**
  * Tempo da partida da estação (pedido de 07/12/2026), para Superadmin e
@@ -255,6 +259,83 @@ function TempoDaEstacao({ campanhaId, estacao }: { campanhaId: number; estacao: 
     atual !== null && !OPCOES_DE_TEMPO.includes(atual) ? [...OPCOES_DE_TEMPO, atual] : OPCOES_DE_TEMPO
   const travado = estacao.tempo_travado
 
+  // "Outro tempo": o gestor digita minutos e segundos (pedido de 07/12/2026).
+  const [editando, setEditando] = useState(false)
+  const [minutos, setMinutos] = useState('')
+  const [segundos, setSegundos] = useState('')
+
+  function abrirEdicao() {
+    setErro(null)
+    setMinutos(atual !== null ? String(Math.floor(atual / 60)) : '1')
+    setSegundos(atual !== null ? String(atual % 60) : '0')
+    setEditando(true)
+  }
+
+  function salvarDigitado(evento: FormEvent) {
+    evento.preventDefault()
+    const total = Number(minutos || 0) * 60 + Number(segundos || 0)
+    if (!Number.isInteger(total) || total < TEMPO_MINIMO || total > TEMPO_MAXIMO) {
+      setErro(`Escolha um tempo entre ${TEMPO_MINIMO} s e ${formatarDuracao(TEMPO_MAXIMO)}.`)
+      return
+    }
+    salvar.mutate(total, { onSuccess: () => setEditando(false) })
+  }
+
+  if (editando && !travado) {
+    return (
+      <div>
+        <form
+          onSubmit={salvarDigitado}
+          className="flex min-h-11 flex-wrap items-center gap-2 rounded-xl border-2 border-laranja-400 px-3 py-1 text-sm font-semibold text-azul-900"
+        >
+          <Timer className="h-4 w-4" aria-hidden />
+          Tempo
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={2}
+            value={minutos}
+            onChange={(evento) => setMinutos(evento.target.value)}
+            className="w-12 rounded-lg border border-slate-300 px-2 py-1 text-center"
+            aria-label="Minutos"
+            autoFocus
+          />
+          min
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={59}
+            value={segundos}
+            onChange={(evento) => setSegundos(evento.target.value)}
+            className="w-14 rounded-lg border border-slate-300 px-2 py-1 text-center"
+            aria-label="Segundos"
+          />
+          s
+          <button
+            type="submit"
+            disabled={salvar.isPending}
+            className="rounded-lg bg-amarelo-400 px-3 py-1.5 text-xs font-bold text-azul-900 hover:bg-amarelo-500 disabled:opacity-60"
+          >
+            {salvar.isPending ? 'Salvando…' : 'Salvar'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setErro(null)
+              setEditando(false)
+            }}
+            className="px-1 text-xs font-semibold text-slate-500 underline"
+          >
+            Cancelar
+          </button>
+        </form>
+        {erro && <p className="mt-1 max-w-xs text-xs text-red-700">{erro}</p>}
+      </div>
+    )
+  }
+
   return (
     <div>
       <label
@@ -276,9 +357,11 @@ function TempoDaEstacao({ campanhaId, estacao }: { campanhaId: number; estacao: 
         <select
           value={atual ?? ''}
           disabled={travado || salvar.isPending}
-          onChange={(evento) =>
-            salvar.mutate(evento.target.value === '' ? null : Number(evento.target.value))
-          }
+          onChange={(evento) => {
+            const valor = evento.target.value
+            if (valor === OUTRO_TEMPO) abrirEdicao()
+            else salvar.mutate(valor === '' ? null : Number(valor))
+          }}
           className="min-h-9 rounded-lg bg-transparent pr-1 font-semibold focus:outline-none disabled:cursor-not-allowed"
           aria-label={`Tempo da estação ${estacao.nome}`}
         >
@@ -291,6 +374,7 @@ function TempoDaEstacao({ campanhaId, estacao }: { campanhaId: number; estacao: 
                 {formatarDuracao(segundos)}
               </option>
             ))}
+          <option value={OUTRO_TEMPO}>Outro tempo…</option>
         </select>
       </label>
       {erro && <p className="mt-1 max-w-xs text-xs text-red-700">{erro}</p>}
