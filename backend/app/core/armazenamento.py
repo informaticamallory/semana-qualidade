@@ -22,6 +22,7 @@ from app.core.tempo import agora_utc
 PASTA_FOTOS = "fotos"
 PASTA_QUESTOES = "questoes"
 PASTA_CAMPANHAS = "campanhas"
+PASTA_IDEIAS = "ideias"
 
 VALIDADE_URL_SEGUNDOS = 3600
 
@@ -31,7 +32,7 @@ def raiz() -> Path:
 
 
 def garantir_pastas() -> None:
-    for pasta in (PASTA_FOTOS, PASTA_QUESTOES, PASTA_CAMPANHAS):
+    for pasta in (PASTA_FOTOS, PASTA_QUESTOES, PASTA_CAMPANHAS, PASTA_IDEIAS):
         (raiz() / pasta).mkdir(parents=True, exist_ok=True)
 
 
@@ -105,3 +106,11 @@ def url_imagem_questao(questao_id: int, imagem_path: str | None) -> str | None:
         return None
     versao = Path(imagem_path).stem[:8]
     return url_assinada(PASTA_QUESTOES, questao_id, versao)
+
+
+def url_anexo_ideia(sugestao_id: int, anexo_path: str | None) -> str | None:
+    """URL assinada do anexo de uma ideia (só vai para quem pode ver a ideia)."""
+    if not anexo_path:
+        return None
+    versao = Path(anexo_path).stem[:8]
+    return url_assinada(PASTA_IDEIAS, sugestao_id, versao)

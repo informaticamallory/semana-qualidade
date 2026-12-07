@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import PurePath
 from typing import Annotated
 
 from fastapi import APIRouter, Query
@@ -10,12 +11,14 @@ from fastapi.responses import FileResponse
 from app.api.deps import SessaoDB
 from app.core.armazenamento import (
     PASTA_FOTOS,
+    PASTA_IDEIAS,
     PASTA_QUESTOES,
     assinatura_valida,
     caminho_absoluto,
 )
 from app.core.erros import NaoEncontrado, SemPermissao
 from app.models.questao import Questao
+from app.models.sugestao import Sugestao
 from app.models.usuario import Usuario
 
 router = APIRouter(prefix="/arquivos", tags=["Arquivos"])
@@ -80,3 +83,43 @@ def imagem_de_questao(
         raise NaoEncontrado("Esta pergunta não possui imagem.")
 
     return _entregar(questao.imagem_path)
+
+
+@router.get(f"/{PASTA_IDEIAS}/{{sugestao_id}}")
+def anexo_da_ideia(
+    sugestao_id: int,
+    db: SessaoDB,
+    exp: Annotated[int, Query(description="Validade da assinatura")],
+    sig: Annotated[str, Query(description="Assinatura HMAC")],
+) -> FileResponse:
+    """Serve o anexo de uma ideia (imagem ou PDF, pedido de 07/12/2026).
+
+    O link assinado só sai nas respostas para o autor, a gestão e os
+    avaliadores. A imagem abre no navegador; o PDF vem como download, para
+    não rodar como página do sistema.
+    """
+    if not assinatura_valida(PASTA_IDEIAS, sugestao_id, exp, sig):
+        raise SemPermissao("Link do anexo inválido ou expirado.")
+
+    sugestao = db.get(Sugestao, sugestao_id)
+    if sugestao is None or not sugestao.anexo_path:
+        raise NaoEncontrado("Esta ideia não tem anexo.")
+    try:
+        caminho = caminho_absoluto(sugestao.anexo_path)
+    except ValueError as exc:
+        raise NaoEncontrado("Anexo indisponível.") from exc
+    if not caminho.is_file():
+        raise NaoEncontrado("Anexo indisponível.")
+
+    pdf = sugestao.anexo_tipo == "PDF"
+    nome = sugestao.anexo_nome or ("anexo.pdf" if pdf else "imagem")
+    # A imagem foi reescrita em WebP: o nome baixado acompanha o conteúdo.
+    if not pdf:
+        nome = f"{PurePath(nome).stem or 'imagem'}.webp"
+    return FileResponse(
+        caminho,
+        media_type="application/pdf" if pdf else "image/webp",
+        filename=nome,
+        content_disposition_type="attachment" if pdf else "inline",
+        headers={"Cache-Control": "private, max-age=3600"},
+    )

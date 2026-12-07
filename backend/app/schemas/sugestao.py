@@ -46,6 +46,15 @@ class SugestaoEntrada(BaseModel):
     problema: str | None = Field(default=None, max_length=4000)
 
 
+class AnexoDaIdeia(BaseModel):
+    """Imagem ou PDF anexado à ideia. ``url`` é assinada e expira em 1 hora."""
+
+    nome: str
+    tipo: str  # IMAGEM ou PDF
+    tamanho: int
+    url: str
+
+
 class MinhaSugestao(SchemaBase):
     """O que o próprio autor vê.
 
@@ -67,6 +76,7 @@ class MinhaSugestao(SchemaBase):
     pontuacao_final: Decimal | None = None
     avaliado_em: datetime | None = None
     justificativa: str | None = None
+    anexo: AnexoDaIdeia | None = None
 
 
 class AvaliacaoNoHistorico(SchemaBase):
@@ -108,6 +118,7 @@ class SugestaoGestor(SchemaBase):
     avaliado_em: datetime | None = None
     avaliacao_vigente: AvaliacaoNoHistorico | None = None
     total_avaliacoes: int = 0
+    anexo: AnexoDaIdeia | None = None
 
 
 class SugestaoDetalhe(SugestaoGestor):

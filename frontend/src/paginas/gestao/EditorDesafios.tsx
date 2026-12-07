@@ -21,7 +21,7 @@ import {
   ROTULO_TIPO_QUESTAO,
   TOM_STATUS_CONTEUDO,
 } from '@/lib/rotulos'
-import type { Estacao, QuestaoResumo } from '@/lib/tipos'
+import type { CampanhaDetalhe, Estacao, QuestaoResumo } from '@/lib/tipos'
 
 /**
  * Editor de Desafios: o desafio de cada estação visto como um todo.
@@ -39,6 +39,15 @@ export function DesafiosDaCampanha({ campanhaId }: { campanhaId: number }) {
     queryFn: async () =>
       (await api.get<Estacao[]>(`/api/v1/campanhas/${campanhaId}/estacoes`)).data,
   })
+
+  // Para o aviso de atraso: a campanha pode ter desligado a resposta
+  // atrasada para todas as estações (vale campanha E desafio, calendario.py).
+  const campanha = useQuery({
+    queryKey: ['campanha', campanhaId],
+    queryFn: async () =>
+      (await api.get<CampanhaDetalhe>(`/api/v1/campanhas/${campanhaId}`)).data,
+  })
+  const campanhaAceitaAtraso = campanha.data?.permite_resposta_atrasada ?? false
 
   // Uma consulta só, agrupada por estação aqui: rascunhos e publicadas.
   const questoes = useQuery({
@@ -112,10 +121,13 @@ export function DesafiosDaCampanha({ campanhaId }: { campanhaId: number }) {
                         desafio.encerrar_em
                           ? ` · encerra em ${formatarDataHora(desafio.encerrar_em)}`
                           : ''
-                      } · ${
-                        desafio.aceita_resposta_atrasada
-                          ? 'aceita resposta atrasada'
-                          : 'não aceita resposta atrasada'
+                      }${
+                        // Com o atraso desligado na campanha, nada a dizer.
+                        campanhaAceitaAtraso
+                          ? desafio.aceita_resposta_atrasada
+                            ? ' · aceita resposta atrasada'
+                            : ' · não aceita resposta atrasada'
+                          : ''
                       }`
                     : 'Sem data de liberação — programe no Calendário de Desafios.'}
                 </p>
@@ -223,11 +235,15 @@ export function DesafiosDaCampanha({ campanhaId }: { campanhaId: number }) {
   )
 }
 
-/** Sugestões de tempo: de 30 s a 2 min, de 15 em 15 s. */
-const OPCOES_DE_TEMPO = [30, 45, 60, 75, 90, 105, 120]
-/** O mesmo intervalo que o servidor aceita (cronometro.LIMITE_MINIMO/MAXIMO). */
+/** Sugestões de tempo; "Outro tempo…" aceita qualquer valor. */
+const OPCOES_DE_TEMPO = [30, 45, 60, 90, 120, 180, 300, 600, 900, 1800]
+/**
+ * O mesmo intervalo que o servidor aceita (cronometro.LIMITE_MINIMO/MAXIMO).
+ * Sem teto de negócio: quem decide é o gestor; as 24 h só barram erro de
+ * digitação (pedido de 07/12/2026).
+ */
 const TEMPO_MINIMO = 10
-const TEMPO_MAXIMO = 120
+const TEMPO_MAXIMO = 24 * 60 * 60
 const OUTRO_TEMPO = 'outro'
 
 /**
@@ -274,8 +290,12 @@ function TempoDaEstacao({ campanhaId, estacao }: { campanhaId: number; estacao: 
   function salvarDigitado(evento: FormEvent) {
     evento.preventDefault()
     const total = Number(minutos || 0) * 60 + Number(segundos || 0)
-    if (!Number.isInteger(total) || total < TEMPO_MINIMO || total > TEMPO_MAXIMO) {
-      setErro(`Escolha um tempo entre ${TEMPO_MINIMO} s e ${formatarDuracao(TEMPO_MAXIMO)}.`)
+    if (!Number.isInteger(total) || total < TEMPO_MINIMO) {
+      setErro(`O tempo precisa ter pelo menos ${TEMPO_MINIMO} s.`)
+      return
+    }
+    if (total > TEMPO_MAXIMO) {
+      setErro('O tempo pode ser de até 24 horas (1440 min).')
       return
     }
     salvar.mutate(total, { onSuccess: () => setEditando(false) })
@@ -294,10 +314,10 @@ function TempoDaEstacao({ campanhaId, estacao }: { campanhaId: number; estacao: 
             type="number"
             inputMode="numeric"
             min={0}
-            max={2}
+            step={1}
             value={minutos}
             onChange={(evento) => setMinutos(evento.target.value)}
-            className="w-12 rounded-lg border border-slate-300 px-2 py-1 text-center"
+            className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-center"
             aria-label="Minutos"
             autoFocus
           />

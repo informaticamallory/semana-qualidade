@@ -45,6 +45,7 @@ from app.models.resposta import (
     RespostaRevisao,
 )
 from app.models.sugestao import BENEFICIOS_PADRAO, AvaliacaoSugestao, Sugestao
+from app.models.tripulacao_pontuacao import ParametrosTripulacoes, RegistroTripulacao
 from app.models.usuario import CodigoAtivacao, LogAuditoria, SessaoRefresh, Usuario
 
 __all__ = [
@@ -72,6 +73,7 @@ __all__ = [
     "NomeTripulacao",
     "Notificacao",
     "OrigemPonto",
+    "ParametrosTripulacoes",
     "Partida",
     "Passaporte",
     "PerfilUsuario",
@@ -81,6 +83,7 @@ __all__ = [
     "RankingHomologado",
     "RascunhoResposta",
     "RegiaoInterativa",
+    "RegistroTripulacao",
     "Resposta",
     "RespostaRevisao",
     "SessaoRefresh",

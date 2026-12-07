@@ -1,7 +1,7 @@
 """Tempo por estação (pedido do cliente, 07/12/2026).
 
-A gestão (Superadmin e Gestor) define em cada estação um tempo de até 2
-minutos. Regras:
+A gestão (Superadmin e Gestor) define em cada estação o tempo que quiser
+(no começo era até 2 minutos; o teto saiu a pedido do cliente). Regras:
 
 * o relógio começa no "Começar" da partida (nas estações-jogo, quando o jogo
   começa; na Melhoria em Cadeia, a Ideia que Vale fica fora do tempo);
@@ -34,7 +34,9 @@ from app.models.usuario import Usuario
 from app.services import partidas
 
 LIMITE_MINIMO = 10
-LIMITE_MAXIMO = 120
+# Sem teto de negócio: quem decide o tempo é o gestor (pedido de 07/12/2026,
+# que derrubou o limite de 2 minutos). As 24 horas só barram erro de digitação.
+LIMITE_MAXIMO = 24 * 60 * 60
 # Uma jogada que saiu do navegador no último segundo ainda vale.
 TOLERANCIA = timedelta(seconds=3)
 CENTESIMO = Decimal("0.01")
@@ -54,7 +56,7 @@ def tem_partida(db: Session, estacao_id: int) -> bool:
 def definir_limite(db: Session, estacao: Estacao, segundos: int | None) -> None:
     if segundos is not None and not LIMITE_MINIMO <= segundos <= LIMITE_MAXIMO:
         raise ErroDominio(
-            f"O tempo da estação vai de {LIMITE_MINIMO} segundos a 2 minutos."
+            f"O tempo da estação vai de {LIMITE_MINIMO} segundos a 24 horas."
         )
     if segundos == estacao.tempo_limite_segundos:
         return

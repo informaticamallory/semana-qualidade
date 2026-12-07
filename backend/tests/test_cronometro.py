@@ -54,8 +54,14 @@ def test_gestao_define_o_tempo_e_participante_nao(
     gestao = autenticar("SGQ001")
 
     assert definir_tempo(client, campanha.id, fazer.id, autenticar("0123"), 60).status_code == 403
-    assert definir_tempo(client, campanha.id, fazer.id, gestao, 121).status_code == 422
     assert definir_tempo(client, campanha.id, fazer.id, gestao, 5).status_code == 422
+    # Sem o teto de 2 minutos: o gestor decide (8 min passa; 24 h + 1 s é erro).
+    assert definir_tempo(client, campanha.id, fazer.id, gestao, 24 * 3600 + 1).status_code == 422
+    oito_minutos = definir_tempo(client, campanha.id, fazer.id, gestao, 8 * 60)
+    assert oito_minutos.status_code == 200, oito_minutos.text
+    assert oito_minutos.json()["tempo_limite_segundos"] == 480
+    db.query(LogAuditoria).filter_by(acao="TEMPO_DA_ESTACAO").delete()
+    db.commit()
 
     resposta = definir_tempo(client, campanha.id, fazer.id, gestao, 90)
     assert resposta.status_code == 200, resposta.text

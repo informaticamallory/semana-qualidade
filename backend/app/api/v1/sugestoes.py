@@ -9,7 +9,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 from fastapi import status as http
 from sqlalchemy import func, select
 
@@ -21,6 +21,7 @@ from app.api.deps import (
     UsuarioParticipante,
     UsuarioSuperadmin,
 )
+from app.core.armazenamento import url_anexo_ideia
 from app.core.erros import NaoEncontrado, SemPermissao
 from app.models.campanha import Campanha, Estacao
 from app.models.enums import StatusSugestao
@@ -29,6 +30,7 @@ from app.models.sugestao import BENEFICIOS_PADRAO, AvaliacaoSugestao, Sugestao
 from app.models.usuario import Usuario
 from app.schemas.comum import Mensagem
 from app.schemas.sugestao import (
+    AnexoDaIdeia,
     AvaliacaoDoAvaliador,
     AvaliacaoNoHistorico,
     AvaliacaoSugestaoEntrada,
@@ -44,7 +46,7 @@ from app.schemas.sugestao import (
     SugestaoGestor,
 )
 from app.schemas.usuario import UsuarioResumo
-from app.services import auditoria, campanhas
+from app.services import anexos_ideia, auditoria, campanhas
 from app.services import conquistas as servico_conquistas
 from app.services import partidas as servico_partidas
 from app.services import respostas as servico_respostas
@@ -113,8 +115,21 @@ def _historico_saida(avaliacao: AvaliacaoSugestao, interno: bool = True) -> Aval
     return saida
 
 
+def _anexo_saida(sugestao: Sugestao) -> AnexoDaIdeia | None:
+    url = url_anexo_ideia(sugestao.id, sugestao.anexo_path)
+    if url is None:
+        return None
+    return AnexoDaIdeia(
+        nome=sugestao.anexo_nome or "anexo",
+        tipo=sugestao.anexo_tipo or anexos_ideia.IMAGEM,
+        tamanho=sugestao.anexo_tamanho or 0,
+        url=url,
+    )
+
+
 def _minha_saida(db: SessaoDB, sugestao: Sugestao) -> MinhaSugestao:
     saida = MinhaSugestao.model_validate(sugestao)
+    saida.anexo = _anexo_saida(sugestao)
     vigente = servico.avaliacao_vigente(db, sugestao.id)
     # A justificativa do gestor é devolutiva ao autor; a observação interna não.
     saida.justificativa = vigente.justificativa if vigente else None
@@ -158,6 +173,7 @@ def _gestor_saida(
         avaliado_em=sugestao.avaliado_em,
         avaliacao_vigente=_historico_saida(vigente, interno) if vigente else None,
         total_avaliacoes=total,
+        anexo=_anexo_saida(sugestao),
     )
 
 
@@ -249,6 +265,41 @@ def enviar_sugestao(
         ip=ip,
     )
     db.commit()
+    db.refresh(sugestao)
+    return _minha_saida(db, sugestao)
+
+
+@participante.post("/{sugestao_id}/anexo", response_model=MinhaSugestao)
+def anexar_arquivo(
+    sugestao_id: int,
+    db: SessaoDB,
+    usuario: UsuarioParticipante,
+    ip: IpCliente,
+    arquivo: UploadFile = File(..., description="Imagem (JPG, PNG, WebP) ou PDF, até 10 MB"),
+) -> MinhaSugestao:
+    """Anexa uma imagem ou um PDF à própria ideia (opcional, pedido de 07/12/2026).
+
+    Só o autor anexa, e só enquanto a ideia não foi avaliada. Um anexo por
+    ideia: mandar outro troca o anterior.
+    """
+    sugestao = db.get(Sugestao, sugestao_id)
+    if sugestao is None or sugestao.usuario_id != usuario.id:
+        raise NaoEncontrado("Ideia não encontrada.")
+    # Lê no máximo 1 byte além do limite: o resto nem chega à memória.
+    dados = arquivo.file.read(anexos_ideia.LIMITE_BYTES + 1)
+    anterior = anexos_ideia.anexar(sugestao, dados, arquivo.filename)
+    auditoria.registrar(
+        db,
+        acao="SUGESTAO_ANEXO",
+        entidade="sugestoes",
+        entidade_id=sugestao.id,
+        campanha_id=sugestao.campanha_id,
+        usuario_id=usuario.id,
+        descricao=f"{sugestao.anexo_tipo}: {sugestao.anexo_nome}",
+        ip=ip,
+    )
+    db.commit()
+    anexos_ideia.apagar_arquivo(anterior)
     db.refresh(sugestao)
     return _minha_saida(db, sugestao)
 
@@ -555,6 +606,7 @@ def excluir_ideia(
     campanhas.garantir_editavel(campanha, "excluir ideias")
     sugestao = servico.obter(db, campanha, sugestao_id)
     nome = sugestao.usuario.nome_completo if sugestao.usuario else "participante"
+    anexo = sugestao.anexo_path
     registro = servico.excluir(db, campanha=campanha, sugestao=sugestao, autor=autor)
 
     auditoria.registrar(
@@ -569,6 +621,7 @@ def excluir_ideia(
         ip=ip,
     )
     db.commit()
+    anexos_ideia.apagar_arquivo(anexo)
 
     pontos = Decimal(str(registro["pontos_retirados"]))
     detalhe = f" {pontos} ponto(s) saíram do ranking." if pontos else ""

@@ -49,6 +49,7 @@ import AreasSetores from '@/paginas/admin/AreasSetores'
 import BaseRH from '@/paginas/admin/BaseRH'
 import RespostasRecebidas from '@/paginas/gestao/RespostasRecebidas'
 import Tripulacoes from '@/paginas/gestao/Tripulacoes'
+import PontuacaoTripulacoes from '@/paginas/gestao/PontuacaoTripulacoes'
 
 const clienteQuery = new QueryClient({
   defaultOptions: {
@@ -212,6 +213,14 @@ const roteador = createBrowserRouter(
           element={
             <RotaProtegida exigeGestao>
               <Gestao />
+            </RotaProtegida>
+          }
+        />
+        <Route
+          path="/gestao/pontuacao-tripulacoes"
+          element={
+            <RotaProtegida exigeGestao>
+              <PontuacaoTripulacoes />
             </RotaProtegida>
           }
         />

@@ -1273,6 +1273,71 @@ Pedido do cliente (07/12/2026): um botão para o admin excluir a ideia,
   `test_excluir_ideia_avaliada_tira_os_pontos_e_registra`,
   `test_excluir_a_primeira_ideia_faz_a_seguinte_valer_nota`,
   `test_nao_exclui_ideia_com_ranking_homologado`.
+- **Anexo:** o arquivo do anexo (3.53) é apagado depois do commit; o
+  histórico guarda só o nome dele.
+
+### 3.52 Tempo da estação sem teto e aviso de atraso
+
+Pedidos do cliente (07/12/2026):
+
+- **Tempo:** o limite de 2 minutos (3.49) saiu: "limite quem determina é o
+  gestor". `cronometro.LIMITE_MAXIMO` passou a 24 horas, só para barrar erro
+  de digitação (o mínimo continua 10 s). Na tela, "Outro tempo…" aceita
+  qualquer número de minutos, e a lista sugere de 30 s a 30 min. Migração 0019
+  sem mudança: a coluna já é um inteiro de segundos.
+- **"aceita resposta atrasada":** a tela Estações mostrava o valor do desafio
+  sozinho, mas o atraso só vale com a campanha **e** o desafio aceitando
+  (`calendario.py`). Com "Aceitar respostas atrasadas" desligado na campanha,
+  a frase some; com ele ligado, a tela diz o que vale para cada desafio.
+
+### 3.53 Anexo da ideia (imagem ou PDF)
+
+Pedido do cliente (07/12/2026): um botão para anexar imagem ou PDF ao sugerir
+um projeto. Opcional, até 10 MB (migração 0020).
+
+- **Um anexo por ideia**, mandado pelo autor logo depois da ideia
+  (`POST /jornada/sugestoes/{id}/anexo`). Em "Suas ideias" dá para anexar ou
+  trocar enquanto a ideia não foi avaliada; avaliada, recusa (409).
+- **Conferido pelo conteúdo** (`services.anexos_ideia`): PDF precisa da
+  assinatura `%PDF-`; imagem (JPG, PNG, WebP) é aberta pelo Pillow e
+  reescrita em WebP, o que tira o EXIF e a localização da foto (LGPD). Outro
+  tipo ou extensão que não confere com o conteúdo: 400. O servidor lê no
+  máximo 10 MB + 1 byte.
+- **Acesso:** link assinado que expira em 1 hora (`/arquivos/ideias/{id}`),
+  que só sai nas respostas para o autor, a gestão e os avaliadores. Imagem
+  abre no navegador; PDF vem como download, para não abrir como página do
+  sistema.
+- **Testes:** `test_autor_anexa_pdf_e_gestao_recebe_o_link`,
+  `test_anexo_recusa_tipo_errado_grande_e_de_outra_pessoa`.
+
+### 3.54 Pontuação das tripulações (a planilha na plataforma)
+
+Pedido do cliente (07/12/2026): na área da gestão, uma página de tripulação
+preenchida com as realizações das dinâmicas das equipes, com a planilha
+"Pontuação das Tripulações · #SDQ26" como modelo (migração 0021). Decisões
+dele: **tudo digitado**, como na planilha, e **só a gestão** preenche e vê.
+
+- **Tela:** Gestão → Tripulações (`/gestao/pontuacao-tripulacoes`), por
+  campanha. Tabela com as 19 tripulações em ordem de ranking (as 3 primeiras
+  em amarelo) e, ao clicar em "Preencher", os campos da planilha: nº de
+  colaboradores, estações realizadas, soma dos pontos; SEGUNDOU e dinâmica
+  (postou com #TRIPxx?, data, ≥ 50%?); responsável / observações. A tela de
+  nomes e setores (`/gestao/tripulacoes`) continua separada, com link.
+- **Cálculo no servidor** (`services.pontuacao_tripulacoes`), com as fórmulas
+  da planilha: participação = mín(1, estações ÷ (colaboradores × 6)) × 50,
+  arredondada a 1 casa; status na ordem da planilha (Pendente, Não realizada,
+  Falta a data, Fora do prazo, Menos de 50%, Validada, Falta conferir 50%),
+  só "Validada" pontua; total = participação + SEGUNDOU + dinâmica; ranking
+  por total, depois % de participação, depois média de pontos por
+  colaborador; empate em tudo divide a posição.
+- **Parâmetros por campanha** (prazos, pesos, estações por colaborador).
+  Antes de salvar, valem os da planilha: 50/30/20, 6 estações, início da
+  dinâmica no 1º dia da campanha, prazo do SEGUNDOU no 2º e da dinâmica no 4º.
+- **Histórico:** cada gravação vai ao Histórico Administrativo
+  (`TRIPULACAO_PONTUACAO`, `TRIPULACAO_PARAMETROS`) com antes e depois.
+  Campanha arquivada recusa (409); encerrada aceita, porque a dinâmica pode
+  ser conferida depois do fim.
+- **Testes:** `tests/test_pontuacao_tripulacoes.py`.
 
 ---
 

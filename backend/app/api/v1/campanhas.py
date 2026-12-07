@@ -668,7 +668,7 @@ def definir_tempo(
     autor: UsuarioGestao,
     ip: IpCliente,
 ) -> EstacaoSaida:
-    """Tempo da partida da estação (até 2 minutos), critério de desempate.
+    """Tempo da partida da estação (o gestor decide), critério de desempate.
 
     Gestão: Superadmin e Gestor. Só muda enquanto a estação não tem partida,
     para o tempo valer igual para todos (services.cronometro).

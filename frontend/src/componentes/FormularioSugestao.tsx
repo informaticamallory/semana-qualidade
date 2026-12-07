@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, Send, Users } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { EscolherAnexo, LIMITE_ANEXO_MB, problemaDoAnexo } from '@/componentes/AnexoDaIdeia'
 import { Alerta, Botao, Campo, Cartao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
 import { formatarData, formatarPontos } from '@/lib/formato'
@@ -34,7 +35,10 @@ export function FormularioSugestao({ aoEnviar, jaEnviou = false, pontuacaoMaxima
   const [problema, setProblema] = useState('')
   const [descricao, setDescricao] = useState('')
   const [beneficios, setBeneficios] = useState<string[]>([])
+  // Anexo opcional: imagem ou PDF para sugerir um projeto (pedido de 07/12/2026).
+  const [arquivo, setArquivo] = useState<File | null>(null)
   const [erro, setErro] = useState<string | null>(null)
+  const [avisoAnexo, setAvisoAnexo] = useState<string | null>(null)
   const [enviadas, setEnviadas] = useState(0)
 
   const disponiveis = useQuery({
@@ -53,22 +57,43 @@ export function FormularioSugestao({ aoEnviar, jaEnviou = false, pontuacaoMaxima
   const ultimoDia = prazo.data?.sugestoes_ate ?? null
 
   const enviar = useMutation({
-    mutationFn: async () =>
-      (
+    // A ideia vai primeiro; o anexo, em seguida, para a mesma ideia. Se só o
+    // anexo falhar, a ideia já está salva e a pessoa pode anexar de novo na
+    // lista "Suas ideias".
+    mutationFn: async () => {
+      const ideia = (
         await api.post<MinhaSugestao>('/api/v1/jornada/sugestoes', {
           onde,
           problema,
           descricao,
           beneficios,
         })
-      ).data,
-    onSuccess: (dados) => {
+      ).data
+      if (!arquivo) return { ideia, falhaAnexo: null }
+      try {
+        const formulario = new FormData()
+        formulario.append('arquivo', arquivo)
+        const comAnexo = (
+          await api.post<MinhaSugestao>(`/api/v1/jornada/sugestoes/${ideia.id}/anexo`, formulario)
+        ).data
+        return { ideia: comAnexo, falhaAnexo: null }
+      } catch (falha) {
+        return { ideia, falhaAnexo: mensagemDeErro(falha) }
+      }
+    },
+    onSuccess: ({ ideia: dados, falhaAnexo }) => {
       setErro(null)
+      setAvisoAnexo(
+        falhaAnexo
+          ? `A ideia foi enviada, mas o anexo não: ${falhaAnexo} Você pode anexar de novo em "Suas ideias".`
+          : null,
+      )
       setEnviadas((atual) => atual + 1)
       setOnde('')
       setProblema('')
       setDescricao('')
       setBeneficios([])
+      setArquivo(null)
       void clienteQuery.invalidateQueries({ queryKey: ['minhas-sugestoes'] })
       void clienteQuery.invalidateQueries({ queryKey: ['minha-jornada'] })
       void clienteQuery.invalidateQueries({ queryKey: ['desafio'] })
@@ -114,6 +139,11 @@ export function FormularioSugestao({ aoEnviar, jaEnviou = false, pontuacaoMaxima
     const falta = oQueFalta()
     if (falta) {
       setErro(falta)
+      return
+    }
+    const problemaAnexo = arquivo ? problemaDoAnexo(arquivo) : null
+    if (problemaAnexo) {
+      setErro(problemaAnexo)
       return
     }
     enviar.mutate()
@@ -174,6 +204,11 @@ export function FormularioSugestao({ aoEnviar, jaEnviou = false, pontuacaoMaxima
             Você já enviou uma ideia nesta campanha. Pode mandar outra
             {valePontos ? ', mas só a primeira recebe nota no ranking' : ''}.
           </Alerta>
+        </div>
+      )}
+      {avisoAnexo && (
+        <div className="mt-4">
+          <Alerta tipo="info">{avisoAnexo}</Alerta>
         </div>
       )}
       {erro && (
@@ -253,6 +288,25 @@ export function FormularioSugestao({ aoEnviar, jaEnviou = false, pontuacaoMaxima
               })}
             </div>
           </fieldset>
+
+          <div>
+            <p className="rotulo">
+              Quer mostrar um projeto?{' '}
+              <span className="font-normal text-slate-500">
+                (opcional: uma imagem ou um PDF, até {LIMITE_ANEXO_MB} MB)
+              </span>
+            </p>
+            <div className="mt-1">
+              <EscolherAnexo
+                arquivo={arquivo}
+                desabilitado={enviar.isPending}
+                aoEscolher={(escolhido) => {
+                  setArquivo(escolhido)
+                  setErro(escolhido ? problemaDoAnexo(escolhido) : null)
+                }}
+              />
+            </div>
+          </div>
 
           <Botao
             type="submit"

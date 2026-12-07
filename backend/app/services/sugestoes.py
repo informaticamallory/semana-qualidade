@@ -531,6 +531,8 @@ def excluir(
         "destaque": sugestao.destaque,
         "pontuavel": sugestao.pontuavel,
         "nota": str(sugestao.nota_original) if sugestao.nota_original is not None else None,
+        # O arquivo do anexo é apagado junto; fica só o registro de que havia.
+        "anexo": sugestao.anexo_nome,
         "avaliacoes": len(historico(db, sugestao.id)),
         "lancamentos": [
             {"id": item.id, "origem": item.origem.value, "pontos": str(item.pontos)}

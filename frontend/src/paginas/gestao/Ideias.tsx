@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Avatar } from '@/componentes/Avatar'
+import { VerAnexo } from '@/componentes/AnexoDaIdeia'
 import { Modal } from '@/componentes/Modal'
 import { ComCampanhaEmFoco } from '@/componentes/SeletorCampanha'
 import { Alerta, Botao, Campo, Carregando, Cartao, Selecao } from '@/componentes/ui'
@@ -468,6 +469,11 @@ function ConteudoDaIdeia({
             </li>
           ))}
         </ul>
+      )}
+      {sugestao.anexo && (
+        <Bloco titulo="Anexo">
+          <VerAnexo anexo={sugestao.anexo} />
+        </Bloco>
       )}
     </div>
   )

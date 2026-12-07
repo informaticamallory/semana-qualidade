@@ -915,3 +915,85 @@ def test_nao_exclui_ideia_com_ranking_homologado(
 
     assert resposta.status_code == 409
     assert db.query(Sugestao).count() == 1
+
+
+# --------------------------------------------------------------------------
+# Anexo da ideia: imagem ou PDF, opcional, até 10 MB (pedido de 07/12/2026)
+# --------------------------------------------------------------------------
+PDF_MINIMO = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+
+
+def _anexar(client: TestClient, cabecalho: dict, sugestao_id: int, nome: str, dados: bytes, tipo: str):
+    return client.post(
+        f"/api/v1/jornada/sugestoes/{sugestao_id}/anexo",
+        headers=cabecalho,
+        files={"arquivo": (nome, dados, tipo)},
+    )
+
+
+def test_autor_anexa_pdf_e_gestao_recebe_o_link(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    from tests.test_perfil_foto import imagem_png
+
+    campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    cabecalho = autenticar("0123")
+    sugestao_id = enviar(client, cabecalho).json()["id"]
+
+    resposta = _anexar(client, cabecalho, sugestao_id, "projeto.pdf", PDF_MINIMO, "application/pdf")
+    assert resposta.status_code == 200, resposta.text
+    anexo = resposta.json()["anexo"]
+    assert anexo["tipo"] == "PDF" and anexo["nome"] == "projeto.pdf"
+
+    # A gestão vê o anexo, e o link baixa o PDF como veio.
+    lista = client.get(
+        f"/api/v1/campanhas/{campanha.id}/sugestoes", headers=autenticar("SGQ001")
+    ).json()
+    url = lista[0]["anexo"]["url"]
+    baixado = client.get(url)
+    assert baixado.status_code == 200
+    assert baixado.content == PDF_MINIMO
+    assert baixado.headers["content-type"] == "application/pdf"
+    assert baixado.headers["content-disposition"].startswith("attachment")
+    # Sem assinatura, nada.
+    assert client.get(url.split("?")[0] + "?exp=1&sig=x").status_code == 403
+
+    # Trocar por uma imagem: vira WebP e o PDF anterior sai.
+    troca = _anexar(client, cabecalho, sugestao_id, "foto.png", imagem_png(), "image/png")
+    assert troca.status_code == 200, troca.text
+    assert troca.json()["anexo"]["tipo"] == "IMAGEM"
+    imagem = client.get(troca.json()["anexo"]["url"])
+    assert imagem.headers["content-type"] == "image/webp"
+    assert imagem.content[:4] == b"RIFF"
+
+
+def test_anexo_recusa_tipo_errado_grande_e_de_outra_pessoa(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    from app.services import anexos_ideia
+
+    campanha, _, _ = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    cabecalho = autenticar("0123")
+    sugestao_id = enviar(client, cabecalho).json()["id"]
+
+    falso = _anexar(client, cabecalho, sugestao_id, "virus.pdf", b"MZ\x90\x00 nada de pdf", "application/pdf")
+    assert falso.status_code == 400
+    texto = _anexar(client, cabecalho, sugestao_id, "nota.txt", b"texto", "text/plain")
+    assert texto.status_code == 400
+    grande = PDF_MINIMO + b"0" * anexos_ideia.LIMITE_BYTES
+    assert _anexar(client, cabecalho, sugestao_id, "grande.pdf", grande, "application/pdf").status_code == 400
+
+    criar_usuario(matricula="0124")
+    outro = _anexar(client, autenticar("0124"), sugestao_id, "a.pdf", PDF_MINIMO, "application/pdf")
+    assert outro.status_code == 404
+    db.expire_all()
+    assert db.get(Sugestao, sugestao_id).anexo_path is None
+
+    # Avaliada, o anexo não muda mais.
+    client.post(
+        f"/api/v1/campanhas/{campanha.id}/sugestoes/{sugestao_id}/avaliar",
+        headers=autenticar("SGQ001"),
+        json={"nota": "50.00"},
+    )
+    depois = _anexar(client, cabecalho, sugestao_id, "a.pdf", PDF_MINIMO, "application/pdf")
+    assert depois.status_code == 409

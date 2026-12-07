@@ -1,6 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { Clock, Lightbulb, Star } from 'lucide-react'
+import { useState } from 'react'
+import { EscolherAnexo, problemaDoAnexo, VerAnexo } from '@/componentes/AnexoDaIdeia'
 import { FormularioSugestao } from '@/componentes/FormularioSugestao'
 import { Alerta, Carregando, Cartao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
@@ -93,6 +95,17 @@ export default function MinhasSugestoes() {
                   ))}
                 </ul>
 
+                {sugestao.anexo && (
+                  <div className="mt-3">
+                    <VerAnexo anexo={sugestao.anexo} />
+                  </div>
+                )}
+                {!sugestao.avaliado_em && (
+                  <div className="mt-3">
+                    <AnexarDepois sugestao={sugestao} />
+                  </div>
+                )}
+
                 {sugestao.dias_atraso > 0 && (
                   <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-laranja-700">
                     <Clock className="h-3.5 w-3.5" aria-hidden />
@@ -128,6 +141,56 @@ export default function MinhasSugestoes() {
           </ul>
         </Cartao>
       )}
+    </div>
+  )
+}
+
+/**
+ * Anexar (ou trocar) a imagem ou o PDF de uma ideia já enviada, enquanto ela
+ * não foi avaliada. Serve para quem mandou a ideia antes de existir o anexo
+ * e para quando o anexo falhou no envio.
+ */
+function AnexarDepois({ sugestao }: { sugestao: MinhaSugestao }) {
+  const clienteQuery = useQueryClient()
+  const [erro, setErro] = useState<string | null>(null)
+  const anexar = useMutation({
+    mutationFn: async (arquivo: File) => {
+      const formulario = new FormData()
+      formulario.append('arquivo', arquivo)
+      return (
+        await api.post<MinhaSugestao>(`/api/v1/jornada/sugestoes/${sugestao.id}/anexo`, formulario)
+      ).data
+    },
+    onSuccess: () => {
+      setErro(null)
+      void clienteQuery.invalidateQueries({ queryKey: ['minhas-sugestoes'] })
+    },
+    onError: (falha) => setErro(mensagemDeErro(falha)),
+  })
+
+  return (
+    <div>
+      <EscolherAnexo
+        arquivo={null}
+        rotulo={
+          anexar.isPending
+            ? 'Enviando…'
+            : sugestao.anexo
+              ? 'Trocar o anexo'
+              : 'Anexar imagem ou PDF'
+        }
+        desabilitado={anexar.isPending}
+        aoEscolher={(arquivo) => {
+          if (!arquivo) return
+          const problema = problemaDoAnexo(arquivo)
+          if (problema) {
+            setErro(problema)
+            return
+          }
+          anexar.mutate(arquivo)
+        }}
+      />
+      {erro && <p className="mt-1 text-xs text-red-700">{erro}</p>}
     </div>
   )
 }

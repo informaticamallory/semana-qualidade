@@ -276,7 +276,7 @@ export interface Estacao {
   estado: EstadoDesafio | null
   total_questoes: number
   questoes_publicadas: number
-  /** Tempo da partida em segundos (até 120); null = sem tempo. */
+  /** Tempo da partida em segundos (o gestor decide); null = sem tempo. */
   tempo_limite_segundos: number | null
   /** Já tem partida: o tempo não muda mais, para valer igual para todos. */
   tempo_travado: boolean
@@ -727,6 +727,15 @@ export interface MinhaSugestao {
   pontuacao_final: string | null
   avaliado_em: string | null
   justificativa: string | null
+  anexo: AnexoDaIdeia | null
+}
+
+/** Imagem ou PDF anexado à ideia (opcional). ``url`` é assinada e expira em 1 h. */
+export interface AnexoDaIdeia {
+  nome: string
+  tipo: 'IMAGEM' | 'PDF'
+  tamanho: number
+  url: string
 }
 
 export interface AvaliacaoNoHistorico {
@@ -766,6 +775,7 @@ export interface SugestaoGestor {
   avaliado_em: string | null
   avaliacao_vigente: AvaliacaoNoHistorico | null
   total_avaliacoes: number
+  anexo: AnexoDaIdeia | null
 }
 
 export interface ResultadoAvaliacaoSugestao {
@@ -1276,4 +1286,52 @@ export interface Acompanhamento {
   total_iniciaram: number
   total_concluiram: number
   estacoes: EstacaoAcompanhada[]
+}
+// --------------------------------------------------------------------------
+// Pontuação das tripulações (a planilha da #SDQ26 na plataforma, 07/12/2026)
+// --------------------------------------------------------------------------
+export interface ParametrosTripulacoes {
+  prazo_segundou: string | null
+  inicio_dinamica: string | null
+  prazo_dinamica: string | null
+  peso_participacao: string
+  pontos_dinamica: string
+  pontos_segundou: string
+  estacoes_por_colaborador: number
+  /** false: ainda não salvos, valem os da planilha. */
+  salvos: boolean
+}
+
+export interface RegistroTripulacaoEntrada {
+  colaboradores: number | null
+  estacoes_realizadas: number | null
+  soma_pontos: string | null
+  segundou_postou: boolean | null
+  segundou_data: string | null
+  segundou_metade: boolean | null
+  dinamica_postou: boolean | null
+  dinamica_data: string | null
+  dinamica_metade: boolean | null
+  observacoes: string | null
+}
+
+export interface LinhaTripulacao extends RegistroTripulacaoEntrada {
+  codigo: string
+  nome: string
+  atualizado_em: string | null
+  /** 0 a 1; null sem nº de colaboradores. Calculado no servidor. */
+  participacao: string | null
+  pontos_participacao: string
+  segundou_status: string
+  pontos_segundou: string
+  dinamica_status: string
+  pontos_dinamica: string
+  total: string
+  media_pontos: string | null
+  posicao: number
+}
+
+export interface QuadroTripulacoes {
+  parametros: ParametrosTripulacoes
+  tripulacoes: LinhaTripulacao[]
 }

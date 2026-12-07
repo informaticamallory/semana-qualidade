@@ -79,6 +79,14 @@ class Sugestao(Base, TimestampMixin):
     pontuacao_final: Mapped[Decimal | None] = mapped_column(Pontos)
     avaliado_em: Mapped[datetime | None] = mapped_column(DataHora)
 
+    # Anexo opcional: uma imagem ou um PDF para sugerir um projeto (pedido de
+    # 07/12/2026). Só o autor, a gestão e os avaliadores recebem o link
+    # assinado (services.anexos_ideia).
+    anexo_path: Mapped[str | None] = mapped_column(String(255))
+    anexo_nome: Mapped[str | None] = mapped_column(String(160))
+    anexo_tipo: Mapped[str | None] = mapped_column(String(10))
+    anexo_tamanho: Mapped[int | None] = mapped_column(Integer)
+
     usuario = relationship("Usuario", lazy="joined")
     avaliacoes = relationship(
         "AvaliacaoSugestao",

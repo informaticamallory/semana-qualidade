@@ -125,6 +125,27 @@ def processar_imagem_questao(dados: bytes, nome_arquivo: str | None = None) -> b
     return saida.getvalue()
 
 
+LARGURA_MAX_ANEXO = 2400
+
+
+def processar_imagem_anexo(dados: bytes) -> bytes:
+    """Imagem anexada a uma ideia: proporção mantida, WebP, sem metadados.
+
+    O tamanho do envio é conferido por quem chama (o anexo tem limite
+    próprio, services.anexos_ideia). Reescrever em WebP descarta o EXIF,
+    inclusive a localização da foto (LGPD, seção 25).
+    """
+    imagem = _abrir_com_seguranca(dados)
+    imagem = ImageOps.exif_transpose(imagem)
+    imagem = imagem.convert("RGB")
+    if imagem.width > LARGURA_MAX_ANEXO:
+        altura = round(imagem.height * LARGURA_MAX_ANEXO / imagem.width)
+        imagem = imagem.resize((LARGURA_MAX_ANEXO, altura), resample=Image.Resampling.LANCZOS)
+    saida = io.BytesIO()
+    imagem.save(saida, format="WEBP", quality=QUALIDADE_WEBP, method=4)
+    return saida.getvalue()
+
+
 def salvar_imagem_questao(questao_id: int, dados: bytes, nome_arquivo: str | None = None) -> str:
     """Processa e grava a imagem do desafio. Devolve o caminho relativo."""
     processada = processar_imagem_questao(dados, nome_arquivo)

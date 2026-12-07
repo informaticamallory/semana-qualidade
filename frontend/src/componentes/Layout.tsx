@@ -21,6 +21,7 @@ import {
   Trophy,
   User,
   UserCog,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -144,6 +145,13 @@ export const ITENS_GESTAO: ItemNavegacao[] = [
     destino: '/gestao/pontuacao',
     Icone: Scale,
     descricao: 'Pontos de cada pessoa, extrato e ajuste manual.',
+  },
+  {
+    rotulo: 'Tripulações',
+    curto: 'Tripulações',
+    destino: '/gestao/pontuacao-tripulacoes',
+    Icone: Users,
+    descricao: 'Pontuação das equipes: participação, SEGUNDOU e dinâmica conferidos no Feedz.',
   },
   {
     rotulo: 'Campanhas',
