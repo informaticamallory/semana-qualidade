@@ -1356,6 +1356,32 @@ própria ideia depois de ler as dos colegas.
 - **Testes:** `test_dentro_do_prazo_o_avaliador_ja_le_e_da_a_nota` em
   `tests/test_avaliador_ideias.py`.
 
+### 3.56 Contra o Relógio revisado e troca de jogo em campanha publicada
+
+Pedido do cliente (08/12/2026): o Contra o Relógio (Agir) fica igual à versão
+revisada do HTML do pacote (o arquivo veio com o nome "Caminhos da
+decisão.html", mas é o Agir; o cliente confirmou).
+
+- **Conteúdo (`conteudo/sdq26/agir.json`):** novos textos das 7 cartas de
+  etapa, **14 armadilhas** (eram 9; saíram "recado para o próximo turno" e
+  "guardo de cabeça", entraram ritmo, colega, só o que vi, foto, certeza,
+  como antes e encerrado), novo texto do papel "Avisar, separar e anotar".
+  Relógio, penalidades e faixas não mudaram. O motor não depende do número
+  de cartas.
+- **Tela:** a caixa de início do original (`InicioRelogio`): a frase do
+  desafio, as três caixas de como jogar (com "alguns passos têm mais de uma
+  carta"), "Você começa com 100 pontos. Cada item afetado tira 1 ponto." e o
+  Começar. No jogo, a dica abaixo de "A ordem certa de agir".
+- **Campanha já publicada:** o jogo fica copiado em `questoes.conteudo_jogo`,
+  então mudar o arquivo não muda a campanha. O comando
+  `python -m app.cli atualizar-jogo-sdq26 --campanha N --atitude AGIR` troca o
+  conteúdo pela versão do pacote (e a apresentação do desafio). **Recusa se
+  a estação já tem partida ou resposta**, para o jogo valer igual para todos.
+  Fica no histórico como `JOGO_SDQ26_ATUALIZADO`.
+- **Testes:** `test_agir_versao_revisada_tem_7_cartas_de_etapa_e_14_armadilhas`
+  (`tests/test_jogos.py`) e os dois `test_atualizar_jogo_*`
+  (`tests/test_conteudo_sdq26.py`).
+
 ---
 
 ## 4. Modelo de dados

@@ -295,6 +295,62 @@ def carregar_estacoes_sdq26(
     typer.secho("Conteúdo carregado.", fg=typer.colors.GREEN)
 
 
+@app.command("atualizar-jogo-sdq26")
+def atualizar_jogo_sdq26(
+    campanha_id: int = typer.Option(..., "--campanha", help="Id da campanha"),
+    atitude: str = typer.Option(
+        ..., "--atitude", help="PERCEBER, DECIDIR, AGIR ou MELHORAR"
+    ),
+) -> None:
+    """Troca o conteúdo de uma estação-jogo pela versão atual do pacote.
+
+    Serve para campanha já publicada, quando o jogo foi revisado antes de
+    abrir. Recusa se alguém já tem partida ou resposta na estação.
+    """
+    from app.core.erros import ErroDominio
+    from app.models.campanha import Campanha
+    from app.models.enums import AtitudeEstacao
+    from app.services import conteudo_sdq26
+
+    try:
+        escolhida = AtitudeEstacao(atitude.strip().upper())
+    except ValueError:
+        typer.secho(f"Atitude inválida: {atitude}.", fg=typer.colors.RED)
+        raise typer.Exit(code=1) from None
+
+    with SessionLocal() as db:
+        campanha = db.get(Campanha, campanha_id)
+        if campanha is None:
+            typer.secho(f"Campanha {campanha_id} não encontrada.", fg=typer.colors.RED)
+            raise typer.Exit(code=1)
+        try:
+            troca = conteudo_sdq26.atualizar_jogo(db, campanha, escolhida)
+        except ErroDominio as erro:
+            db.rollback()
+            typer.secho(str(erro.detail), fg=typer.colors.RED)
+            raise typer.Exit(code=1) from None
+
+        auditoria.registrar(
+            db,
+            acao="JOGO_SDQ26_ATUALIZADO",
+            entidade="campanhas",
+            entidade_id=campanha.id,
+            campanha_id=campanha.id,
+            descricao=(
+                f"Jogo da estação {troca.estacao} trocado pela versão atual do pacote, "
+                "pelo comando no servidor."
+            ),
+            dados_anteriores={"cartas": troca.cartas_antes},
+            dados_novos={"cartas": troca.cartas_depois},
+        )
+        db.commit()
+
+    typer.secho(
+        f"{troca.estacao}: jogo atualizado ({troca.cartas_antes} → {troca.cartas_depois} cartas).",
+        fg=typer.colors.GREEN,
+    )
+
+
 @app.command("listar-admins")
 def listar_admins() -> None:
     """Lista os administradores ativos."""

@@ -183,3 +183,65 @@ def test_acertar_tudo_vale_cem_e_nota_maxima(
     [linha] = ranking.calcular(db, db.get(Campanha, campanha.id))
     assert linha.pontos_total == Decimal("100.00")
     assert linha.notas_maximas == 1
+
+
+# --------------------------------------------------------------------------
+# Troca do jogo numa campanha já carregada (08/12/2026)
+# --------------------------------------------------------------------------
+def test_atualizar_jogo_troca_o_contra_o_relogio_enquanto_ninguem_jogou(
+    db: Session, criar_usuario, criar_campanha
+) -> None:
+    """A versão revisada do Contra o Relógio entra na campanha já publicada."""
+    campanha = carregar(db, criar_usuario, criar_campanha)
+    estacao = estacao_por_atitude(db, campanha.id, AtitudeEstacao.AGIR)
+    questao = db.query(Questao).filter_by(estacao_id=estacao.id).one()
+    # Simula a versão antiga: 7 cartas de etapa e 9 armadilhas.
+    antiga = dict(questao.conteudo_jogo)
+    antiga["cartas"] = antiga["cartas"][:16]
+    questao.conteudo_jogo = antiga
+    db.commit()
+
+    troca = conteudo_sdq26.atualizar_jogo(db, campanha, AtitudeEstacao.AGIR)
+    db.commit()
+
+    db.refresh(questao)
+    assert (troca.cartas_antes, troca.cartas_depois) == (16, 21)
+    assert len(questao.conteudo_jogo["cartas"]) == 21
+    assert questao.conteudo_jogo == conteudo_sdq26.ler("agir")
+    desafio = db.query(DesafioDiario).filter_by(estacao_id=estacao.id).one()
+    assert desafio.mensagem_apresentacao.endswith("Cada item afetado tira 1 ponto.")
+
+
+def test_atualizar_jogo_recusa_se_alguem_ja_comecou_e_estacao_sem_jogo(
+    db: Session, criar_usuario, criar_campanha
+) -> None:
+    from app.core.erros import Conflito
+    from app.core.tempo import agora_utc
+    from app.models.partida import Partida
+
+    campanha = carregar(db, criar_usuario, criar_campanha)
+    pessoa = criar_usuario(matricula="0123", nome="Ana Souza")
+    estacao = estacao_por_atitude(db, campanha.id, AtitudeEstacao.AGIR)
+    questao = db.query(Questao).filter_by(estacao_id=estacao.id).one()
+    agora = agora_utc()
+    db.add(
+        Partida(
+            campanha_id=campanha.id,
+            usuario_id=pessoa.id,
+            estacao_id=estacao.id,
+            questao_id=questao.id,
+            iniciada_em=agora,
+            atualizada_em=agora,
+        )
+    )
+    db.commit()
+    antes = questao.conteudo_jogo
+
+    with pytest.raises(Conflito, match="1 partida"):
+        conteudo_sdq26.atualizar_jogo(db, campanha, AtitudeEstacao.AGIR)
+    db.rollback()
+    db.refresh(questao)
+    assert questao.conteudo_jogo == antes
+
+    with pytest.raises(Conflito, match="não é um jogo"):
+        conteudo_sdq26.atualizar_jogo(db, campanha, AtitudeEstacao.FAZER)

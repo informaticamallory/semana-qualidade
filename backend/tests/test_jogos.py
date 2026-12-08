@@ -380,6 +380,20 @@ SEQUENCIA = [
 ]
 
 
+def test_agir_versao_revisada_tem_7_cartas_de_etapa_e_14_armadilhas() -> None:
+    """Versão revisada recebida em 08/12/2026: armadilhas passaram de 9 para 14."""
+    conteudo = ler("agir")
+    cartas = conteudo["cartas"]
+    codigos = [carta["codigo"] for carta in cartas]
+
+    assert len(codigos) == len(set(codigos)) == 21
+    assert sum(1 for carta in cartas if carta.get("armadilha")) == 14
+    assert [carta["etapa"] for carta in cartas if not carta.get("armadilha")] == [0, 1, 1, 1, 2, 3, 4]
+    for especial in ("carta_que_contem", "carta_que_para", "carta_final"):
+        assert conteudo[especial] in codigos
+    assert all(carta["texto"] and carta["feedback"] for carta in cartas)
+
+
 def test_agir_itens_seguem_a_formula_do_relogio() -> None:
     """0,3t + 0,002t² até parar; 0,05/s depois; zero depois de corrigir."""
     conteudo = ler("agir")

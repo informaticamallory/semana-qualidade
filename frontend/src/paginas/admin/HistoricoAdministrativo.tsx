@@ -27,6 +27,7 @@ const ROTULO_ACAO: Record<string, string> = {
   GESTOR_VINCULADO: 'Gestor vinculado à campanha',
   GESTOR_DESVINCULADO: 'Gestor desvinculado da campanha',
   INSCRICOES_SINCRONIZADAS: 'Novos participantes inscritos',
+  JOGO_SDQ26_ATUALIZADO: 'Jogo da estação atualizado pelo pacote',
   // Perguntas
   QUESTAO_CRIADA: 'Pergunta criada',
   QUESTAO_ATUALIZADA: 'Pergunta alterada',

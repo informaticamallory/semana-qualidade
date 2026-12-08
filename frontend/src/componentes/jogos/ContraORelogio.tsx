@@ -1,4 +1,6 @@
+import { Flag, Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Botao } from '@/componentes/ui'
 import { TOM_AVISO, type Aviso, type ControleDoJogo } from './controle'
 import { ETIQUETA, LICAO, NUMERO_GRANDE } from './estilo'
 
@@ -39,7 +41,7 @@ const COMO_JOGAR = [
   ['O relógio corre', 'Os itens afetados aumentam a cada segundo.'],
   [
     'Siga a ordem certa',
-    'A ordem de agir aparece na tela. Leia as cartas e encontre a ação de cada passo, do 1º ao 5º.',
+    'A ordem de agir aparece na tela. Leia as cartas e encontre a ação de cada passo, do 1º ao 5º. Atenção: alguns passos têm mais de uma carta.',
   ],
   [
     'Cuidado com as armadilhas',
@@ -76,6 +78,48 @@ export function ComoJogarRelogio() {
         </li>
       ))}
     </ol>
+  )
+}
+
+/**
+ * A tela de início do original (intro): a frase do desafio, as três caixas,
+ * a regra dos pontos e o "Começar". O relógio só corre depois do clique.
+ */
+export function InicioRelogio({
+  carregando,
+  aoComecar,
+}: {
+  carregando: boolean
+  aoComecar: () => void
+}) {
+  return (
+    <div className="mt-5 rounded-2xl bg-azul-900 p-4 text-white sm:p-6">
+      <h2 className="font-titulo text-xl font-bold leading-snug sm:text-[26px]">
+        Um problema está se repetindo. Siga a ordem certa de agir e encontre a carta de cada
+        passo, antes que o estrago cresça.
+      </h2>
+      <div className="mt-4">
+        <ComoJogarRelogio />
+      </div>
+      <p className="mt-4 text-[15px] text-slate-300">
+        Você começa com 100 pontos. Cada item afetado tira 1 ponto.
+      </p>
+      <div className="mt-4">
+        <Botao
+          variante="secundario"
+          carregando={carregando}
+          onClick={aoComecar}
+          iconeEsquerda={<Play className="h-4 w-4" aria-hidden />}
+        >
+          Começar
+        </Botao>
+      </div>
+      <p className="mt-4 flex items-start gap-2 text-sm text-slate-300">
+        <Flag className="mt-0.5 h-4 w-4 shrink-0 text-laranja-400" aria-hidden />
+        Vale só a primeira partida. Ao começar, a estação já conta para os brindes do dia; se a
+        página fechar, você volta de onde parou.
+      </p>
+    </div>
   )
 }
 
@@ -201,6 +245,10 @@ export function ContraORelogio({ controle }: { controle: ControleDoJogo }) {
         </div>
         <div className="rounded-[14px] bg-slate-50 px-4 py-3.5">
           <h3 className="mb-2 text-[15px] font-bold text-slate-900">A ordem certa de agir</h3>
+          <p className="-mt-1 mb-2.5 text-[13px] text-slate-600">
+            Siga esta ordem: encontre abaixo a carta de cada passo. Atenção: alguns passos têm
+            mais de uma carta.
+          </p>
           <ol className="grid gap-1.5">
             {jogo.etapas.map((etapa, indice) => {
               const completa = etapa.feitas === etapa.total_cartas

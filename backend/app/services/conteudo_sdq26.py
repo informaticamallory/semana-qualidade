@@ -21,9 +21,12 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.erros import Conflito, NaoEncontrado
 from app.models.campanha import Campanha, DesafioDiario, Estacao
-from app.models.enums import AtitudeEstacao, StatusConteudo, TipoQuestao
+from app.models.enums import AtitudeEstacao, StatusCampanha, StatusConteudo, TipoQuestao
+from app.models.partida import Partida
 from app.models.questao import Alternativa, Questao
+from app.models.resposta import Resposta
 from app.models.usuario import Usuario
 from app.services import questoes as servico_questoes
 
@@ -270,6 +273,78 @@ CARREGADORES = {
     AtitudeEstacao.AVALIAR: _carregar_avaliar,
     AtitudeEstacao.MELHORAR: _carregar_melhorar,
 }
+
+
+# Estações-jogo: o arquivo do pacote e o tipo da pergunta, para a troca abaixo.
+JOGOS = {
+    AtitudeEstacao.PERCEBER: ("perceber", TipoQuestao.CENA_COM_ERROS),
+    AtitudeEstacao.DECIDIR: ("decidir", TipoQuestao.CAMINHOS_DECISAO),
+    AtitudeEstacao.AGIR: ("agir", TipoQuestao.CONTRA_O_RELOGIO),
+    AtitudeEstacao.MELHORAR: ("melhorar", TipoQuestao.CADEIA_PORQUES),
+}
+
+
+@dataclass(slots=True)
+class TrocaDeJogo:
+    estacao: str
+    cartas_antes: int
+    cartas_depois: int
+
+
+def atualizar_jogo(
+    db: Session, campanha: Campanha, atitude: AtitudeEstacao
+) -> TrocaDeJogo:
+    """Troca o conteúdo de uma estação-jogo pela versão atual do pacote.
+
+    Para campanha já publicada, quando o cliente revisa um jogo antes de ele
+    abrir (08/12/2026: Contra o Relógio com 14 armadilhas). Só troca se
+    ninguém tem partida nem resposta na estação: a partida guarda os índices
+    das cartas, e o jogo precisa ser o mesmo para todos.
+    """
+    if atitude not in JOGOS:
+        raise Conflito("Esta estação não é um jogo do pacote.")
+    if campanha.status is StatusCampanha.ARQUIVADA:
+        raise Conflito("Campanha arquivada não muda.")
+    arquivo, tipo = JOGOS[atitude]
+
+    estacao = db.scalar(
+        select(Estacao).where(Estacao.campanha_id == campanha.id, Estacao.atitude == atitude)
+    )
+    if estacao is None:
+        raise NaoEncontrado("A campanha não tem estação desta atitude.")
+    questao = db.scalar(
+        select(Questao).where(
+            Questao.estacao_id == estacao.id,
+            Questao.tipo == tipo,
+            Questao.status != StatusConteudo.ARQUIVADA,
+        )
+    )
+    if questao is None:
+        raise NaoEncontrado("A estação não tem o jogo carregado.")
+
+    partidas = db.scalar(
+        select(func.count(Partida.id)).where(Partida.estacao_id == estacao.id)
+    )
+    respostas = db.scalar(
+        select(func.count(Resposta.id)).where(Resposta.questao_id == questao.id)
+    )
+    if partidas or respostas:
+        raise Conflito(
+            f"A estação já tem {partidas} partida(s) e {respostas} resposta(s): o jogo não "
+            "pode mudar, para valer igual para todos."
+        )
+
+    conteudo = ler(arquivo)
+    antes = len((questao.conteudo_jogo or {}).get("cartas", []))
+    questao.conteudo_jogo = conteudo
+    questao.enunciado = conteudo["mensagem_apresentacao"]
+    _ajustar_desafio(db, estacao, conteudo)
+    db.flush()
+    return TrocaDeJogo(
+        estacao=f"{estacao.ordem} · {estacao.nome}",
+        cartas_antes=antes,
+        cartas_depois=len(conteudo.get("cartas", [])),
+    )
 
 
 def carregar_estacoes(

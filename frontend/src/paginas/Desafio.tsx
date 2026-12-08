@@ -5,7 +5,7 @@ import { Link, useBlocker, useParams } from 'react-router-dom'
 import { ConfirmarSaida } from '@/componentes/ConfirmarSaida'
 import { FormularioSugestao } from '@/componentes/FormularioSugestao'
 import { InicioCaminhos } from '@/componentes/jogos/CaminhosDaDecisao'
-import { ComoJogarRelogio } from '@/componentes/jogos/ContraORelogio'
+import { InicioRelogio } from '@/componentes/jogos/ContraORelogio'
 import { useJogoDaEstacao, type Visivel } from '@/componentes/jogos/controle'
 import { JogoDaEstacao, TIPOS_DE_JOGO } from '@/componentes/jogos/JogoDaEstacao'
 import { QuizDaEstacao } from '@/componentes/QuizDaEstacao'
@@ -76,7 +76,10 @@ export default function Desafio() {
   const cardDoFazer = naoComecou && !itemJogo && dados.atitude === 'FAZER'
   // Caminhos da Decisão: as caixas e o card "Começar" do jogo original.
   const cardDoDecidir = naoComecou && itemJogo?.questao.tipo === 'CAMINHOS_DECISAO'
-  const cardProprio = (cardDoFazer || cardDoDecidir) && dados.estado.aceita_resposta
+  // Contra o Relógio: a frase, as três caixas e o "Começar" do original (08/12/2026).
+  const cardDoAgir = naoComecou && itemJogo?.questao.tipo === 'CONTRA_O_RELOGIO'
+  const cardProprio =
+    (cardDoFazer || cardDoDecidir || cardDoAgir) && dados.estado.aceita_resposta
   // Estação com tempo (07/12/2026): a contagem da partida aberta e o fim por tempo.
   const tempoAberto =
     dados.partida && dados.partida.encerrada_em === null && dados.partida.tempo_restante !== null
@@ -176,13 +179,16 @@ export default function Desafio() {
           <InicioCaminhos carregando={comecar.isPending} aoComecar={() => comecar.mutate()} />
         )}
 
-        {naoComecou && !cardDoFazer && !cardDoDecidir && dados.estado.aceita_resposta && (
+        {cardDoAgir && dados.estado.aceita_resposta && (
+          <InicioRelogio carregando={comecar.isPending} aoComecar={() => comecar.mutate()} />
+        )}
+
+        {naoComecou &&
+          !cardDoFazer &&
+          !cardDoDecidir &&
+          !cardDoAgir &&
+          dados.estado.aceita_resposta && (
           <div className="mt-5 rounded-2xl bg-azul-900 p-4 text-white sm:p-5">
-            {itemJogo?.questao.tipo === 'CONTRA_O_RELOGIO' && (
-              <div className="mb-5">
-                <ComoJogarRelogio />
-              </div>
-            )}
             <div className="grid grid-cols-3 gap-3 text-center">
               <div>
                 <p className="font-titulo text-2xl font-bold text-amarelo-400">

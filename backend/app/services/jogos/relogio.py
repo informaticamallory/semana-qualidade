@@ -2,8 +2,9 @@
 
 Regras do jogo aprovado (pacote SDQ26, 4_Agir_Contra_o_Relogio):
 
-* 16 cartas embaralhadas: 7 de etapa (parar; avisar, separar e anotar, em
-  qualquer ordem; causa; correção; ficar atento) e 9 armadilhas;
+* 21 cartas embaralhadas: 7 de etapa (parar; avisar, separar e anotar, em
+  qualquer ordem; causa; correção; ficar atento) e 14 armadilhas (eram 9
+  até a versão revisada de 08/12/2026; o motor vale para qualquer número);
 * os itens afetados crescem a 0,3 + 0,004·t por segundo até a carta
   "parar", a 0,05 por segundo depois dela, e param na carta "corrigir";
 * armadilha soma 5 itens e sai do jogo; carta de etapa fora de ordem soma 2;
