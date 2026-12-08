@@ -111,6 +111,9 @@ def _linha_saida(
 
     A gestão sempre vê o setor: ela já o vê nos relatórios, e o ranking por
     área é para acompanhar a participação de cada setor.
+
+    O tempo somado (desempate) é só da gestão (pedido de 08/12/2026): para o
+    participante ele nem sai do servidor. A ordem continua usando o tempo.
     """
     participante = linha.usuario
 
@@ -135,7 +138,7 @@ def _linha_saida(
         estacoes_concluidas=linha.estacoes_concluidas,
         notas_maximas=linha.notas_maximas,
         itens_afetados=linha.itens_afetados,
-        tempo_segundos=linha.tempo_segundos,
+        tempo_segundos=linha.tempo_segundos if gestao else None,
         desempate_por_sorteio=linha.desempate_por_sorteio,
         posicao_anterior=linha.posicao_anterior,
         variacao=linha.variacao,
@@ -661,6 +664,8 @@ def ranking_final(
     """Classificação congelada, como ficou na homologação."""
     if not campanha.homologada:
         raise Conflito("Esta campanha ainda não teve o ranking homologado.")
+    # O tempo somado é só da gestão (ver _linha_saida); no modo colaborador, não.
+    gestao = campanhas.e_gestor(db, campanha.id, usuario) and not usuario.modo_colaborador
 
     saida: list[LinhaDoRanking] = []
     for linha in ranking.homologado(db, campanha.id):
@@ -692,7 +697,7 @@ def ranking_final(
                 estacoes_concluidas=linha.estacoes_concluidas,
                 notas_maximas=linha.notas_maximas,
                 itens_afetados=linha.itens_afetados,
-                tempo_segundos=linha.tempo_segundos,
+                tempo_segundos=linha.tempo_segundos if gestao else None,
                 desempate_por_sorteio=linha.desempate_por_sorteio,
                 eu=participante.id == usuario.id,
             )

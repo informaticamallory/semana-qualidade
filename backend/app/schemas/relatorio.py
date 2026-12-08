@@ -154,6 +154,8 @@ class ParticipacaoSaida(BaseModel):
     situacao: str
     usuario_id: int
     area: str | None = None
+    # Tempo somado nas estações com tempo já abertas (desempate do ranking).
+    tempo_segundos: Decimal | None = None
 
 
 # --------------------------------------------------------------------------

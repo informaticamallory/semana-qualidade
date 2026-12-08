@@ -1206,7 +1206,11 @@ acabar o tempo a estação encerra** e vale o que foi feito, e o tempo entra
 - **Ranking:** ordem pontos → estações concluídas → estações com 100 →
   **menos tempo** → Contra o Relógio → sorteio. O tempo é a soma, nas
   estações ativas com tempo, do tempo gasto (até o limite, em centésimos);
-  estação não jogada conta o limite inteiro. Sem nenhuma estação com tempo, o
+  estação não jogada conta o limite inteiro. *Desde 08/12/2026, só entram as
+  estações que já abriram* (data de liberação, ou a antecipação manual):
+  antes, a estação do dia seguinte com tempo já somava o limite inteiro para
+  todos, o que não mudava a ordem, mas deixava o tempo mostrado maior que o
+  jogado (`cronometro._limites_que_contam`). Sem nenhuma estação com tempo, o
   critério não existe (`tempo_segundos` nulo). Aparece no pódio e na lista
   ("1 min 19,86 s") e é congelado em `ranking_homologado.tempo_segundos`.
 - **Tela do participante:** aviso antes do Começar e relógio flutuante
@@ -1381,6 +1385,20 @@ decisão.html", mas é o Agir; o cliente confirmou).
 - **Testes:** `test_agir_versao_revisada_tem_7_cartas_de_etapa_e_14_armadilhas`
   (`tests/test_jogos.py`) e os dois `test_atualizar_jogo_*`
   (`tests/test_conteudo_sdq26.py`).
+
+### 3.57 Tempo do desempate só para a gestão (08/12/2026)
+
+- **Pedido:** o participante não vê o tempo no ranking; a gestão e o relatório
+  veem.
+- **Como:** `tempo_segundos` sai preenchido em `/ranking` e `/ranking-homologado`
+  só para quem é gestor da campanha e não está no modo colaborador. Para o
+  participante e no telão ele vai **nulo do servidor**: não é só a tela que
+  esconde. A ordem do ranking continua usando o tempo.
+- **Relatório:** Relatórios → Participação ganhou a coluna "Tempo" (e a
+  planilha, "Tempo nas estações com tempo (segundos)"), com a mesma soma do
+  ranking (3.49): só estações com tempo já abertas; quem não jogou conta o
+  limite inteiro.
+- **Teste:** `test_tempo_so_para_a_gestao_e_no_relatorio` (`tests/test_cronometro.py`).
 
 ---
 

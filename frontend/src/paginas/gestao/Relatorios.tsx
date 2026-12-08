@@ -3,7 +3,7 @@ import { Download } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Alerta, Botao, Carregando, Cartao, Selecao } from '@/componentes/ui'
 import { api, baixarArquivo, mensagemDeErro } from '@/lib/api'
-import { formatarDataHora, formatarPontos } from '@/lib/formato'
+import { formatarDataHora, formatarDuracao, formatarPontos } from '@/lib/formato'
 import { ROTULO_STATUS_SUGESTAO, ROTULO_TIPO_QUESTAO } from '@/lib/rotulos'
 import { useSetores, useTurnos } from '@/lib/consultas'
 import type {
@@ -339,6 +339,7 @@ function TabelaParticipacao({ linhas }: { linhas: LinhaParticipacao[] }) {
         'Conclusão',
         'Situação',
         'Pontos',
+        'Tempo',
       ]}
     >
       {linhas.map((linha) => (
@@ -363,6 +364,12 @@ function TabelaParticipacao({ linhas }: { linhas: LinhaParticipacao[] }) {
           </td>
           <td className="px-4 py-3 font-semibold text-azul-900">
             {formatarPontos(linha.pontos)}
+          </td>
+          <td
+            className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-600"
+            title="Tempo somado nas estações com tempo já abertas (desempate do ranking)"
+          >
+            {linha.tempo_segundos !== null ? formatarDuracao(linha.tempo_segundos, 2) : '—'}
           </td>
         </tr>
       ))}

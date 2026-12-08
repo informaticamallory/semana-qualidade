@@ -157,6 +157,8 @@ def participacao(
             "Conclusão",
             "Situação",
             "Pontos",
+            # O desempate do ranking (só a gestão vê; ver services.cronometro).
+            "Tempo nas estações com tempo (segundos)",
         ],
     )
 
@@ -173,6 +175,7 @@ def participacao(
                 _texto_data(linha.concluido_em),
                 SITUACOES.get(linha.situacao, linha.situacao),
                 _numero(linha.pontos),
+                _numero(linha.tempo_segundos),
             ]
         )
 

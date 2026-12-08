@@ -1073,6 +1073,8 @@ export interface LinhaParticipacao {
   situacao: SituacaoJornada
   usuario_id: number
   area: string | null
+  /** Tempo somado nas estações com tempo já abertas (desempate); só a gestão vê. */
+  tempo_segundos: string | null
 }
 
 export interface AlternativaEscolhida {

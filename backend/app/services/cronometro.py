@@ -15,7 +15,8 @@ A gestão (Superadmin e Gestor) define em cada estação o tempo que quiser
   responde, e na homologação, para quem fechou a página;
 * no ranking, o tempo somado nas estações com tempo é critério de desempate
   depois das estações com nota máxima (menos tempo, melhor). Estação com
-  tempo que a pessoa não jogou conta o tempo inteiro.
+  tempo que a pessoa não jogou conta o tempo inteiro, mas só depois que ela
+  abre: estação que ainda vai abrir fica fora da soma (08/12/2026).
 """
 
 from __future__ import annotations
@@ -28,10 +29,11 @@ from sqlalchemy.orm import Session
 
 from app.core.erros import Conflito, ErroDominio
 from app.core.tempo import agora_utc
-from app.models.campanha import Campanha, Estacao
+from app.models.campanha import Campanha, DesafioDiario, Estacao
 from app.models.partida import Partida
 from app.models.usuario import Usuario
 from app.services import partidas
+from app.services.calendario import liberado_em
 
 LIMITE_MINIMO = 10
 # Sem teto de negócio: quem decide o tempo é o gestor (pedido de 07/12/2026,
@@ -201,26 +203,46 @@ def fechar_esgotadas(db: Session, campanha: Campanha, agora: datetime | None = N
 # --------------------------------------------------------------------------
 # Ranking
 # --------------------------------------------------------------------------
+def _limites_que_contam(
+    db: Session, campanha_id: int, instante: datetime
+) -> dict[int, int]:
+    """Estações ativas com tempo cujo dia já chegou (id → limite em segundos).
+
+    Estação que ainda vai abrir fica fora da soma (pedido de 08/12/2026): antes
+    ela entrava com o tempo inteiro para todos, o que não mudava a ordem, mas
+    deixava o tempo mostrado maior que o jogado. Vale a data de liberação
+    (antecipada pela gestão, se for o caso); o bloqueio manual não tira da
+    soma uma estação que já abriu, para o tempo de quem jogou não sumir.
+    """
+    linhas = db.execute(
+        select(Estacao.id, Estacao.tempo_limite_segundos, DesafioDiario)
+        .join(DesafioDiario, DesafioDiario.estacao_id == Estacao.id)
+        .where(
+            Estacao.campanha_id == campanha_id,
+            Estacao.ativa.is_(True),
+            Estacao.tempo_limite_segundos.isnot(None),
+        )
+    ).all()
+    return {
+        estacao_id: limite
+        for estacao_id, limite, desafio in linhas
+        if instante >= liberado_em(desafio)
+    }
+
+
 def tempos(db: Session, campanha_id: int, agora: datetime | None = None) -> dict[int, Decimal]:
     """Tempo somado de cada participante nas estações com tempo (o critério).
 
-    Vazio se nenhuma estação ativa tem tempo. Quem não jogou uma estação com
-    tempo (ou jogou sem relógio) conta o tempo inteiro dela. Fica de fora do
+    Só entram as estações com tempo que já abriram (``_limites_que_contam``).
+    Vazio se nenhuma delas existe. Quem não jogou uma estação com tempo já
+    aberta (ou jogou sem relógio) conta o tempo inteiro dela. Fica de fora do
     dicionário quem não tem partida nenhuma nessas estações: o ranking conta o
     total das estações para essa pessoa.
     """
-    limites = dict(
-        db.execute(
-            select(Estacao.id, Estacao.tempo_limite_segundos).where(
-                Estacao.campanha_id == campanha_id,
-                Estacao.ativa.is_(True),
-                Estacao.tempo_limite_segundos.isnot(None),
-            )
-        ).all()
-    )
+    instante = agora or agora_utc()
+    limites = _limites_que_contam(db, campanha_id, instante)
     if not limites:
         return {}
-    instante = agora or agora_utc()
     gastos: dict[int, dict[int, Decimal]] = {}
     for partida in db.scalars(
         select(Partida).where(
@@ -239,13 +261,9 @@ def tempos(db: Session, campanha_id: int, agora: datetime | None = None) -> dict
     }
 
 
-def tempo_total_maximo(db: Session, campanha_id: int) -> Decimal | None:
-    """O tempo de quem não jogou nenhuma estação com tempo (todas inteiras)."""
-    total = db.scalar(
-        select(func.sum(Estacao.tempo_limite_segundos)).where(
-            Estacao.campanha_id == campanha_id,
-            Estacao.ativa.is_(True),
-            Estacao.tempo_limite_segundos.isnot(None),
-        )
-    )
+def tempo_total_maximo(
+    db: Session, campanha_id: int, agora: datetime | None = None
+) -> Decimal | None:
+    """O tempo de quem não jogou nenhuma estação com tempo já aberta (todas inteiras)."""
+    total = sum(_limites_que_contam(db, campanha_id, agora or agora_utc()).values())
     return Decimal(total).quantize(CENTESIMO) if total else None

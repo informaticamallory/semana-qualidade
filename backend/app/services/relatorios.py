@@ -39,7 +39,7 @@ from app.models.questao import Alternativa, Questao
 from app.models.resposta import ProgressoEstacao, Resposta
 from app.models.sugestao import AvaliacaoSugestao, Sugestao
 from app.models.usuario import Usuario
-from app.services import calendario, partidas, ranking
+from app.services import calendario, cronometro, partidas, ranking
 from app.services.campanhas import consulta_participantes, ids_participantes
 
 CENTAVO = Decimal("0.01")
@@ -574,6 +574,9 @@ class LinhaParticipacao:
     # Para a gestão abrir a jornada da pessoa; as planilhas não mostram.
     usuario_id: int = 0
     area: str | None = None
+    # Tempo somado nas estações com tempo já abertas, o mesmo do desempate do
+    # ranking (services.cronometro). Só a gestão vê (pedido de 08/12/2026).
+    tempo_segundos: Decimal | None = None
 
     @property
     def situacao(self) -> str:
@@ -653,6 +656,9 @@ def participacao(
         ).all()
     )
 
+    tempos = cronometro.tempos(db, campanha.id)
+    tempo_maximo = cronometro.tempo_total_maximo(db, campanha.id)
+
     linhas = [
         LinhaParticipacao(
             nome_completo=participante.nome_completo,
@@ -670,6 +676,7 @@ def participacao(
                 if participante.setor and participante.setor.area
                 else None
             ),
+            tempo_segundos=tempos.get(participante.id, tempo_maximo),
         )
         for participante in participantes
     ]

@@ -233,3 +233,84 @@ def test_melhoria_ideia_antes_do_jogo_nao_liga_o_relogio(
     partida = db.query(Partida).filter_by(estacao_id=melhorar.id).one()
     assert partida.cronometro_desde is not None
     assert partida.tempo_limite_segundos == 60
+
+
+def test_estacao_com_tempo_que_ainda_vai_abrir_fica_fora_da_soma(
+    client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
+) -> None:
+    """Pedido de 08/12/2026: a estação de amanhã não soma tempo hoje."""
+    from app.core.tempo import agora_utc
+    from app.models import DesafioDiario
+    from app.services import cronometro
+
+    campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    decidir = estacao(db, campanha, AtitudeEstacao.DECIDIR)
+    fazer = estacao(db, campanha, AtitudeEstacao.FAZER)
+    gestao = autenticar("SGQ001")
+    definir_tempo(client, campanha.id, decidir.id, gestao, 120)
+    definir_tempo(client, campanha.id, fazer.id, gestao, 60)
+    # O Fazer passa a abrir amanhã.
+    desafio = db.query(DesafioDiario).filter_by(estacao_id=fazer.id).one()
+    desafio.liberar_em = agora_utc() + timedelta(days=1)
+    desafio.liberado_manualmente_em = None
+    db.commit()
+
+    linhas = ranking.calcular(db, campanha)
+    assert cronometro.tempo_total_maximo(db, campanha.id) == Decimal("120.00")
+    assert all(linha.tempo_segundos == Decimal("120.00") for linha in linhas)
+
+    # Chegou o dia: aí sim entra, inteira para quem ainda não jogou.
+    desafio.liberar_em = agora_utc() - timedelta(minutes=1)
+    db.commit()
+    assert cronometro.tempo_total_maximo(db, campanha.id) == Decimal("180.00")
+    assert all(linha.tempo_segundos == Decimal("180.00") for linha in ranking.calcular(db, campanha))
+
+
+def test_tempo_so_para_a_gestao_e_no_relatorio(
+    client: TestClient, db: Session, criar_usuario, criar_campanha, autenticar
+) -> None:
+    """Pedido de 08/12/2026: o participante não vê o tempo; gestão e relatório veem."""
+    from app.models import Usuario
+
+    campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    decidir = estacao(db, campanha, AtitudeEstacao.DECIDIR)
+    gestao = autenticar("SGQ001")
+    definir_tempo(client, campanha.id, decidir.id, gestao, 120)
+    url = f"/api/v1/campanhas/{campanha.id}/ranking"
+
+    def tempos(cabecalho: dict) -> list:
+        saida = client.get(url, headers=cabecalho)
+        assert saida.status_code == 200, saida.text
+        corpo = saida.json()
+        return [linha["tempo_segundos"] for linha in corpo["podio"] + corpo["itens"]]
+
+    assert tempos(gestao) and all(Decimal(t) == Decimal("120") for t in tempos(gestao))
+    assert tempos(autenticar("0123")) and all(t is None for t in tempos(autenticar("0123")))
+    telao = client.get(f"{url}/telao", headers=gestao).json()
+    assert all(linha["tempo_segundos"] is None for linha in telao["podio"] + telao["demais"])
+
+    # Gestor da Qualidade no modo colaborador (cabeçalho da sessão) vê como o
+    # participante.
+    assert db.query(Usuario).filter_by(matricula="SGQ001").one().pode_modo_colaborador
+    no_modo = {**gestao, "X-Modo-Jornada": "colaborador"}
+    assert tempos(no_modo) and all(t is None for t in tempos(no_modo))
+
+    relatorio = client.get(
+        f"/api/v1/campanhas/{campanha.id}/relatorios/participacao", headers=gestao
+    )
+    assert relatorio.status_code == 200, relatorio.text
+    assert relatorio.json()
+    assert all(Decimal(linha["tempo_segundos"]) == Decimal("120") for linha in relatorio.json())
+
+    planilha = client.get(
+        f"/api/v1/campanhas/{campanha.id}/relatorios/participacao.xlsx", headers=gestao
+    )
+    assert planilha.status_code == 200, planilha.text
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    folha = load_workbook(BytesIO(planilha.content))["Participação"]
+    cabecalhos = [celula.value for celula in folha[1]]
+    coluna = cabecalhos.index("Tempo nas estações com tempo (segundos)")
+    assert folha.cell(row=2, column=coluna + 1).value == 120
