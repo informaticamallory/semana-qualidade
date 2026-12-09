@@ -264,7 +264,7 @@ def listar_ranking(
 
 @router.get("/stream")
 async def transmitir_ranking(
-    campanha_id: int, request: Request, campanha: CampanhaVisivel
+    campanha_id: int, request: Request, campanha: CampanhaVisivel, db: SessaoDB
 ) -> StreamingResponse:
     """Atualização em tempo real do ranking, por Server-Sent Events.
 
@@ -274,7 +274,13 @@ async def transmitir_ranking(
 
     A verificação consulta o banco, não memória do processo: assim funciona
     também com mais de um worker.
+
+    A sessão da requisição (a mesma das dependências de acesso) é fechada
+    antes de transmitir. Sem isso ela ficaria aberta enquanto a tela estiver
+    aberta, "idle in transaction" no PostgreSQL, segurando a tabela de
+    campanhas: foi o que travou a migração 0022 em produção (09/12/2026).
     """
+    db.close()
 
     async def eventos():
         anterior: str | None = None

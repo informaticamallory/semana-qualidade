@@ -1486,6 +1486,20 @@ Campos em `campanhas`: `ranking_oculto`, `ranking_ocultar_em`,
   com auditoria `RANKING_VISIBILIDADE_ALTERADA`.
 - **Testes:** `tests/test_ranking_oculto.py`.
 
+**Incidente do deploy (09/12/2026).** A migração 0022 (`ALTER TABLE
+campanhas`) ficou esperando a tabela, e toda consulta de campanha entrou na
+fila atrás dela: o sistema parou em "Carregando campanhas…". Quem segurava a
+tabela era o ranking ao vivo: a sessão da requisição do SSE, usada para
+checar o acesso, ficava aberta enquanto a tela estivesse aberta ("idle in
+transaction", uma delas por 56 minutos). Correções:
+
+- `GET /ranking/stream` fecha a sessão da requisição antes de transmitir; o
+  laço já usa sessões curtas próprias
+  (`tests/test_ranking.py::test_ranking_ao_vivo_nao_segura_conexao_do_banco`);
+- `alembic/env.py` faz `SET lock_timeout = '15s'` no PostgreSQL: se a tabela
+  estiver presa, a migração desiste com erro, em vez de travar o sistema, e o
+  container tenta de novo.
+
 ---
 
 ## 4. Modelo de dados

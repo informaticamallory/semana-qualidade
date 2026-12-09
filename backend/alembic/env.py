@@ -22,6 +22,9 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
+# Quanto uma migração espera para conseguir uma tabela em uso (PostgreSQL).
+LIMITE_ESPERA_LOCK = "15s"
+
 
 def _opcoes_comuns() -> dict:
     return {
@@ -53,6 +56,16 @@ def run_migrations_online() -> None:
     connectable = engine_from_config(secao, prefix="sqlalchemy.", poolclass=pool.NullPool)
 
     with connectable.connect() as connection:
+        if connection.dialect.name == "postgresql":
+            # Uma migração que altera tabela espera ninguém mais estar usando a
+            # tabela, e toda consulta nova entra na fila atrás dela. Sem limite,
+            # uma conexão esquecida trava o sistema inteiro (09/12/2026). Com o
+            # limite, a migração desiste, o deploy falha com erro claro e a
+            # próxima tentativa do container tenta de novo.
+            connection.exec_driver_sql(f"SET lock_timeout = '{LIMITE_ESPERA_LOCK}'")
+            # SET de sessão: continua valendo depois do commit, e o commit
+            # deixa a conexão sem transação aberta para o Alembic começar a dele.
+            connection.commit()
         context.configure(connection=connection, **_opcoes_comuns())
         with context.begin_transaction():
             context.run_migrations()

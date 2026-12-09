@@ -1057,3 +1057,24 @@ def test_estacoes_ativas_contam_no_passaporte(
     ).json()
 
     assert corpo["jornada_concluida"] is True
+
+
+def test_ranking_ao_vivo_nao_segura_conexao_do_banco(
+    client: TestClient, criar_usuario, criar_campanha, autenticar, db: Session
+) -> None:
+    """Com a tela aberta, nenhuma conexão fica presa (travou a migração 0022)."""
+    from app.db.session import engine
+
+    criar_usuario(matricula="0001", nome="Ana Souza")
+    campanha = preparar(client, db, criar_usuario, criar_campanha, autenticar)
+    db.close()
+    url = f"/api/v1/campanhas/{campanha.id}/ranking/stream"
+
+    with client.stream("GET", url, headers=autenticar("0001")) as resposta:
+        primeiro_evento = next(
+            linha for linha in resposta.iter_lines() if linha.startswith("data:")
+        )
+        presas = engine.pool.checkedout()
+
+    assert "assinatura" in primeiro_evento
+    assert presas == 0
