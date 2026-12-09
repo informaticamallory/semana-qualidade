@@ -44,6 +44,8 @@ from app.schemas.gamificacao import (
     ResultadoHomologacao,
     ResumoNotificacoes,
     TelaoSaida,
+    VisibilidadeRankingEntrada,
+    VisibilidadeRankingSaida,
 )
 from app.services import (
     auditoria,
@@ -55,6 +57,7 @@ from app.services import (
     partidas_jogo,
     ranking,
     resultado_oculto,
+    visibilidade_ranking,
 )
 from app.services.ranking import LinhaRanking
 
@@ -173,6 +176,25 @@ def listar_ranking(
     # próprio setor e área), mesmo sem aparecer nele.
     gestao = campanhas.e_gestor(db, campanha.id, usuario) and not usuario.modo_colaborador
 
+    # Ranking oculto pela gestão: o participante não recebe nada da
+    # classificação, nem a própria posição (09/12/2026).
+    visibilidade = visibilidade_ranking.oculto_para(campanha, gestao=gestao)
+    if visibilidade.oculto:
+        return RankingSaida(
+            campanha=campanha.nome,
+            escopo=escopo,
+            total_participantes=0,
+            homologado=campanha.homologada,
+            atualizado_em=agora_utc(),
+            posicoes_podio=ranking.posicoes_podio(campanha),
+            podio=[],
+            itens=[],
+            pagina=pagina,
+            tamanho=tamanho,
+            oculto=True,
+            volta_em=visibilidade.volta_em,
+        )
+
     if gestao:
         if escopo == "setor" and setor_id is None:
             raise Conflito("Escolha o setor.")
@@ -264,6 +286,11 @@ async def transmitir_ranking(
                 # Sessão curta e própria: a do request não sobreviveria ao laço.
                 with SessionLocal() as sessao:
                     atual = ranking.assinatura(sessao, campanha_id)
+                    # Ocultar ou mostrar na hora programada também avisa as
+                    # telas, para elas buscarem o ranking de novo.
+                    alvo = sessao.get(Campanha, campanha_id)
+                    if alvo is not None:
+                        atual = f"{atual}:{visibilidade_ranking.situacao(alvo).oculto}"
 
                 if atual != anterior:
                     anterior = atual
@@ -288,6 +315,61 @@ async def transmitir_ranking(
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.get("/visibilidade", response_model=VisibilidadeRankingSaida)
+def ver_visibilidade(campanha: CampanhaGerida) -> VisibilidadeRankingSaida:
+    """O controle da aba Ranking: o que a gestão escolheu e o que vale agora."""
+    return _visibilidade_saida(campanha)
+
+
+@router.put("/visibilidade", response_model=VisibilidadeRankingSaida)
+def definir_visibilidade(
+    dados: VisibilidadeRankingEntrada,
+    db: SessaoDB,
+    campanha: CampanhaGerida,
+    autor: UsuarioGestao,
+    ip: IpCliente,
+) -> VisibilidadeRankingSaida:
+    """Mostra, oculta ou programa o ranking dos participantes e do telão."""
+    antes = _visibilidade_saida(campanha).model_dump(mode="json")
+    visibilidade_ranking.definir(campanha, dados.modo, dados.ocultar_em, dados.mostrar_em)
+    depois = _visibilidade_saida(campanha)
+    auditoria.registrar(
+        db,
+        acao="RANKING_VISIBILIDADE_ALTERADA",
+        entidade="campanhas",
+        entidade_id=campanha.id,
+        campanha_id=campanha.id,
+        usuario_id=autor.id,
+        descricao=_descrever_visibilidade(depois),
+        dados_anteriores=antes,
+        dados_novos=depois.model_dump(mode="json"),
+        ip=ip,
+    )
+    db.commit()
+    return depois
+
+
+def _visibilidade_saida(campanha: Campanha) -> VisibilidadeRankingSaida:
+    agora = visibilidade_ranking.situacao(campanha)
+    return VisibilidadeRankingSaida(
+        modo=visibilidade_ranking.modo(campanha),
+        ocultar_em=campanha.ranking_ocultar_em,
+        mostrar_em=campanha.ranking_mostrar_em,
+        oculto_agora=agora.oculto,
+        volta_em=agora.volta_em,
+    )
+
+
+def _descrever_visibilidade(saida: VisibilidadeRankingSaida) -> str:
+    if saida.modo == "VISIVEL":
+        return "Ranking visível para os participantes."
+    if saida.modo == "OCULTO":
+        return "Ranking oculto para os participantes, até a gestão mudar."
+    inicio = saida.ocultar_em.isoformat() if saida.ocultar_em else "?"
+    fim = saida.mostrar_em.isoformat() if saida.mostrar_em else "a gestão mudar"
+    return f"Ranking programado: oculto de {inicio} até {fim}."
 
 
 @router.post("/fotografar", response_model=Mensagem)
@@ -325,6 +407,27 @@ def telao(campanha_id: int, db: SessaoDB, usuario: UsuarioAtual) -> TelaoSaida:
 
     if not campanha.telao_publico:
         campanha_visivel(campanha_id, db, usuario)
+
+    # O telão segue o controle do ranking dos participantes, também quando
+    # quem abre é a gestão: ele fica na TV, à vista de todos.
+    visibilidade = visibilidade_ranking.situacao(campanha)
+    if visibilidade.oculto:
+        return TelaoSaida(
+            campanha=campanha.nome,
+            tema=campanha.tema,
+            subtitulo=campanha.subtitulo,
+            hashtag=campanha.hashtag,
+            cor_primaria=campanha.cor_primaria,
+            cor_secundaria=campanha.cor_secundaria,
+            homologado=campanha.homologada,
+            atualizado_em=agora_utc(),
+            total_participantes=0,
+            posicoes_podio=ranking.posicoes_podio(campanha),
+            podio=[],
+            demais=[],
+            oculto=True,
+            volta_em=visibilidade.volta_em,
+        )
 
     linhas = ranking.calcular(db, campanha)
     podio = ranking.podio(linhas, campanha)
@@ -365,6 +468,8 @@ def minha_gamificacao(db: SessaoDB, usuario: UsuarioParticipante) -> MinhaGamifi
     linhas = ranking.calcular(db, campanha)
     minha = ranking.minha_posicao(linhas, usuario.id)
     distancia = ranking.distancia_para_cima(linhas, usuario.id)
+    visibilidade = visibilidade_ranking.situacao(campanha)
+    oculto = visibilidade.oculto
 
     pendentes, possiveis = avaliacao.pendencias_do_participante(db, campanha.id, usuario.id)
 
@@ -428,17 +533,20 @@ def minha_gamificacao(db: SessaoDB, usuario: UsuarioParticipante) -> MinhaGamifi
             db, campanha.id, usuario.id
         ),
         pontos_hoje=Decimal(pontos_hoje).quantize(Decimal("0.01")),
-        posicao=minha.posicao if minha else None,
-        posicao_anterior=minha.posicao_anterior if minha else None,
-        variacao=minha.variacao if minha else None,
-        total_participantes=len(linhas),
-        posicao_acima=distancia[0] if distancia else None,
-        pontos_para_subir=distancia[1] if distancia else None,
+        # Ranking oculto: os pontos da pessoa continuam; a posição, não.
+        posicao=minha.posicao if minha and not oculto else None,
+        posicao_anterior=minha.posicao_anterior if minha and not oculto else None,
+        variacao=minha.variacao if minha and not oculto else None,
+        total_participantes=0 if oculto else len(linhas),
+        posicao_acima=distancia[0] if distancia and not oculto else None,
+        pontos_para_subir=distancia[1] if distancia and not oculto else None,
         estacoes_concluidas=concluidas,
         total_estacoes=total_estacoes,
         medalhas=len(obtidas),
         total_medalhas=len(catalogo),
         conquistas=saida_conquistas,
+        ranking_oculto=oculto,
+        ranking_volta_em=visibilidade.volta_em,
     )
 
 
@@ -670,6 +778,9 @@ def ranking_final(
         raise Conflito("Esta campanha ainda não teve o ranking homologado.")
     # O tempo somado é só da gestão (ver _linha_saida); no modo colaborador, não.
     gestao = campanhas.e_gestor(db, campanha.id, usuario) and not usuario.modo_colaborador
+    # Ranking oculto pela gestão vale também para a classificação congelada.
+    if visibilidade_ranking.oculto_para(campanha, gestao=gestao).oculto:
+        return []
 
     saida: list[LinhaDoRanking] = []
     for linha in ranking.homologado(db, campanha.id):

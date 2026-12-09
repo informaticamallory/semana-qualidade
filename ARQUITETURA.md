@@ -1460,6 +1460,32 @@ decisão.html", mas é o Agir; o cliente confirmou).
   (troca com a Ideia já enviada) e `tests/test_partidas_jogo.py` (partida pela
   API).
 
+### 3.60 Ranking oculto para os participantes (09/12/2026)
+
+Na aba Ranking, a gestão tem o cartão "Ranking para os participantes":
+
+- **Visível**: como sempre foi;
+- **Oculto**: some agora, até a gestão mudar;
+- **Programar**: some a partir de uma data e hora e, se quiser, volta em
+  outra (em branco, fica oculto até a gestão mudar). Quem decide é o relógio
+  do servidor; a hora digitada é de São Paulo.
+
+Campos em `campanhas`: `ranking_oculto`, `ranking_ocultar_em`,
+`ranking_mostrar_em` (migração 0022). A regra fica em
+`services/visibilidade_ranking.py`.
+
+- **O que some (no servidor, não só na tela):** pódio, lista e a própria
+  posição em `GET /ranking`; posição, variação e "quanto falta" em
+  `GET /jornada/gamificacao` (os pontos da pessoa continuam); a classificação
+  homologada para o participante; e o telão, que segue o mesmo controle até
+  quando quem abre é a gestão, porque fica na TV.
+- **Gestão:** continua vendo tudo, menos no modo colaborador.
+- **Tempo real:** a assinatura do fluxo SSE inclui se o ranking está oculto,
+  então as telas abertas se atualizam na hora programada sem recarregar.
+- **Controle:** `GET`/`PUT /campanhas/{id}/ranking/visibilidade`, só gestão,
+  com auditoria `RANKING_VISIBILIDADE_ALTERADA`.
+- **Testes:** `tests/test_ranking_oculto.py`.
+
 ---
 
 ## 4. Modelo de dados

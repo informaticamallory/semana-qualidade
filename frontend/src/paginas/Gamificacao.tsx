@@ -21,7 +21,7 @@ import {
 import { Link } from 'react-router-dom'
 import { Alerta, Botao, Carregando, Cartao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
-import { formatarData, formatarPontos } from '@/lib/formato'
+import { formatarData, formatarDataHora, formatarPontos } from '@/lib/formato'
 import type { ConquistaSaida, MinhaGamificacao } from '@/lib/tipos'
 
 /** Ícones do catálogo inicial; qualquer outro cai no troféu. */
@@ -74,43 +74,17 @@ export default function Gamificacao() {
         <div className="flex flex-wrap items-center gap-4">
           <div className="min-w-0 flex-1">
             <p className="text-sm text-slate-600">Minha posição</p>
-            <p className="text-3xl font-titulo font-bold text-azul-900">
-              {g.posicao !== null ? `${g.posicao}º lugar` : 'Sem classificação'}
-              {g.posicao !== null && (
-                <span className="ml-2 text-base font-semibold text-slate-500">
-                  de {g.total_participantes}
-                </span>
-              )}
-            </p>
-
-            {g.variacao !== null && g.variacao !== 0 && (
-              <p
-                className={`mt-1 inline-flex items-center gap-1.5 text-sm font-semibold ${
-                  g.variacao > 0 ? 'text-emerald-700' : 'text-red-600'
-                }`}
-              >
-                {g.variacao > 0 ? (
-                  <TrendingUp className="h-4 w-4" aria-hidden />
-                ) : (
-                  <TrendingDown className="h-4 w-4" aria-hidden />
-                )}
-                {Math.abs(g.variacao)} posição(ões){' '}
-                {g.variacao > 0 ? 'acima' : 'abaixo'} da última conferência
-                {g.posicao_anterior !== null && ` (era ${g.posicao_anterior}º)`}
-              </p>
-            )}
-
-            {g.pontos_para_subir !== null ? (
-              <p className="mt-2 text-sm text-slate-700">
-                Faltam <strong>{formatarPontos(g.pontos_para_subir)}</strong> pontos para
-                alcançar o {g.posicao_acima}º lugar.
-              </p>
-            ) : (
-              g.posicao === 1 && (
-                <p className="mt-2 text-sm font-semibold text-emerald-700">
-                  Você está na liderança.
+            {g.ranking_oculto ? (
+              <>
+                <p className="text-3xl font-titulo font-bold text-azul-900">Ranking oculto</p>
+                <p className="mt-2 text-sm text-slate-700">
+                  {g.ranking_volta_em
+                    ? `A classificação volta a aparecer em ${formatarDataHora(g.ranking_volta_em)}.`
+                    : 'A gestão da qualidade vai revelar a classificação.'}
                 </p>
-              )
+              </>
+            ) : (
+              <PosicaoVisivel g={g} />
             )}
           </div>
 
@@ -246,5 +220,51 @@ function Medalha({ conquista }: { conquista: ConquistaSaida }) {
         </p>
       </div>
     </li>
+  )
+}
+
+/** A posição, quando o ranking está visível para os participantes. */
+function PosicaoVisivel({ g }: { g: MinhaGamificacao }) {
+  return (
+    <>
+      <p className="text-3xl font-titulo font-bold text-azul-900">
+        {g.posicao !== null ? `${g.posicao}º lugar` : 'Sem classificação'}
+        {g.posicao !== null && (
+          <span className="ml-2 text-base font-semibold text-slate-500">
+            de {g.total_participantes}
+          </span>
+        )}
+      </p>
+
+      {g.variacao !== null && g.variacao !== 0 && (
+        <p
+          className={`mt-1 inline-flex items-center gap-1.5 text-sm font-semibold ${
+            g.variacao > 0 ? 'text-emerald-700' : 'text-red-600'
+          }`}
+        >
+          {g.variacao > 0 ? (
+            <TrendingUp className="h-4 w-4" aria-hidden />
+          ) : (
+            <TrendingDown className="h-4 w-4" aria-hidden />
+          )}
+          {Math.abs(g.variacao)} posição(ões){' '}
+          {g.variacao > 0 ? 'acima' : 'abaixo'} da última conferência
+          {g.posicao_anterior !== null && ` (era ${g.posicao_anterior}º)`}
+        </p>
+      )}
+
+      {g.pontos_para_subir !== null ? (
+        <p className="mt-2 text-sm text-slate-700">
+          Faltam <strong>{formatarPontos(g.pontos_para_subir)}</strong> pontos para
+          alcançar o {g.posicao_acima}º lugar.
+        </p>
+      ) : (
+        g.posicao === 1 && (
+          <p className="mt-2 text-sm font-semibold text-emerald-700">
+            Você está na liderança.
+          </p>
+        )
+      )}
+    </>
   )
 }

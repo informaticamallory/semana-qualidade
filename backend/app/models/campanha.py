@@ -84,6 +84,14 @@ class Campanha(Base, TimestampMixin):
     ranking_por_turno: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     exibe_setor_no_ranking: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     telao_publico: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Ranking oculto para os participantes e o telão (09/12/2026): agora, até a
+    # gestão mudar, ou no período programado (services.visibilidade_ranking).
+    # A gestão continua vendo tudo.
+    ranking_oculto: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    ranking_ocultar_em: Mapped[datetime | None] = mapped_column(DataHora)
+    ranking_mostrar_em: Mapped[datetime | None] = mapped_column(DataHora)
     # Quantas colocações formam o pódio no ranking e no telão.
     posicoes_podio: Mapped[int] = mapped_column(
         Integer, default=3, server_default="3", nullable=False

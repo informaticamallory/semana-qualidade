@@ -1,8 +1,10 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import {
   CheckCircle2,
   ChevronDown,
+  Eye,
+  EyeOff,
   Minus,
   Radio,
   Settings2,
@@ -15,19 +17,26 @@ import { Link } from 'react-router-dom'
 import { Avatar } from '@/componentes/Avatar'
 import { Podio } from '@/componentes/Podio'
 import { ComCampanhaEmFoco } from '@/componentes/SeletorCampanha'
-import { Alerta, Botao, Carregando, Cartao, Selecao } from '@/componentes/ui'
+import { Alerta, Botao, Campo, Carregando, Cartao, Selecao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useAreas, useSetores } from '@/lib/consultas'
 import { useMinhaJornada } from '@/paginas/MinhaJornada'
-import { formatarDuracao, formatarPontos } from '@/lib/formato'
+import {
+  formatarDataHora,
+  formatarDuracao,
+  formatarPontos,
+  paraEntradaDataHora,
+} from '@/lib/formato'
 import { escutarRanking } from '@/lib/tempoReal'
 import type {
   AreaComparada,
   GrupoComparado,
   LinhaDoRanking,
+  ModoVisibilidadeRanking,
   RankingSaida,
   TripulacaoComparada,
+  VisibilidadeRanking,
 } from '@/lib/tipos'
 
 const TAMANHO_PAGINA = 20
@@ -127,6 +136,8 @@ function PainelRanking({ campanhaId, gestao = false }: { campanhaId: number; ges
           </span>
         )}
       </div>
+
+      {gestao && <ControleVisibilidade campanhaId={campanhaId} />}
 
       {/* Escopos ------------------------------------------------------ */}
       {/*
@@ -257,6 +268,8 @@ function Classificacao({
   if (!ranking.data) return <Carregando texto="Carregando ranking…" />
 
   const dados = ranking.data
+  if (dados.oculto) return <RankingOculto voltaEm={dados.volta_em} />
+
   const totalPaginas = Math.max(1, Math.ceil(dados.total_participantes / TAMANHO_PAGINA))
   const minhaForaDaPagina =
     dados.minha_colocacao !== null && !dados.itens.some((linha) => linha.eu)
@@ -373,6 +386,217 @@ function Classificacao({
       </Cartao>
     </>
   )
+}
+
+// --------------------------------------------------------------------------
+/** O que o participante vê quando a gestão oculta o ranking. */
+function RankingOculto({ voltaEm }: { voltaEm: string | null }) {
+  return (
+    <Cartao>
+      <div className="py-10 text-center">
+        <EyeOff className="mx-auto h-8 w-8 text-slate-400" aria-hidden />
+        <p className="mt-3 text-lg font-bold text-azul-900">O ranking está oculto</p>
+        <p className="mt-1 text-sm text-slate-600">
+          {voltaEm
+            ? `Ele volta a aparecer em ${formatarDataHora(voltaEm)}.`
+            : 'A gestão da qualidade vai revelar o resultado.'}
+        </p>
+        <p className="mt-4 text-sm text-slate-500">
+          Seus pontos continuam em{' '}
+          <Link to="/gamificacao" className="font-semibold text-azul-900 underline">
+            Minha Gamificação
+          </Link>
+          .
+        </p>
+      </div>
+    </Cartao>
+  )
+}
+
+const MODOS_VISIBILIDADE: { codigo: ModoVisibilidadeRanking; rotulo: string }[] = [
+  { codigo: 'VISIVEL', rotulo: 'Visível' },
+  { codigo: 'OCULTO', rotulo: 'Oculto' },
+  { codigo: 'PROGRAMADO', rotulo: 'Programar' },
+]
+
+/**
+ * Ranking para os participantes (só gestão, pedido de 09/12/2026): mostrar,
+ * ocultar agora ou programar. Quem garante é o servidor; aqui só se escolhe.
+ */
+function ControleVisibilidade({ campanhaId }: { campanhaId: number }) {
+  const consulta = useQuery({
+    queryKey: ['ranking-visibilidade', campanhaId],
+    queryFn: async () =>
+      (
+        await api.get<VisibilidadeRanking>(
+          `/api/v1/campanhas/${campanhaId}/ranking/visibilidade`,
+        )
+      ).data,
+  })
+
+  if (consulta.isError) return <Alerta tipo="erro">{mensagemDeErro(consulta.error)}</Alerta>
+  if (!consulta.data) return <Carregando texto="Carregando visibilidade do ranking…" />
+  return <FormularioVisibilidade campanhaId={campanhaId} atual={consulta.data} />
+}
+
+function FormularioVisibilidade({
+  campanhaId,
+  atual,
+}: {
+  campanhaId: number
+  atual: VisibilidadeRanking
+}) {
+  const clienteQuery = useQueryClient()
+  const [modo, setModo] = useState<ModoVisibilidadeRanking>(atual.modo)
+  const [ocultarEm, setOcultarEm] = useState(paraEntradaDataHora(atual.ocultar_em))
+  const [mostrarEm, setMostrarEm] = useState(paraEntradaDataHora(atual.mostrar_em))
+  const [erro, setErro] = useState('')
+
+  const salvar = useMutation({
+    mutationFn: async () =>
+      (
+        await api.put<VisibilidadeRanking>(
+          `/api/v1/campanhas/${campanhaId}/ranking/visibilidade`,
+          {
+            modo,
+            ocultar_em: modo === 'PROGRAMADO' ? ocultarEm : null,
+            mostrar_em: modo === 'PROGRAMADO' && mostrarEm ? mostrarEm : null,
+          },
+        )
+      ).data,
+    onSuccess: (novo) => {
+      clienteQuery.setQueryData(['ranking-visibilidade', campanhaId], novo)
+      setOcultarEm(paraEntradaDataHora(novo.ocultar_em))
+      setMostrarEm(paraEntradaDataHora(novo.mostrar_em))
+    },
+    onError: (falha) => setErro(mensagemDeErro(falha)),
+  })
+
+  function enviar() {
+    if (modo === 'PROGRAMADO' && !ocultarEm) {
+      setErro('Informe a data e a hora em que o ranking vai ficar oculto.')
+      return
+    }
+    setErro('')
+    salvar.mutate()
+  }
+
+  const situacao = descreverVisibilidade(atual)
+  const programando = modo === 'PROGRAMADO'
+
+  return (
+    <Cartao className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Eye className="h-5 w-5 text-azul-900" aria-hidden />
+        <h2 className="text-lg font-bold text-azul-900">Ranking para os participantes</h2>
+      </div>
+
+      <div role="group" aria-label="Visibilidade do ranking" className="flex flex-wrap gap-2">
+        {MODOS_VISIBILIDADE.map((item) => (
+          <button
+            key={item.codigo}
+            type="button"
+            aria-pressed={modo === item.codigo}
+            onClick={() => {
+              setModo(item.codigo)
+              setErro('')
+            }}
+            className={`min-h-11 rounded-xl px-4 text-sm font-semibold transition-colors ${
+              modo === item.codigo
+                ? 'bg-azul-900 text-white'
+                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {item.rotulo}
+          </button>
+        ))}
+      </div>
+
+      {programando && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Campo
+            rotulo="Ocultar a partir de"
+            type="datetime-local"
+            value={ocultarEm}
+            onChange={(e) => {
+              setOcultarEm(e.target.value)
+              setErro('')
+            }}
+          />
+          <Campo
+            rotulo="Mostrar de novo em (opcional)"
+            type="datetime-local"
+            value={mostrarEm}
+            auxiliar="Em branco: fica oculto até alguém mudar aqui."
+            onChange={(e) => {
+              setMostrarEm(e.target.value)
+              setErro('')
+            }}
+          />
+        </div>
+      )}
+
+      <p role="status" className={`rounded-xl px-4 py-3 text-sm font-medium ${situacao.estilo}`}>
+        {situacao.texto}
+      </p>
+
+      {erro && (
+        <p role="alert" className="text-sm font-medium text-red-600">
+          {erro}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-slate-500">
+          Vale também para a posição em Minha Gamificação e para o telão. A gestão continua
+          vendo tudo.
+        </p>
+        <Botao carregando={salvar.isPending} onClick={enviar}>
+          Salvar
+        </Botao>
+      </div>
+    </Cartao>
+  )
+}
+
+/** A situação salva, em uma frase, para a gestão conferir. */
+function descreverVisibilidade(atual: VisibilidadeRanking): { texto: string; estilo: string } {
+  const verde = 'bg-emerald-50 text-emerald-800'
+  const amarelo = 'bg-amarelo-50 text-azul-900'
+  const azul = 'bg-azul-50 text-azul-900'
+
+  if (atual.modo === 'OCULTO') {
+    return {
+      texto: 'Oculto agora para os participantes e o telão, até alguém mudar aqui.',
+      estilo: amarelo,
+    }
+  }
+  if (atual.modo === 'PROGRAMADO' && atual.oculto_agora) {
+    return {
+      texto: atual.volta_em
+        ? `Oculto agora. Volta a aparecer em ${formatarDataHora(atual.volta_em)}.`
+        : 'Oculto agora, até alguém mudar aqui.',
+      estilo: amarelo,
+    }
+  }
+  if (atual.modo === 'PROGRAMADO' && atual.ocultar_em) {
+    const inicio = new Date(atual.ocultar_em).getTime()
+    if (inicio > Date.now()) {
+      return {
+        texto: `Visível até ${formatarDataHora(atual.ocultar_em)}; depois, oculto ${
+          atual.mostrar_em
+            ? `até ${formatarDataHora(atual.mostrar_em)}`
+            : 'até alguém mudar aqui'
+        }.`,
+        estilo: azul,
+      }
+    }
+    return {
+      texto: 'O período programado já terminou: os participantes veem o ranking.',
+      estilo: verde,
+    }
+  }
+  return { texto: 'Os participantes e o telão veem o ranking agora.', estilo: verde }
 }
 
 // --------------------------------------------------------------------------

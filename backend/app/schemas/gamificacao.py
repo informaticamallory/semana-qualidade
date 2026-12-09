@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.enums import CriterioConquista, TipoNotificacao
+from app.schemas.campanha import para_utc
 from app.schemas.comum import SchemaBase
 
 
@@ -63,6 +65,30 @@ class RankingSaida(BaseModel):
     pagina: int
     tamanho: int
     minha_colocacao: MinhaColocacao | None = None
+    # Ranking oculto para os participantes (services.visibilidade_ranking):
+    # sem pódio, sem linhas e sem a própria posição.
+    oculto: bool = False
+    volta_em: datetime | None = None
+
+
+class VisibilidadeRankingSaida(BaseModel):
+    """O que a gestão escolheu e o que vale agora para os participantes."""
+
+    modo: Literal["VISIVEL", "OCULTO", "PROGRAMADO"]
+    ocultar_em: datetime | None = None
+    mostrar_em: datetime | None = None
+    oculto_agora: bool
+    volta_em: datetime | None = None
+
+
+class VisibilidadeRankingEntrada(BaseModel):
+    modo: Literal["VISIVEL", "OCULTO", "PROGRAMADO"]
+    ocultar_em: datetime | None = None
+    mostrar_em: datetime | None = None
+
+    # Sem fuso, é o horário de São Paulo que a gestão digitou.
+    _ocultar_utc = field_validator("ocultar_em")(para_utc)
+    _mostrar_utc = field_validator("mostrar_em")(para_utc)
 
 
 # --------------------------------------------------------------------------
@@ -99,6 +125,9 @@ class MinhaGamificacao(BaseModel):
     medalhas: int
     total_medalhas: int
     conquistas: list[ConquistaSaida] = Field(default_factory=list)
+    # Ranking oculto: a posição (e quanto falta para subir) não vem.
+    ranking_oculto: bool = False
+    ranking_volta_em: datetime | None = None
 
 
 # --------------------------------------------------------------------------
@@ -140,6 +169,9 @@ class TelaoSaida(BaseModel):
     posicoes_podio: int = 3
     podio: list[LinhaDoRanking]
     demais: list[LinhaDoRanking]
+    # O telão segue o controle do ranking dos participantes.
+    oculto: bool = False
+    volta_em: datetime | None = None
 
 
 # --------------------------------------------------------------------------

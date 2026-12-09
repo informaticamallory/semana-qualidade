@@ -850,6 +850,21 @@ export interface RankingSaida {
   pagina: number
   tamanho: number
   minha_colocacao: MinhaColocacao | null
+  /** Oculto pela gestão para os participantes: sem pódio, linhas e posição. */
+  oculto: boolean
+  /** Quando volta a aparecer, se a gestão programou. */
+  volta_em: string | null
+}
+
+export type ModoVisibilidadeRanking = 'VISIVEL' | 'OCULTO' | 'PROGRAMADO'
+
+/** O controle da aba Ranking (gestão). */
+export interface VisibilidadeRanking {
+  modo: ModoVisibilidadeRanking
+  ocultar_em: string | null
+  mostrar_em: string | null
+  oculto_agora: boolean
+  volta_em: string | null
 }
 
 /** Setor ou área na comparação da gestão (participação = iniciaram ÷ colaboradores). */
@@ -941,6 +956,9 @@ export interface MinhaGamificacao {
   medalhas: number
   total_medalhas: number
   conquistas: ConquistaSaida[]
+  /** Ranking oculto pela gestão: a posição não vem. */
+  ranking_oculto: boolean
+  ranking_volta_em: string | null
 }
 
 export interface NotificacaoSaida {
@@ -971,6 +989,9 @@ export interface TelaoSaida {
   posicoes_podio: number
   podio: LinhaDoRanking[]
   demais: LinhaDoRanking[]
+  /** O telão segue o controle do ranking dos participantes. */
+  oculto: boolean
+  volta_em: string | null
 }
 
 /** Lista do sorteio dos brindes do dia (dossiê SDQ26). */
