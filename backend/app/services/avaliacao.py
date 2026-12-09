@@ -272,11 +272,20 @@ def avaliar_resposta(
 # --------------------------------------------------------------------------
 # Extrato
 # --------------------------------------------------------------------------
-def total_confirmado(db: Session, campanha_id: int, usuario_id: int) -> Decimal:
+def total_confirmado(
+    db: Session, campanha_id: int, usuario_id: int, *, com_ocultos: bool = False
+) -> Decimal:
+    """Soma do ledger. Para o participante (padrão), sem os pontos das
+    estações com resultado só depois do fechamento; a gestão passa
+    ``com_ocultos=True``."""
+    from app.services import resultado_oculto
+
+    ocultas = set() if com_ocultos else resultado_oculto.estacoes_ocultas(db, campanha_id)
     total = db.scalar(
         select(func.coalesce(func.sum(LancamentoPonto.pontos), 0)).where(
             LancamentoPonto.campanha_id == campanha_id,
             LancamentoPonto.usuario_id == usuario_id,
+            resultado_oculto.condicao_lancamento(ocultas),
         )
     )
     return Decimal(str(total or 0)).quantize(Decimal("0.01"))
@@ -320,13 +329,19 @@ def pendencias_do_participante(
     return int(linha[0] or 0), Decimal(str(linha[1] or 0)).quantize(Decimal("0.01"))
 
 
-def extrato(db: Session, campanha_id: int, usuario_id: int) -> list[LancamentoPonto]:
+def extrato(
+    db: Session, campanha_id: int, usuario_id: int, *, com_ocultos: bool = False
+) -> list[LancamentoPonto]:
+    from app.services import resultado_oculto
+
+    ocultas = set() if com_ocultos else resultado_oculto.estacoes_ocultas(db, campanha_id)
     return list(
         db.scalars(
             select(LancamentoPonto)
             .where(
                 LancamentoPonto.campanha_id == campanha_id,
                 LancamentoPonto.usuario_id == usuario_id,
+                resultado_oculto.condicao_lancamento(ocultas),
             )
             .order_by(LancamentoPonto.criado_em.desc(), LancamentoPonto.id.desc())
         )

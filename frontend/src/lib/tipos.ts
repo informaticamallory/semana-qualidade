@@ -490,6 +490,9 @@ export interface ResultadoResposta {
   feedback: string | null
   explicacao: string | null
   detalhe: Record<string, unknown>
+  /** Estação com o resultado só depois do fechamento: sem acerto, explicação nem pontos. */
+  resultado_oculto?: boolean
+  resultado_em?: string | null
 }
 
 export interface ResultadoEnvio extends ResultadoResposta {
@@ -534,6 +537,9 @@ export interface DesafioDoDia {
   partida: PartidaSaida | null
   /** Tempo da estação em segundos; null = sem tempo. */
   tempo_limite_segundos: number | null
+  /** Acerto, explicação e pontos só depois de a estação fechar (em resultado_em). */
+  resultado_oculto?: boolean
+  resultado_em?: string | null
 }
 
 export interface PartidaSaida {

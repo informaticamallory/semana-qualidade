@@ -137,6 +137,15 @@ export default function Desafio() {
           <AvisoDeTempo segundos={dados.tempo_limite_segundos} />
         )}
 
+        {dados.resultado_oculto && naoComecou && dados.estado.aceita_resposta && (
+          <div className="mt-4">
+            <Alerta tipo="info" titulo="O resultado sai quando a estação fechar">
+              Aqui você só responde e segue. Acertos, explicações e pontos aparecem
+              {dados.resultado_em ? ` em ${formatarDataHora(dados.resultado_em)}` : ' quando a estação fechar'}.
+            </Alerta>
+          </div>
+        )}
+
         {tempoEsgotado && (
           <div className="mt-4">
             <Alerta tipo="info" titulo="O tempo desta estação acabou">

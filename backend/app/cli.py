@@ -351,6 +351,84 @@ def atualizar_jogo_sdq26(
     )
 
 
+@app.command("ocultar-resultado-ate-fechar")
+def ocultar_resultado_ate_fechar(
+    campanha_id: int = typer.Option(..., "--campanha", help="Id da campanha"),
+    atitude: str = typer.Option("AVALIAR", "--atitude", help="Atitude da estação"),
+    encerrar: str = typer.Option(
+        None,
+        "--encerrar",
+        help='Fechamento, horário de São Paulo: "2026-12-10 07:30". Sem resposta atrasada.',
+    ),
+) -> None:
+    """Acerto, explicação e pontos da estação só depois que ela fechar.
+
+    Pedido de 09/12/2026 (respostas passadas entre colegas no Fato ou
+    Achismo). Também embaralha por pessoa as perguntas da fase 2.
+    """
+    from datetime import datetime as _datetime
+
+    from app.core.erros import ErroDominio
+    from app.core.tempo import para_local
+    from app.models.campanha import Campanha
+    from app.models.enums import AtitudeEstacao
+    from app.services import resultado_oculto
+
+    try:
+        escolhida = AtitudeEstacao(atitude.strip().upper())
+    except ValueError:
+        typer.secho(f"Atitude inválida: {atitude}.", fg=typer.colors.RED)
+        raise typer.Exit(code=1) from None
+    fechamento = None
+    if encerrar:
+        try:
+            fechamento = _datetime.strptime(encerrar.strip(), "%Y-%m-%d %H:%M")
+        except ValueError:
+            typer.secho('Use o formato "2026-12-10 07:30".', fg=typer.colors.RED)
+            raise typer.Exit(code=1) from None
+
+    with SessionLocal() as db:
+        campanha = db.get(Campanha, campanha_id)
+        if campanha is None:
+            typer.secho(f"Campanha {campanha_id} não encontrada.", fg=typer.colors.RED)
+            raise typer.Exit(code=1)
+        try:
+            marca = resultado_oculto.marcar(db, campanha, escolhida, fechamento)
+        except ErroDominio as erro:
+            db.rollback()
+            typer.secho(str(erro.detail), fg=typer.colors.RED)
+            raise typer.Exit(code=1) from None
+
+        def _texto(valor):
+            return para_local(valor).strftime("%d/%m/%Y %H:%M") if valor else "sem fechamento"
+
+        auditoria.registrar(
+            db,
+            acao="RESULTADO_APOS_FECHAR",
+            entidade="campanhas",
+            entidade_id=campanha.id,
+            campanha_id=campanha.id,
+            descricao=(
+                f"Estação {marca.estacao}: resultado só depois do fechamento, pelo comando "
+                "no servidor."
+            ),
+            dados_anteriores={"encerrar_em": _texto(marca.encerrar_antes)},
+            dados_novos={
+                "encerrar_em": _texto(marca.encerrar_em),
+                "perguntas": marca.perguntas,
+                "fase2_embaralhada": marca.embaralhadas_fase2,
+            },
+        )
+        db.commit()
+
+    typer.secho(
+        f"{marca.estacao}: {marca.perguntas} pergunta(s) com o resultado só depois do "
+        f"fechamento ({_texto(marca.encerrar_em)}); {marca.embaralhadas_fase2} da fase 2 "
+        "passam a ser embaralhadas.",
+        fg=typer.colors.GREEN,
+    )
+
+
 @app.command("listar-admins")
 def listar_admins() -> None:
     """Lista os administradores ativos."""

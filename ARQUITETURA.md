@@ -1400,6 +1400,28 @@ decisão.html", mas é o Agir; o cliente confirmou).
   limite inteiro.
 - **Teste:** `test_tempo_so_para_a_gestao_e_no_relatorio` (`tests/test_cronometro.py`).
 
+### 3.58 Resultado só depois do fechamento (Fato ou Achismo, 09/12/2026)
+
+- **Pedido:** pessoas passavam as respostas umas para as outras. No Fato ou
+  Achismo, durante o jogo a pessoa só responde e segue; acerto, explicação e
+  pontos aparecem quando a estação fecha (10/12, 7h30). Decisões do cliente:
+  **segurar os pontos no ranking até fechar** e **não aceitar resposta depois
+  do fechamento**.
+- **Marca sem migração:** `config.resultado_apos_encerrar` nas perguntas da
+  estação (`services.resultado_oculto`). Liga com
+  `python -m app.cli ocultar-resultado-ate-fechar --campanha N --atitude AVALIAR --encerrar "2026-12-10 07:30"`,
+  que também põe o fechamento no desafio, desliga a resposta atrasada e
+  embaralha por pessoa a fase 2 (`grupo_embaralhar: "fase2"`; a fase 1 já era
+  embaralhada). Fica no histórico como `RESULTADO_APOS_FECHAR`.
+- **O que espera o fechamento (no servidor, não só na tela):** certo/errado,
+  explicação, pontos e a alternativa correta na resposta e na reabertura da
+  estação; a lição final; a revisão (409); o placar do jogo; os pontos da
+  estação no ranking, telão, Minha Gamificação, passaporte e extrato; a "nota
+  máxima" do desempate. O ledger grava normalmente: só a soma espera
+  (`condicao_lancamento`). A gestão vê tudo em Pontuação (`com_ocultos=True`);
+  o ranking, inclusive o da gestão, espera, para valer igual para todos.
+- **Testes:** `tests/test_resultado_oculto.py`.
+
 ---
 
 ## 4. Modelo de dados

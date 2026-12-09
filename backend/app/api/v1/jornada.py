@@ -43,7 +43,7 @@ from app.schemas.jornada import (
 )
 from app.schemas.pontuacao import ExtratoPontuacao, LancamentoSaida, RespostaNoExtrato
 from app.schemas.relatorio import MinhaElegibilidade
-from app.services import auditoria, calendario, cronometro
+from app.services import auditoria, calendario, cronometro, resultado_oculto
 from app.services import avaliacao as servico_avaliacao
 from app.services import campanhas as servico
 from app.services import curiosidades as servico_curiosidades
@@ -79,8 +79,34 @@ def _estado_saida(estado: calendario.EstadoDesafio) -> EstadoDoDesafio:
     )
 
 
-def _resultado_saida(resposta: Resposta, questao: Questao) -> ResultadoResposta:
-    """Feedback mostrado depois do envio; aqui o gabarito pode aparecer."""
+def _resultado_saida(
+    resposta: Resposta, questao: Questao, *, libera_em: datetime | None = None, oculto: bool = False
+) -> ResultadoResposta:
+    """Feedback mostrado depois do envio; aqui o gabarito pode aparecer.
+
+    Numa estação com o resultado só depois do fechamento (services.
+    resultado_oculto), nada sobre o acerto sai do servidor antes da hora: nem
+    certo/errado, nem explicação, nem pontos, nem a alternativa correta.
+    """
+    if oculto:
+        escolhida = (resposta.detalhe_correcao or {}).get("alternativa_escolhida_id")
+        return ResultadoResposta(
+            questao_id=questao.id,
+            correta=None,
+            avaliacao_pendente=False,
+            enviado_em=resposta.enviado_em,
+            dias_atraso=resposta.dias_atraso,
+            fator_reducao=Decimal("1.000000"),
+            pontuacao_maxima=resposta.pontuacao_maxima,
+            pontuacao_bruta=Decimal("0.00"),
+            pontuacao_final=Decimal("0.00"),
+            feedback=resultado_oculto.MENSAGEM,
+            explicacao=None,
+            detalhe={"alternativa_escolhida_id": escolhida} if escolhida is not None else {},
+            resultado_oculto=True,
+            resultado_em=libera_em,
+        )
+
     if resposta.avaliacao_pendente:
         feedback = "Sua resposta foi registrada e será avaliada pelo gestor da qualidade."
     elif resposta.correta:
@@ -312,6 +338,8 @@ def abrir_estacao(estacao_id: int, db: SessaoDB, usuario: UsuarioParticipante) -
         servico_respostas.questoes_publicadas(db, estacao.id), usuario.id
     )
     itens: list[ItemDoDesafio] = []
+    oculto = resultado_oculto.esta_oculta(db, campanha.id, estacao.id)
+    libera_em = resultado_oculto.libera_em(db, estacao.id) if oculto else None
 
     for questao in questoes:
         resposta = servico_respostas.resposta_existente(
@@ -325,7 +353,9 @@ def abrir_estacao(estacao_id: int, db: SessaoDB, usuario: UsuarioParticipante) -
                 respondida=resposta is not None,
                 rascunho=rascunho.conteudo if rascunho is not None else None,
                 resultado=(
-                    _resultado_saida(resposta, questao) if resposta is not None else None
+                    _resultado_saida(resposta, questao, libera_em=libera_em, oculto=oculto)
+                    if resposta is not None
+                    else None
                 ),
             )
         )
@@ -348,7 +378,9 @@ def abrir_estacao(estacao_id: int, db: SessaoDB, usuario: UsuarioParticipante) -
         descricao=estacao.descricao,
         mensagem_educativa=estacao.mensagem_educativa,
         mensagem_apresentacao=desafio.mensagem_apresentacao if desafio else None,
-        feedback_educativo=desafio.feedback_educativo if desafio else None,
+        # Sem a lição do fim antes da hora, quando o resultado espera o
+        # fechamento: ela comenta o gabarito.
+        feedback_educativo=desafio.feedback_educativo if desafio and not oculto else None,
         pontuacao_maxima=desafio.pontuacao_maxima if desafio else Decimal("0.00"),
         status=situacao,
         estado=_estado_saida(estado),
@@ -371,6 +403,8 @@ def abrir_estacao(estacao_id: int, db: SessaoDB, usuario: UsuarioParticipante) -
         permite_revisao=campanha.permite_revisao,
         partida=_partida_saida(db, partida) if partida is not None else None,
         tempo_limite_segundos=estacao.tempo_limite_segundos,
+        resultado_oculto=oculto,
+        resultado_em=libera_em,
     )
 
 
@@ -457,11 +491,12 @@ def jogar(
     db.commit()
 
     registro = jogada.registro
+    oculto = resultado_oculto.esta_oculta(db, campanha.id, estacao.id)
     return JogadaSaida(
         retorno=jogada.retorno,
         jogo=jogada.visivel,
         encerrada=jogada.encerrada,
-        pontos=registro.resposta.pontuacao_final if registro else None,
+        pontos=registro.resposta.pontuacao_final if registro and not oculto else None,
         estacao_concluida=bool(registro and registro.estacao_concluida),
         jornada_concluida=bool(registro and registro.jornada_concluida),
         pontos_totais=(
@@ -510,7 +545,13 @@ def responder(
     db.refresh(registro.resposta)
 
     desafio = servico_respostas.obter_desafio(db, questao.estacao_id or 0)
-    base = _resultado_saida(registro.resposta, questao)
+    oculto = resultado_oculto.esta_oculta(db, campanha.id, questao.estacao_id)
+    base = _resultado_saida(
+        registro.resposta,
+        questao,
+        libera_em=resultado_oculto.libera_em(db, questao.estacao_id) if oculto else None,
+        oculto=oculto,
+    )
 
     return ResultadoEnvio(
         **base.model_dump(),
@@ -519,7 +560,7 @@ def responder(
         pontos_totais=servico_respostas.total_pontos(db, campanha.id, usuario.id),
         feedback_educativo=(
             desafio.feedback_educativo
-            if desafio is not None and registro.estacao_concluida
+            if desafio is not None and registro.estacao_concluida and not oculto
             else None
         ),
         mensagem_final=campanha.mensagem_final if registro.jornada_concluida else None,
@@ -555,6 +596,8 @@ def revisar(
             "A revisão está desligada nesta campanha: cada estação vale uma única partida."
         )
     questao = _questao_da_campanha(db, campanha, questao_id)
+    if resultado_oculto.esta_oculta(db, campanha.id, questao.estacao_id):
+        raise Conflito("A revisão desta estação abre quando ela fechar.")
 
     _, resultado = servico_respostas.revisar(
         db, campanha=campanha, usuario=usuario, questao=questao, conteudo=dados.conteudo
@@ -626,6 +669,9 @@ def _montar_passaporte(db: SessaoDB, usuario: Usuario) -> tuple[PassaporteSaida,
             .where(
                 LancamentoPonto.campanha_id == campanha.id,
                 LancamentoPonto.usuario_id == usuario.id,
+                resultado_oculto.condicao_lancamento(
+                    resultado_oculto.estacoes_ocultas(db, campanha.id)
+                ),
             )
             .group_by(LancamentoPonto.estacao_id)
         ).all()
@@ -712,8 +758,11 @@ def meu_extrato(db: SessaoDB, usuario: UsuarioParticipante) -> ExtratoPontuacao:
         .order_by(Resposta.enviado_em.desc())
     ).all()
 
+    ocultas = resultado_oculto.estacoes_ocultas(db, campanha.id)
     linhas: list[RespostaNoExtrato] = []
     for resposta in respostas:
+        if resposta.estacao_id in ocultas:
+            continue
         questao = db.get(Questao, resposta.questao_id)
         estacao = db.get(Estacao, resposta.estacao_id) if resposta.estacao_id else None
         linhas.append(

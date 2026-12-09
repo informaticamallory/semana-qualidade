@@ -22,7 +22,7 @@ import {
 import { ResultadoDaResposta } from '@/componentes/ResultadoDaResposta'
 import { Botao, Cartao } from '@/componentes/ui'
 import { api, mensagemDeErro } from '@/lib/api'
-import { formatarPontos } from '@/lib/formato'
+import { formatarDataHora, formatarPontos } from '@/lib/formato'
 import type {
   DesafioDoDia,
   ItemDoDesafio,
@@ -87,6 +87,10 @@ export function QuizDaEstacao({
     (soma, item) => soma + Number(resultadoDe(item)?.pontuacao_final ?? 0),
     0,
   )
+  // Resultado só depois do fechamento (pedido de 09/12/2026): sem placar,
+  // sem certo/errado; a pessoa responde e segue.
+  const oculto = dados.resultado_oculto === true
+  const quandoSai = dados.resultado_em ? formatarDataHora(dados.resultado_em) : null
 
   function registrar(resultado: ResultadoEnvio) {
     setRecentes((atual) => ({ ...atual, [resultado.questao_id]: resultado }))
@@ -99,6 +103,27 @@ export function QuizDaEstacao({
   }
 
   if (total === 0) return null
+
+  if ((indice >= total || tempoEsgotado) && oculto) {
+    const respondidas = itens.filter((item) => resultadoDe(item) !== null).length
+    return (
+      <Cartao className="animate-sobe-suave">
+        <span className={ETIQUETA}>Respostas registradas</span>
+        <p className="mt-3 text-lg font-bold text-azul-900">
+          Você respondeu {respondidas} de {total}.
+        </p>
+        <p className="mt-2 text-[15px] text-slate-600">
+          O resultado, a explicação de cada resposta e os pontos aparecem quando a estação fechar
+          {quandoSai ? `, em ${quandoSai}` : ''}.
+        </p>
+        <div className="mt-6">
+          <Link to="/jornada">
+            <Botao variante="secundario">Voltar para a jornada</Botao>
+          </Link>
+        </div>
+      </Cartao>
+    )
+  }
 
   if (indice >= total || tempoEsgotado) {
     const acertos = itens.filter((item) => resultadoDe(item)?.correta === true).length
@@ -180,9 +205,11 @@ export function QuizDaEstacao({
             />
           </div>
         </div>
-        <span className={PLACAR}>
-          <b className="text-amarelo-400">{formatarPontos(pontos)}</b> pts
-        </span>
+        {!oculto && (
+          <span className={PLACAR}>
+            <b className="text-amarelo-400">{formatarPontos(pontos)}</b> pts
+          </span>
+        )}
       </div>
       <div className="mt-4 flex flex-wrap gap-1.5">
         <span className={ETIQUETA}>{item.questao.titulo}</span>
@@ -220,7 +247,7 @@ export function QuizDaEstacao({
               iconeDireita={<ArrowRight className="h-4 w-4" aria-hidden />}
               autoFocus
             >
-              {ultima ? 'Ver resultado' : 'Próxima'}
+              {ultima ? (oculto ? 'Concluir' : 'Ver resultado') : 'Próxima'}
             </Botao>
           </div>
         )}
@@ -384,6 +411,10 @@ function EscolhaRapida({
   // Cores das alternativas do jogo original: certa em verde, errada em
   // vermelho. Os botões de Fato ou Achismo (.ch) têm contorno desde o início.
   function tom(id: number, contorno = false): string {
+    // Resultado só depois do fechamento: marca a escolhida, sem certo/errado.
+    if (resultado?.resultado_oculto) {
+      return id === escolhida ? 'border-azul-900 bg-azul-50' : OPCAO_APAGADA
+    }
     if (correta === undefined) {
       if (escolhida === id && enviar.isPending) return 'border-amarelo-400 bg-slate-50'
       return contorno ? 'border-slate-200 bg-slate-50 hover:border-laranja-500' : OPCAO_LIVRE

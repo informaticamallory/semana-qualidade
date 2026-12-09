@@ -43,6 +43,10 @@ class ResultadoResposta(BaseModel):
     feedback: str | None = None
     explicacao: str | None = None
     detalhe: dict[str, Any] = Field(default_factory=dict)
+    # Estação com o resultado só depois do fechamento: certo/errado,
+    # explicação e pontos ficam para ``resultado_em`` (services.resultado_oculto).
+    resultado_oculto: bool = False
+    resultado_em: datetime | None = None
 
 
 class ResultadoTeste(ResultadoResposta):
@@ -161,6 +165,9 @@ class DesafioDoDia(BaseModel):
     partida: PartidaSaida | None = None
     # Tempo da estação (segundos), para avisar antes do "Começar".
     tempo_limite_segundos: int | None = None
+    # Resultado só depois do fechamento (services.resultado_oculto).
+    resultado_oculto: bool = False
+    resultado_em: datetime | None = None
 
 
 class EnvioResposta(BaseModel):

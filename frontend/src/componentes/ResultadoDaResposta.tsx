@@ -1,6 +1,6 @@
 import { CheckCircle2, Clock, HelpCircle, Lightbulb, XCircle } from 'lucide-react'
 import { urlArquivo } from '@/lib/api'
-import { formatarPontos } from '@/lib/formato'
+import { formatarDataHora, formatarPontos } from '@/lib/formato'
 import type { PontoRevelado, QuestaoParticipante, ResultadoResposta } from '@/lib/tipos'
 
 interface Props {
@@ -17,6 +17,24 @@ interface Props {
  * ser alterada.
  */
 export function ResultadoDaResposta({ questao, resultado, simulacao = false }: Props) {
+  if (resultado.resultado_oculto) {
+    // Resultado só depois do fechamento: nada de certo/errado nem pontos.
+    return (
+      <div className="rounded-xl border border-azul-200 bg-azul-50 p-5">
+        <div className="flex items-start gap-3">
+          <Clock className="mt-0.5 h-6 w-6 shrink-0 text-azul-900" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-azul-900">Resposta registrada</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-700">
+              O resultado e a explicação aparecem quando a estação fechar
+              {resultado.resultado_em ? `, em ${formatarDataHora(resultado.resultado_em)}` : ''}.
+            </p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   const pendente = resultado.avaliacao_pendente
   const acertou = resultado.correta === true
 

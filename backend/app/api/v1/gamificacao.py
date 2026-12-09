@@ -54,6 +54,7 @@ from app.services import (
     notificacoes,
     partidas_jogo,
     ranking,
+    resultado_oculto,
 )
 from app.services.ranking import LinhaRanking
 
@@ -375,6 +376,9 @@ def minha_gamificacao(db: SessaoDB, usuario: UsuarioParticipante) -> MinhaGamifi
                 select(LancamentoPonto).where(
                     LancamentoPonto.campanha_id == campanha.id,
                     LancamentoPonto.usuario_id == usuario.id,
+                    resultado_oculto.condicao_lancamento(
+                        resultado_oculto.estacoes_ocultas(db, campanha.id)
+                    ),
                 )
             )
             if data_local(item.criado_em) == hoje

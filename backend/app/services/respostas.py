@@ -624,11 +624,19 @@ def revisar(
 
 
 def total_pontos(db: Session, campanha_id: int, usuario_id: int) -> Decimal:
-    """Soma do ledger: a única fonte de pontos confirmados."""
+    """Soma do ledger: a única fonte de pontos confirmados.
+
+    Sem os pontos das estações que só mostram o resultado depois de fechar
+    (services.resultado_oculto): é o total que o participante vê.
+    """
+    from app.services import resultado_oculto
+
+    ocultas = resultado_oculto.estacoes_ocultas(db, campanha_id)
     total = db.scalar(
         select(func.coalesce(func.sum(LancamentoPonto.pontos), 0)).where(
             LancamentoPonto.campanha_id == campanha_id,
             LancamentoPonto.usuario_id == usuario_id,
+            resultado_oculto.condicao_lancamento(ocultas),
         )
     )
     return Decimal(str(total or 0)).quantize(Decimal("0.01"))

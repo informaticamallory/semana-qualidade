@@ -26,7 +26,7 @@ from app.models.pontuacao import HistoricoRanking, LancamentoPonto, RankingHomol
 from app.models.questao import Questao
 from app.models.resposta import ProgressoEstacao, Resposta
 from app.models.usuario import Usuario
-from app.services import cronometro, partidas
+from app.services import cronometro, partidas, resultado_oculto
 from app.services.campanhas import consulta_participantes
 
 # Padrão quando a campanha não define outro valor.
@@ -64,8 +64,11 @@ class LinhaRanking:
 # --------------------------------------------------------------------------
 # Consulta base
 # --------------------------------------------------------------------------
-def _consulta_totais(campanha_id: int) -> Select:
+def _consulta_totais(campanha_id: int, ocultas: set[int] | None = None) -> Select:
     """Totais por participante, separados por natureza do ponto.
+
+    ``ocultas``: estações com o resultado só depois do fechamento
+    (services.resultado_oculto); os pontos delas esperam o fechamento.
 
     Um lançamento de AJUSTE herda a natureza do que ele corrige: ajuste ligado
     a uma resposta conta como objetivo, ligado a uma sugestão conta como
@@ -101,7 +104,10 @@ def _consulta_totais(campanha_id: int) -> Select:
             func.coalesce(func.sum(objetivos), 0).label("objetivos"),
             func.coalesce(func.sum(sugestoes), 0).label("sugestoes"),
         )
-        .where(LancamentoPonto.campanha_id == campanha_id)
+        .where(
+            LancamentoPonto.campanha_id == campanha_id,
+            resultado_oculto.condicao_lancamento(ocultas or set()),
+        )
         .group_by(LancamentoPonto.usuario_id)
     )
 
@@ -175,7 +181,9 @@ def estacoes_concluidas(db: Session, campanha_id: int) -> dict[int, int]:
     return dict(resultado)
 
 
-def notas_maximas(db: Session, campanha_id: int) -> dict[int, int]:
+def notas_maximas(
+    db: Session, campanha_id: int, ocultas: set[int] | None = None
+) -> dict[int, int]:
     """Em quantas estações cada participante fez a pontuação máxima.
 
     Conta a estação concluída, sem resposta aguardando avaliação, em que a soma
@@ -209,6 +217,9 @@ def notas_maximas(db: Session, campanha_id: int) -> dict[int, int]:
     resultado: dict[int, int] = defaultdict(int)
     for usuario_id, estacao_id, final, maxima, tem_pendente in linhas:
         if (usuario_id, estacao_id) not in concluidas or tem_pendente:
+            continue
+        # A nota máxima também revelaria o acerto antes do fechamento.
+        if ocultas and estacao_id in ocultas:
             continue
         maxima = Decimal(str(maxima or 0))
         if maxima > 0 and Decimal(str(final or 0)) >= maxima:
@@ -254,9 +265,10 @@ def calcular(
     Participantes sem nenhum ponto entram no fim da lista: quem está inscrito
     precisa conseguir ver a própria posição real (seção 14.2).
     """
+    ocultas = resultado_oculto.estacoes_ocultas(db, campanha.id)
     totais = {
         linha.usuario_id: linha
-        for linha in db.execute(_consulta_totais(campanha.id)).all()
+        for linha in db.execute(_consulta_totais(campanha.id, ocultas)).all()
     }
 
     # Só participantes: Superadmin e gestores nunca entram, nem com pontos
@@ -282,7 +294,7 @@ def calcular(
         ).all()
     }
     estacoes = estacoes_concluidas(db, campanha.id)
-    notas = notas_maximas(db, campanha.id)
+    notas = notas_maximas(db, campanha.id, ocultas)
     relogio = itens_afetados(db, campanha.id)
     tempos = cronometro.tempos(db, campanha.id)
     tempo_maximo = cronometro.tempo_total_maximo(db, campanha.id)

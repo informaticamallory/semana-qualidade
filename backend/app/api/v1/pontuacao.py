@@ -202,7 +202,7 @@ def listar_pontuacao(
             PontuacaoParticipante(
                 usuario=UsuarioResumo.model_validate(participante),
                 pontos_confirmados=servico.total_confirmado(
-                    db, campanha.id, participante.id
+                    db, campanha.id, participante.id, com_ocultos=True
                 ),
                 pontos_perdidos_atraso=servico.pontos_perdidos_por_atraso(
                     db, campanha.id, participante.id
@@ -225,7 +225,7 @@ def extrato_do_participante(
         raise NaoEncontrado("Participante não encontrado nesta campanha.")
     return [
         LancamentoSaida.model_validate(item)
-        for item in servico.extrato(db, campanha.id, usuario_id)
+        for item in servico.extrato(db, campanha.id, usuario_id, com_ocultos=True)
     ]
 
 
@@ -282,7 +282,7 @@ def ajustar(
     )
     db.commit()
 
-    total = servico.total_confirmado(db, campanha.id, participante.id)
+    total = servico.total_confirmado(db, campanha.id, participante.id, com_ocultos=True)
     return Mensagem(
         mensagem=(
             f"Ajuste de {lancamento.pontos} ponto(s) lançado para "
