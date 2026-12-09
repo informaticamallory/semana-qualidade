@@ -1422,6 +1422,44 @@ decisão.html", mas é o Agir; o cliente confirmou).
   o ranking, inclusive o da gestão, espera, para valer igual para todos.
 - **Testes:** `tests/test_resultado_oculto.py`.
 
+### 3.59 Melhoria em Cadeia com banco de casos (especificação de 08/12/2026)
+
+- **Pedido:** nova versão do index.html da Estação 6 e a especificação da
+  Qualidade. Abre em 10/12, 8h.
+- **Conteúdo:** `app/conteudo/sdq26/melhorar.json` transcreve o `BANCO` do
+  arquivo: 6 casos (F1–F3 da fábrica, E1–E3 do escritório), cada um com 5
+  pistas e 4 decisões (3 "por quês" e 1 melhoria) de 4 opções, com a
+  explicação de cada errada. A versão simples ficou em `melhorar_simples.json`.
+- **Regras no servidor** (`services/jogos/cadeia.py`, `_CadeiaBanco`): no
+  Começar, sorteio de 1 caso de cada tipo (fábrica primeiro) e da ordem das
+  opções, gravados na partida. Errou: a explicação daquela opção, a opção
+  fica desabilitada e a decisão não pontua. 12,5 pontos por decisão certa de
+  primeira, máximo 100. Ao terminar o caso 1, a ação `proximo` (botão "Ir para
+  o Caso 2") passa ao caso do escritório. Partida fechada no meio (página ou
+  tempo) vale as decisões já certas de primeira.
+- **Versões convivem:** o motor escolhe pela forma do conteúdo gravado na
+  pergunta (`casos` ou `niveis`), então campanhas e partidas antigas seguem na
+  versão simples.
+- **Sorteio variado:** a semente da partida inclui o início dela, e o "Testar
+  como colaborador" da gestão usa semente nova a cada teste. Estação
+  recomeçada sorteia de novo.
+- **Tela:** a tela de início do arquivo (`InicioCadeia`): a frase, os quatro
+  cartões numerados, "Uma tentativa só" com o tempo da estação, quando houver,
+  e o Começar. No jogo: problema, pistas, escada de porquês, barra das 8
+  decisões e placar; no fim, a faixa, os pontos e "X de 8 decisões certas no
+  primeiro clique". A Ideia que Vale continua separada, como Parte 2.
+- **Tempo:** os 5 minutos da especificação são definidos pela gestão no
+  Editor de desafios, como nas outras estações (3.52).
+- **Campanha já publicada:**
+  `python -m app.cli atualizar-jogo-sdq26 --campanha N --atitude MELHORAR`.
+  A troca passou a ignorar a partida aberta só pela Ideia que Vale (sem
+  jogo); continua recusando se alguém já começou o jogo.
+- **Relatório de respostas:** "7 de 8 decisões de primeira · casos F2 e E3".
+- **Testes:** `tests/test_jogos.py` (banco completo, sorteio, pontos, ordem
+  fixa na partida, gabarito fora da tela), `tests/test_conteudo_sdq26.py`
+  (troca com a Ideia já enviada) e `tests/test_partidas_jogo.py` (partida pela
+  API).
+
 ---
 
 ## 4. Modelo de dados

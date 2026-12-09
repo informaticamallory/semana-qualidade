@@ -345,8 +345,10 @@ def atualizar_jogo_sdq26(
         )
         db.commit()
 
+    unidade = "caso(s)" if escolhida is AtitudeEstacao.MELHORAR else "cartas"
     typer.secho(
-        f"{troca.estacao}: jogo atualizado ({troca.cartas_antes} → {troca.cartas_depois} cartas).",
+        f"{troca.estacao}: jogo atualizado "
+        f"({troca.cartas_antes} → {troca.cartas_depois} {unidade}).",
         fg=typer.colors.GREEN,
     )
 

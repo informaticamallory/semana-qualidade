@@ -335,8 +335,9 @@ def responder_niveis(conteudo, estado, erros_antes: list[int]) -> None:
         ([2, 1, 1], 0, 0),
     ],
 )
-def test_melhorar_so_pontua_o_que_acerta_de_primeira(erros, melhoria, pontos) -> None:
-    conteudo = ler("melhorar")
+def test_melhorar_simples_so_pontua_o_que_acerta_de_primeira(erros, melhoria, pontos) -> None:
+    """A versão simples continua valendo para as partidas e campanhas antigas."""
+    conteudo = ler("melhorar_simples")
     estado = cadeia.MOTOR.iniciar(conteudo, "s", AGORA)
 
     responder_niveis(conteudo, estado, erros)
@@ -346,8 +347,8 @@ def test_melhorar_so_pontua_o_que_acerta_de_primeira(erros, melhoria, pontos) ->
     assert cadeia.MOTOR.pontos(conteudo, estado, AGORA, abandonada=False) == Decimal(pontos)
 
 
-def test_melhorar_opcao_descartada_nao_volta() -> None:
-    conteudo = ler("melhorar")
+def test_melhorar_simples_opcao_descartada_nao_volta() -> None:
+    conteudo = ler("melhorar_simples")
     estado = cadeia.MOTOR.iniciar(conteudo, "s", AGORA)
     cadeia.MOTOR.jogar(conteudo, estado, {"tipo": "causa", "opcao": 0}, AGORA)
 
@@ -356,6 +357,136 @@ def test_melhorar_opcao_descartada_nao_volta() -> None:
     tela = cadeia.MOTOR.visivel(conteudo, estado, AGORA)
     assert tela["opcoes"][0]["descartada"] is True
     assert "correta" not in str(tela)
+
+
+# Banco de casos (especificação de 08/12/2026) ------------------------------
+def passo_atual(conteudo, tela) -> dict:
+    caso = next(c for c in conteudo["casos"] if c["problema"] == tela["caso"]["problema"])
+    return caso["passos"][tela["passo"]]
+
+
+def posicao_certa(conteudo, tela) -> int:
+    certa = passo_atual(conteudo, tela)["certa"]
+    return next(i for i, opcao in enumerate(tela["opcoes"]) if opcao["texto"] == certa)
+
+
+def jogar_banco(conteudo, estado, erros_por_decisao: list[int]) -> list[dict]:
+    """Joga as 8 decisões; antes da certa, erra quantas vezes a lista mandar."""
+    retornos = []
+    for erros in erros_por_decisao:
+        tela = cadeia.MOTOR.visivel(conteudo, estado, AGORA)
+        if tela["etapa"] == "caso_concluido":
+            assert cadeia.MOTOR.jogar(conteudo, estado, {"tipo": "proximo"}, AGORA) == {
+                "resultado": "proximo"
+            }
+            tela = cadeia.MOTOR.visivel(conteudo, estado, AGORA)
+        certa = posicao_certa(conteudo, tela)
+        erradas = [i for i in range(len(tela["opcoes"])) if i != certa]
+        for posicao in erradas[:erros]:
+            retorno = cadeia.MOTOR.jogar(
+                conteudo, estado, {"tipo": "escolher", "opcao": posicao}, AGORA
+            )
+            assert retorno["resultado"] == "errada"
+            assert retorno["explicacao"]
+        retornos.append(
+            cadeia.MOTOR.jogar(conteudo, estado, {"tipo": "escolher", "opcao": certa}, AGORA)
+        )
+    return retornos
+
+
+def test_melhorar_banco_tem_seis_casos_completos() -> None:
+    conteudo = ler("melhorar")
+    assert [caso["id"] for caso in conteudo["casos"]] == ["F1", "F2", "F3", "E1", "E2", "E3"]
+    for caso in conteudo["casos"]:
+        assert len(caso["pistas"]) == 5
+        assert [passo["melhoria"] for passo in caso["passos"]] == [False, False, False, True]
+        for passo in caso["passos"]:
+            assert len(passo["erradas"]) == 3
+            assert all(errada["explicacao"] for errada in passo["erradas"])
+
+
+def test_melhorar_banco_sorteia_um_caso_de_cada_tipo_e_embaralha() -> None:
+    conteudo = ler("melhorar")
+    sorteios = {tuple(cadeia.MOTOR.iniciar(conteudo, f"p{n}", AGORA)["casos"]) for n in range(60)}
+
+    assert all(f.startswith("F") and e.startswith("E") for f, e in sorteios)
+    assert len(sorteios) > 3  # colegas lado a lado podem ter casos diferentes
+    # A ordem das opções muda entre partidas, mas é fixa na partida.
+    ordens = {
+        tuple(cadeia.MOTOR.iniciar(conteudo, f"p{n}", AGORA)["ordens"][0][0]) for n in range(30)
+    }
+    assert len(ordens) > 1
+    estado = cadeia.MOTOR.iniciar(conteudo, "fixa", AGORA)
+    assert estado == cadeia.MOTOR.iniciar(conteudo, "fixa", AGORA)
+
+
+@pytest.mark.parametrize(
+    ("erros", "pontos", "acertos"),
+    [
+        ([0] * 8, "100.00", 8),
+        ([1, 0, 0, 0, 0, 0, 0, 0], "87.50", 7),
+        ([0, 0, 0, 2, 0, 0, 0, 3], "75.00", 6),
+        ([1] * 8, "0.00", 0),
+    ],
+)
+def test_melhorar_banco_vale_12_5_so_de_primeira(erros, pontos, acertos) -> None:
+    conteudo = ler("melhorar")
+    estado = cadeia.MOTOR.iniciar(conteudo, "s", AGORA)
+
+    retornos = jogar_banco(conteudo, estado, erros)
+
+    assert cadeia.MOTOR.terminou(estado)
+    assert cadeia.MOTOR.pontos(conteudo, estado, AGORA, abandonada=False) == Decimal(pontos)
+    assert [r["pontos"] for r in retornos] == ["12.5" if e == 0 else "0" for e in erros]
+    assert [r["caso_concluido"] for r in retornos] == [False] * 3 + [True] + [False] * 3 + [True]
+    detalhe = cadeia.MOTOR.detalhe(conteudo, estado)
+    assert detalhe["acertos_de_primeira"] == acertos
+    assert detalhe["decisoes"] == 8 and detalhe["casos"] == estado["casos"]
+    tela = cadeia.MOTOR.visivel(conteudo, estado, AGORA)
+    assert tela["etapa"] == "fim"
+    assert tela["pontos"] == pontos
+    assert tela["acertos_de_primeira"] == acertos
+    segundo = next(c for c in conteudo["casos"] if c["id"] == estado["casos"][1])
+    assert tela["achados"] == [passo["certa"] for passo in segundo["passos"]]
+
+
+def test_melhorar_banco_nao_mostra_a_certa_antes_e_pede_o_proximo_caso() -> None:
+    conteudo = ler("melhorar")
+    estado = cadeia.MOTOR.iniciar(conteudo, "s", AGORA)
+    tela = cadeia.MOTOR.visivel(conteudo, estado, AGORA)
+
+    assert tela["etapa"] == "porques"
+    assert tela["caso"]["nome"] == "Caso 1 · Fábrica"
+    assert len(tela["opcoes"]) == 4 and len(tela["caso"]["pistas"]) == 5
+    assert "certa" not in str(tela) and "explicacao" not in str(tela)
+    assert "erradas" not in str(tela) and "F1" not in str(tela)
+
+    errada = next(i for i in range(4) if i != posicao_certa(conteudo, tela))
+    cadeia.MOTOR.jogar(conteudo, estado, {"tipo": "escolher", "opcao": errada}, AGORA)
+    with pytest.raises(Conflito):
+        cadeia.MOTOR.jogar(conteudo, estado, {"tipo": "escolher", "opcao": errada}, AGORA)
+    assert cadeia.MOTOR.visivel(conteudo, estado, AGORA)["opcoes"][errada]["descartada"]
+
+    jogar_banco(conteudo, estado, [0, 0, 0, 0])
+    tela = cadeia.MOTOR.visivel(conteudo, estado, AGORA)
+    assert tela["etapa"] == "caso_concluido"
+    assert tela["proximo"] == "Caso 2 · Escritório"
+    with pytest.raises(Conflito):
+        cadeia.MOTOR.jogar(conteudo, estado, {"tipo": "escolher", "opcao": 0}, AGORA)
+    cadeia.MOTOR.jogar(conteudo, estado, {"tipo": "proximo"}, AGORA)
+    tela = cadeia.MOTOR.visivel(conteudo, estado, AGORA)
+    assert (tela["caso_numero"], tela["passo"], tela["achados"]) == (2, 0, [])
+    with pytest.raises(Conflito):
+        cadeia.MOTOR.jogar(conteudo, estado, {"tipo": "proximo"}, AGORA)
+
+
+def test_melhorar_banco_abandonado_vale_o_que_acertou() -> None:
+    conteudo = ler("melhorar")
+    estado = cadeia.MOTOR.iniciar(conteudo, "s", AGORA)
+    jogar_banco(conteudo, estado, [0, 1, 0])
+
+    assert not cadeia.MOTOR.terminou(estado)
+    assert cadeia.MOTOR.pontos(conteudo, estado, AGORA, abandonada=True) == Decimal("25.00")
 
 
 # --------------------------------------------------------------------------

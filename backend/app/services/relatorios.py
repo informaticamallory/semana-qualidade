@@ -1099,6 +1099,12 @@ def _resumo_jogo(detalhe: dict[str, Any], questao: Questao | None) -> str:
         if detalhe.get("armadilhas"):
             partes.append(f"{detalhe['armadilhas']} armadilha(s)")
         return " · ".join(partes)
+    if jogo == "CADEIA_PORQUES" and detalhe.get("versao") == "banco":
+        casos = " e ".join(detalhe.get("casos") or []) or "—"
+        return (
+            f"{detalhe.get('acertos_de_primeira', 0)} de {detalhe.get('decisoes_total', 8)} "
+            f"decisões de primeira · casos {casos}"
+        )
     if jogo == "CADEIA_PORQUES":
         melhoria = TIPOS_DE_MELHORIA.get(detalhe.get("melhoria") or "", "sem melhoria escolhida")
         return f"{detalhe.get('acertos_de_primeira', 0)} porquê(s) de primeira · {melhoria}"

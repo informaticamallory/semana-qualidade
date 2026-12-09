@@ -250,10 +250,23 @@ IDEIA = {
 
 
 def jogar_melhorar_inteiro(client, estacao_id: int, cabecalho: dict):
-    for nivel in ler("melhorar")["niveis"]:
-        certa = next(i for i, opcao in enumerate(nivel["opcoes"]) if opcao.get("correta"))
-        jogar(client, estacao_id, cabecalho, tipo="causa", opcao=certa)
-    return jogar(client, estacao_id, cabecalho, tipo="melhoria", opcao=2)
+    """As 8 decisões dos 2 casos sorteados, todas certas de primeira."""
+    from tests.test_jogos import posicao_certa
+
+    conteudo = ler("melhorar")
+    tela = client.get(f"/api/v1/jornada/estacoes/{estacao_id}", headers=cabecalho).json()
+    jogo = tela["partida"]["jogo"]
+    resposta = None
+    while jogo["etapa"] != "fim":
+        if jogo["etapa"] == "caso_concluido":
+            resposta = jogar(client, estacao_id, cabecalho, tipo="proximo")
+        else:
+            resposta = jogar(
+                client, estacao_id, cabecalho, tipo="escolher", opcao=posicao_certa(conteudo, jogo)
+            )
+        assert resposta.status_code == 200, resposta.text
+        jogo = resposta.json()["jogo"]
+    return resposta
 
 
 def test_ideia_que_vale_sozinha_nao_conclui_melhorar(
@@ -436,7 +449,10 @@ def test_respostas_da_gestao_mostram_o_resultado_do_jogo(
 
     [linha] = corpo["itens"]
     assert linha["usuario_id"] == usuario_id
-    assert linha["resumo"] == "3 porquê(s) de primeira · melhoria que resolve a causa"
+    detalhe_casos = " e ".join(
+        db.query(Partida).filter_by(estacao_id=melhorar.id).one().estado["casos"]
+    )
+    assert linha["resumo"] == f"8 de 8 decisões de primeira · casos {detalhe_casos}"
     assert linha["dias_atraso"] == 0
     outra_pessoa = client.get(
         f"/api/v1/campanhas/{campanha.id}/respostas",

@@ -58,8 +58,16 @@ def questao_do_jogo(db: Session, estacao_id: int) -> Questao | None:
 
 
 def _semente(partida: Partida) -> str:
-    """Semente estável e não adivinhável (embaralhar as cartas, por exemplo)."""
-    texto = f"jogo:{partida.campanha_id}:{partida.usuario_id}:{partida.estacao_id}"
+    """Semente estável e não adivinhável (embaralhar as cartas, por exemplo).
+
+    Usada uma vez, ao pôr o jogo na partida. Leva o começo da partida: uma
+    estação recomeçada pela gestão sorteia de novo (casos da Melhoria em
+    Cadeia, ordem das opções), em vez de repetir a mesma partida.
+    """
+    texto = (
+        f"jogo:{partida.campanha_id}:{partida.usuario_id}:{partida.estacao_id}:"
+        f"{partida.iniciada_em.isoformat() if partida.iniciada_em else ''}"
+    )
     return hmac.new(settings.secret_key.encode(), texto.encode(), hashlib.sha256).hexdigest()
 
 

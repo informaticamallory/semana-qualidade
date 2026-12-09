@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from decimal import Decimal
 from typing import Annotated
 
@@ -570,7 +571,10 @@ def testar_jogo(
     agora = agora_utc()
 
     if dados.estado is None:
-        estado = motor.iniciar(conteudo, f"teste:{autor.id}:{questao.id}", agora)
+        # Semente nova a cada teste: recomeçar sorteia de novo (casos da
+        # Melhoria em Cadeia, ordem das opções), como partidas diferentes.
+        semente = f"teste:{autor.id}:{questao.id}:{secrets.token_hex(8)}"
+        estado = motor.iniciar(conteudo, semente, agora)
         retorno = None
     else:
         estado = dados.estado

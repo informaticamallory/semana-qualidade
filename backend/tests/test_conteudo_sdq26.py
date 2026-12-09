@@ -212,6 +212,42 @@ def test_atualizar_jogo_troca_o_contra_o_relogio_enquanto_ninguem_jogou(
     assert desafio.mensagem_apresentacao.endswith("Cada item afetado tira 1 ponto.")
 
 
+def test_atualizar_jogo_poe_o_banco_de_casos_na_melhoria_em_cadeia(
+    db: Session, criar_usuario, criar_campanha
+) -> None:
+    """Especificação de 08/12/2026: a versão simples vira o banco de 6 casos.
+
+    Uma Ideia que Vale já enviada abre a partida sem o jogo: não impede a
+    troca, e o jogo novo entra quando a pessoa clicar em Começar.
+    """
+    from app.core.tempo import agora_utc
+    from app.models.partida import Partida
+
+    campanha = carregar(db, criar_usuario, criar_campanha)
+    pessoa = criar_usuario(matricula="0123", nome="Ana Souza")
+    estacao = estacao_por_atitude(db, campanha.id, AtitudeEstacao.MELHORAR)
+    questao = db.query(Questao).filter_by(estacao_id=estacao.id).one()
+    questao.conteudo_jogo = conteudo_sdq26.ler("melhorar_simples")
+    agora = agora_utc()
+    db.add(
+        Partida(
+            campanha_id=campanha.id,
+            usuario_id=pessoa.id,
+            estacao_id=estacao.id,
+            iniciada_em=agora,
+            atualizada_em=agora,
+        )
+    )
+    db.commit()
+
+    troca = conteudo_sdq26.atualizar_jogo(db, campanha, AtitudeEstacao.MELHORAR)
+    db.commit()
+
+    db.refresh(questao)
+    assert (troca.cartas_antes, troca.cartas_depois) == (1, 6)
+    assert questao.conteudo_jogo == conteudo_sdq26.ler("melhorar")
+
+
 def test_atualizar_jogo_recusa_se_alguem_ja_comecou_e_estacao_sem_jogo(
     db: Session, criar_usuario, criar_campanha
 ) -> None:

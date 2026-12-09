@@ -322,8 +322,12 @@ def atualizar_jogo(
     if questao is None:
         raise NaoEncontrado("A estação não tem o jogo carregado.")
 
+    # Conta só a partida que já tem o jogo: na Melhoria em Cadeia a Ideia que
+    # Vale abre a partida sem jogo, e o jogo novo entra no Começar.
     partidas = db.scalar(
-        select(func.count(Partida.id)).where(Partida.estacao_id == estacao.id)
+        select(func.count(Partida.id)).where(
+            Partida.estacao_id == estacao.id, Partida.questao_id.isnot(None)
+        )
     )
     respostas = db.scalar(
         select(func.count(Resposta.id)).where(Resposta.questao_id == questao.id)
@@ -335,7 +339,7 @@ def atualizar_jogo(
         )
 
     conteudo = ler(arquivo)
-    antes = len((questao.conteudo_jogo or {}).get("cartas", []))
+    antes = _itens(questao.conteudo_jogo or {})
     questao.conteudo_jogo = conteudo
     questao.enunciado = conteudo["mensagem_apresentacao"]
     _ajustar_desafio(db, estacao, conteudo)
@@ -343,8 +347,17 @@ def atualizar_jogo(
     return TrocaDeJogo(
         estacao=f"{estacao.ordem} · {estacao.nome}",
         cartas_antes=antes,
-        cartas_depois=len(conteudo.get("cartas", [])),
+        cartas_depois=_itens(conteudo),
     )
+
+
+def _itens(conteudo: dict[str, Any]) -> int:
+    """O tamanho do jogo, para o resumo da troca: cartas ou casos (Melhoria em Cadeia)."""
+    if "casos" in conteudo:
+        return len(conteudo["casos"])
+    if "niveis" in conteudo:
+        return 1
+    return len(conteudo.get("cartas", []))
 
 
 def carregar_estacoes(

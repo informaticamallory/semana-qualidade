@@ -1,48 +1,571 @@
 {
-  "origem": "Pacote SDQ26, 03_Estacoes/6_Melhorar_Melhoria_em_Cadeia_simples/index.html (PROB, WHYS, FIX, STEP)",
-  "versao": "simples",
+  "origem": "Pacote SDQ26, Melhoria_em_Cadeia_index.html e Especificacao_TI_Melhoria_em_Cadeia.pdf (08/12/2026): BANCO, campos pistas, c e e",
+  "versao": "banco",
   "atitude": "MELHORAR",
   "mensagem_apresentacao": "Duas partes. Por quê, por quê? vale até 100 pontos (uma tentativa só) e conclui a estação. A Ideia que Vale é opcional: uma equipe vai avaliar todas as ideias, e a nota soma no ranking.",
-  "feedback_educativo": "Quando um problema se repete, pergunte “por quê?” até achar a causa. Melhoria de verdade muda o jeito de fazer, e não depende de “prestar mais atenção”.",
-  "problema": "Usaram o material errado de novo, e foi preciso refazer o trabalho.",
-  "pontos_por_nivel": 20,
-  "niveis": [
+  "feedback_educativo": "Quando um problema se repete, olhe os fatos e pergunte “por quê?” até chegar à causa. Melhoria de verdade muda o processo, e não depende de “prestar mais atenção”.",
+  "pontos_por_decisao": "12.5",
+  "tipos": [
+    "Fábrica",
+    "Escritório"
+  ],
+  "casos": [
     {
-      "pergunta": "Por que usaram o material errado?",
-      "opcoes": [
-        {"texto": "A pessoa estava distraída.", "feedback": "Qualquer um poderia ter trocado. O que levou ao erro?"},
-        {"texto": "Os dois materiais são parecidos e ficam juntos.", "correta": true},
-        {"texto": "Foi azar.", "feedback": "Se acontece de novo, não é azar. Tem um motivo."}
+      "id": "F1",
+      "tipo": "Fábrica",
+      "problema": "Pela terceira vez no mês, usaram o material errado na montagem e foi preciso refazer o trabalho.",
+      "pistas": [
+        "Os materiais A e B têm a mesma cor e tamanho parecido.",
+        "Os dois ficam lado a lado, na mesma prateleira, sem etiqueta.",
+        "O material B começou a ser usado há um mês.",
+        "Quem trocou os materiais trabalha há 5 anos na função.",
+        "A ordem de produção traz o código certo do material."
+      ],
+      "passos": [
+        {
+          "pergunta": "Por que usaram o material errado?",
+          "melhoria": false,
+          "certa": "Os dois são parecidos e ficam lado a lado, sem identificação.",
+          "erradas": [
+            {
+              "texto": "A pessoa não conferiu o código que está na ordem de produção.",
+              "explicacao": "Quem errou tem 5 anos de função. Em vez de culpar a pessoa, procure o que no local facilita o erro."
+            },
+            {
+              "texto": "Falta treinamento para diferenciar os dois materiais.",
+              "explicacao": "Quem trocou conhece bem a atividade. O problema não é saber, é como os materiais estão no local."
+            },
+            {
+              "texto": "A ordem de produção veio com o código do material errado.",
+              "explicacao": "Veja as pistas: a ordem de produção traz o código certo."
+            }
+          ]
+        },
+        {
+          "pergunta": "Por que materiais parecidos ficam lado a lado, sem identificação?",
+          "melhoria": false,
+          "certa": "Não existe local definido nem etiqueta para o material novo.",
+          "erradas": [
+            {
+              "texto": "O almoxarifado está sem espaço para separar os materiais.",
+              "explicacao": "Nenhuma pista fala de falta de espaço. Não invente causa: siga os fatos."
+            },
+            {
+              "texto": "Quem guardou não sabia que eram dois materiais diferentes.",
+              "explicacao": "Mesmo sabendo, sem local definido e sem etiqueta eles continuariam juntos. Olhe para o processo."
+            },
+            {
+              "texto": "A etiqueta do material novo caiu e ninguém percebeu.",
+              "explicacao": "O material novo nunca teve etiqueta. Não foi algo que se perdeu."
+            }
+          ]
+        },
+        {
+          "pergunta": "Por que não existe local definido nem etiqueta para o material novo?",
+          "melhoria": false,
+          "certa": "Quando chega material novo, não há etapa para definir local e etiqueta.",
+          "erradas": [
+            {
+              "texto": "O responsável pelo estoque esqueceu de organizar a prateleira nova.",
+              "explicacao": "Se depende de alguém lembrar, vai falhar de novo. O que falta no processo?"
+            },
+            {
+              "texto": "O material novo chegou antes do previsto, no meio da correria.",
+              "explicacao": "Chegar antes explica a correria de um dia, não um erro que se repete há um mês."
+            },
+            {
+              "texto": "Ninguém percebeu que era um material diferente do anterior.",
+              "explicacao": "Perceberam, tanto que ele tem outro código. Falta um passo definido no processo."
+            }
+          ]
+        },
+        {
+          "pergunta": "Causa encontrada! Qual melhoria resolve de verdade?",
+          "melhoria": true,
+          "certa": "Incluir no recebimento de material novo a etapa de definir local e etiqueta.",
+          "erradas": [
+            {
+              "texto": "Treinar de novo todos que usam os materiais, explicando a diferença.",
+              "explicacao": "Treinar não muda o local: os materiais continuariam juntos e sem etiqueta."
+            },
+            {
+              "texto": "Colar um aviso na prateleira: “Confira o código antes de usar”.",
+              "explicacao": "O aviso só pede atenção e, com o tempo, vira paisagem. A causa continua lá."
+            },
+            {
+              "texto": "Separar e etiquetar os dois materiais agora, antes do próximo turno.",
+              "explicacao": "Resolve hoje, mas o problema volta com o próximo material novo. Melhoria de verdade muda o processo."
+            }
+          ]
+        }
       ]
     },
     {
-      "pergunta": "Por que os materiais ficam juntos?",
-      "opcoes": [
-        {"texto": "Não tem lugar certo nem etiqueta para cada um.", "correta": true},
-        {"texto": "Ninguém liga.", "feedback": "Isso é opinião. O que no local deixa os dois juntos?"},
-        {"texto": "O fornecedor mandou errado.", "feedback": "O material chegou certo. O problema está em como ele é guardado."}
+      "id": "F2",
+      "tipo": "Fábrica",
+      "problema": "Pela terceira semana seguida, as primeiras peças do turno na injetora saíram com medida fora do especificado.",
+      "pistas": [
+        "O problema aparece só nos primeiros 30 minutos do turno.",
+        "Depois disso, as peças saem boas, com a mesma matéria-prima.",
+        "O molde precisa aquecer depois que a máquina é ligada.",
+        "Cada operador espera um tempo diferente antes de começar a produzir.",
+        "Não há instrução dizendo quanto tempo esperar."
+      ],
+      "passos": [
+        {
+          "pergunta": "Por que as peças saem fora da medida no início do turno?",
+          "melhoria": false,
+          "certa": "A produção começa antes de o molde chegar à temperatura certa.",
+          "erradas": [
+            {
+              "texto": "A matéria-prima deste lote veio com defeito do fornecedor.",
+              "explicacao": "Veja as pistas: depois de 30 minutos, a mesma matéria-prima produz peças boas."
+            },
+            {
+              "texto": "O operador do turno anterior deixou a máquina desregulada.",
+              "explicacao": "Se fosse regulagem, as peças continuariam ruins o turno todo. Elas melhoram sozinhas depois de 30 minutos."
+            },
+            {
+              "texto": "O instrumento de medição está descalibrado no começo do dia.",
+              "explicacao": "O mesmo instrumento mede peças boas depois de 30 minutos. O problema está na peça, não na medição."
+            }
+          ]
+        },
+        {
+          "pergunta": "Por que a produção começa antes de o molde estar na temperatura certa?",
+          "melhoria": false,
+          "certa": "Cada operador espera um tempo diferente antes de começar a produzir.",
+          "erradas": [
+            {
+              "texto": "O operador tem pressa para começar a bater a meta do turno.",
+              "explicacao": "Culpar a pressa da pessoa não explica por que cada um faz de um jeito. Olhe para o processo."
+            },
+            {
+              "texto": "A máquina demora demais para aquecer e ninguém quer esperar.",
+              "explicacao": "Nenhuma pista diz que a máquina é lenta. O problema é que não se sabe quanto esperar."
+            },
+            {
+              "texto": "O termômetro da máquina está quebrado e mostra o valor errado.",
+              "explicacao": "Nenhuma pista fala de termômetro com defeito. Siga os fatos do caso."
+            }
+          ]
+        },
+        {
+          "pergunta": "Por que cada operador espera um tempo diferente?",
+          "melhoria": false,
+          "certa": "Não existe instrução definindo o tempo de aquecimento antes de produzir.",
+          "erradas": [
+            {
+              "texto": "Os operadores novos ainda não foram treinados nessa máquina.",
+              "explicacao": "Acontece com operadores diferentes, novos e antigos. Treinar o quê, se nada está definido?"
+            },
+            {
+              "texto": "Os operadores não prestam atenção no painel da máquina.",
+              "explicacao": "Culpar a atenção das pessoas não resolve. Falta uma regra clara para todos."
+            },
+            {
+              "texto": "O líder não acompanha de perto o início de cada turno.",
+              "explicacao": "Mesmo com o líder ao lado, ninguém saberia quanto esperar. Falta o padrão."
+            }
+          ]
+        },
+        {
+          "pergunta": "Causa encontrada! Qual melhoria resolve de verdade?",
+          "melhoria": true,
+          "certa": "Incluir na instrução o tempo de aquecimento e a liberação da primeira peça medida.",
+          "erradas": [
+            {
+              "texto": "Pedir aos operadores que esperem um pouco mais antes de começar.",
+              "explicacao": "“Um pouco mais” continua sem medida: cada um vai esperar um tempo diferente."
+            },
+            {
+              "texto": "Separar e retrabalhar as peças do início do turno todos os dias.",
+              "explicacao": "Isso trata o sintoma e vira custo fixo. A causa continua lá."
+            },
+            {
+              "texto": "Colar um aviso na máquina: “Cuidado com as peças do início do turno”.",
+              "explicacao": "O aviso pede atenção, mas não diz o que fazer. Com o tempo, vira paisagem."
+            }
+          ]
+        }
       ]
     },
     {
-      "pergunta": "Por que não tem lugar certo nem etiqueta?",
-      "opcoes": [
-        {"texto": "Sempre foi assim.", "feedback": "“Sempre foi assim” não explica. O que acontece quando chega algo novo?"},
-        {"texto": "Quando chega um material novo, ninguém define onde guardar.", "correta": true},
-        {"texto": "O pessoal não gosta de organizar.", "feedback": "Culpar pessoas não resolve. Falta um passo combinado."}
+      "id": "F3",
+      "tipo": "Fábrica",
+      "problema": "Três clientes reclamaram este mês de caixas que chegaram com uma peça a menos.",
+      "pistas": [
+        "As peças são contadas à mão na hora de embalar.",
+        "As reclamações são de caixas grandes, com mais de 50 peças.",
+        "Os erros aconteceram com embaladores diferentes.",
+        "Não existe conferência por peso no posto de embalagem.",
+        "A balança da empresa fica em outro setor."
+      ],
+      "passos": [
+        {
+          "pergunta": "Por que as caixas saem com uma peça a menos?",
+          "melhoria": false,
+          "certa": "A contagem é feita à mão, e em caixas grandes é fácil errar.",
+          "erradas": [
+            {
+              "texto": "O embalador estava com pressa e não contou com atenção.",
+              "explicacao": "Foram embaladores diferentes. Quando muita gente erra igual, a causa está no processo."
+            },
+            {
+              "texto": "O cliente contou errado na hora de receber a mercadoria.",
+              "explicacao": "Três clientes diferentes reclamaram da mesma coisa. Não dá para culpar o cliente."
+            },
+            {
+              "texto": "Peças caíram da caixa durante o transporte até o cliente.",
+              "explicacao": "Nenhuma pista fala de caixa danificada. Siga os fatos do caso."
+            }
+          ]
+        },
+        {
+          "pergunta": "Por que um erro de contagem passa sem ser percebido?",
+          "melhoria": false,
+          "certa": "Não existe conferência por peso no posto de embalagem.",
+          "erradas": [
+            {
+              "texto": "O líder não tem tempo de conferir todas as caixas.",
+              "explicacao": "Conferir caixa por caixa à mão não é a solução. Falta uma conferência no próprio processo."
+            },
+            {
+              "texto": "Os embaladores não gostam de recontar as peças.",
+              "explicacao": "Culpar as pessoas não resolve. O que no processo deveria pegar esse erro?"
+            },
+            {
+              "texto": "A meta de produção não deixa tempo para recontar.",
+              "explicacao": "Recontar à mão continuaria sujeito a erro. O que falta é uma conferência objetiva."
+            }
+          ]
+        },
+        {
+          "pergunta": "Por que não existe conferência por peso na embalagem?",
+          "melhoria": false,
+          "certa": "A balança fica em outro setor, e a pesagem nunca entrou no processo de embalagem.",
+          "erradas": [
+            {
+              "texto": "A empresa não tem balança para pesar as caixas.",
+              "explicacao": "Veja as pistas: a balança existe, mas fica em outro setor."
+            },
+            {
+              "texto": "Ninguém nunca pediu para conferir as caixas por peso.",
+              "explicacao": "Depender de alguém pedir é o problema. A conferência precisa fazer parte do processo."
+            },
+            {
+              "texto": "A balança está sempre ocupada com outras pesagens.",
+              "explicacao": "Nenhuma pista fala disso. A balança nem fica no setor da embalagem."
+            }
+          ]
+        },
+        {
+          "pergunta": "Causa encontrada! Qual melhoria resolve de verdade?",
+          "melhoria": true,
+          "certa": "Incluir a pesagem no processo de embalagem, com balança no posto, antes de fechar a caixa.",
+          "erradas": [
+            {
+              "texto": "Pedir para os embaladores contarem as peças duas vezes.",
+              "explicacao": "Contar duas vezes à mão continua sujeito a erro e cansa. A causa continua lá."
+            },
+            {
+              "texto": "Mandar uma peça a mais em cada caixa grande, por segurança.",
+              "explicacao": "Isso vira custo e esconde o problema, em vez de resolver a contagem."
+            },
+            {
+              "texto": "Treinar de novo os embaladores sobre a contagem das peças.",
+              "explicacao": "Eles sabem contar. O que falta é uma conferência que não dependa só da atenção."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E1",
+      "tipo": "Escritório",
+      "problema": "Pela terceira vez no mês, um pedido foi faturado com o preço antigo e foi preciso cancelar a nota.",
+      "pistas": [
+        "A tabela de preços mudou no dia 1º.",
+        "A tabela nova foi enviada por e-mail para a equipe de vendas.",
+        "O sistema de pedidos ainda está com a tabela antiga.",
+        "Os três erros foram com pessoas diferentes.",
+        "Quem atualiza o sistema é outra área, que não recebeu o e-mail."
+      ],
+      "passos": [
+        {
+          "pergunta": "Por que o pedido saiu com o preço antigo?",
+          "melhoria": false,
+          "certa": "O sistema puxou o preço da tabela antiga, que ainda está cadastrada.",
+          "erradas": [
+            {
+              "texto": "A pessoa não leu o e-mail com a tabela nova antes de faturar.",
+              "explicacao": "Foram três pessoas diferentes. Quando muita gente erra igual, a causa está no processo."
+            },
+            {
+              "texto": "O cliente pediu para manter o preço antigo neste pedido.",
+              "explicacao": "Nenhuma pista fala disso. Siga os fatos do caso."
+            },
+            {
+              "texto": "Faltou conferir o preço do pedido antes de emitir a nota.",
+              "explicacao": "Conferir ajudaria a pegar o erro, mas não explica por que ele aconteceu."
+            }
+          ]
+        },
+        {
+          "pergunta": "Por que o sistema ainda está com a tabela antiga?",
+          "melhoria": false,
+          "certa": "A área que atualiza o sistema não ficou sabendo da mudança.",
+          "erradas": [
+            {
+              "texto": "O sistema estava com defeito e não salvou a tabela nova.",
+              "explicacao": "Não há sinal de defeito: o sistema mostra exatamente a tabela que está cadastrada."
+            },
+            {
+              "texto": "A área responsável não teve tempo de atualizar a tabela.",
+              "explicacao": "A área responsável nem sabia da mudança. Não é falta de tempo."
+            },
+            {
+              "texto": "A tabela nova ainda não estava aprovada pela diretoria.",
+              "explicacao": "Veja as pistas: a tabela mudou no dia 1º e já foi enviada à equipe."
+            }
+          ]
+        },
+        {
+          "pergunta": "Por que a área que atualiza o sistema não ficou sabendo?",
+          "melhoria": false,
+          "certa": "A mudança é avisada só por e-mail, sem etapa definida para atualizar o sistema.",
+          "erradas": [
+            {
+              "texto": "O e-mail com a tabela nova caiu na caixa de spam da área responsável.",
+              "explicacao": "A área nem estava na lista do e-mail. E depender só de e-mail é justamente o ponto fraco."
+            },
+            {
+              "texto": "O responsável pelo sistema estava de férias quando a tabela mudou.",
+              "explicacao": "Nenhuma pista fala de férias. E um bom processo não depende de uma pessoa só."
+            },
+            {
+              "texto": "Quem enviou o e-mail esqueceu de copiar a área que cuida do sistema.",
+              "explicacao": "Esquecer acontece. O problema é não existir um passo definido que garanta a atualização."
+            }
+          ]
+        },
+        {
+          "pergunta": "Causa encontrada! Qual melhoria resolve de verdade?",
+          "melhoria": true,
+          "certa": "Incluir na mudança de preço a etapa de atualizar o sistema, com responsável e confirmação.",
+          "erradas": [
+            {
+              "texto": "Pedir para a equipe de vendas conferir o preço em todo pedido antes de faturar.",
+              "explicacao": "Isso pega o erro depois que ele aconteceu. A causa continua lá."
+            },
+            {
+              "texto": "Reenviar o e-mail com a tabela nova para todas as áreas, inclusive a do sistema.",
+              "explicacao": "Resolve esta tabela, mas na próxima mudança de preço o problema volta."
+            },
+            {
+              "texto": "Atualizar agora o sistema com a tabela nova e avisar a equipe que já está certo.",
+              "explicacao": "Resolve hoje, mas na próxima mudança o erro volta. Melhoria de verdade muda o processo."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "tipo": "Escritório",
+      "problema": "Pela terceira vez no mês, uma compra urgente atrasou e a produção ficou esperando material.",
+      "pistas": [
+        "Todo pedido de compra precisa da aprovação do gestor no sistema.",
+        "O sistema avisa o gestor só por e-mail.",
+        "Os três pedidos ficaram parados esperando aprovação.",
+        "Nos três casos, o gestor estava fora: viagem, reunião ou folga.",
+        "Não existe substituto definido para aprovar quando o gestor está fora."
+      ],
+      "passos": [
+        {
+          "pergunta": "Por que a compra urgente atrasou?",
+          "melhoria": false,
+          "certa": "O pedido ficou parado no sistema esperando a aprovação do gestor.",
+          "erradas": [
+            {
+              "texto": "O fornecedor demorou mais do que o normal para entregar.",
+              "explicacao": "Veja as pistas: os pedidos ficaram parados antes mesmo de chegar ao fornecedor."
+            },
+            {
+              "texto": "O comprador não deu prioridade ao pedido urgente.",
+              "explicacao": "O pedido nem chegou ao comprador: estava parado na aprovação."
+            },
+            {
+              "texto": "O pedido foi feito com informações erradas e voltou.",
+              "explicacao": "Nenhuma pista fala de pedido errado. Siga os fatos do caso."
+            }
+          ]
+        },
+        {
+          "pergunta": "Por que o pedido ficou parado na aprovação?",
+          "melhoria": false,
+          "certa": "O gestor estava fora e ninguém mais podia aprovar o pedido.",
+          "erradas": [
+            {
+              "texto": "O gestor não costuma abrir os e-mails com atenção.",
+              "explicacao": "Nos três casos o gestor estava fora. Culpar a pessoa não explica o problema."
+            },
+            {
+              "texto": "O sistema estava fora do ar nos dias dos pedidos.",
+              "explicacao": "Nenhuma pista fala de sistema fora do ar. O pedido estava lá, esperando."
+            },
+            {
+              "texto": "O pedido não foi marcado como urgente no sistema.",
+              "explicacao": "Mesmo marcado como urgente, ninguém poderia aprovar com o gestor fora."
+            }
+          ]
+        },
+        {
+          "pergunta": "Por que ninguém mais podia aprovar?",
+          "melhoria": false,
+          "certa": "Não existe um substituto definido para aprovar quando o gestor está fora.",
+          "erradas": [
+            {
+              "texto": "O gestor esqueceu de avisar a equipe que ia se ausentar.",
+              "explicacao": "Mesmo avisando, ninguém teria permissão para aprovar. Falta algo no processo."
+            },
+            {
+              "texto": "Os outros gestores não quiseram aprovar o pedido de outra área.",
+              "explicacao": "Nenhuma pista fala disso. O problema é não ter ninguém definido para isso."
+            },
+            {
+              "texto": "O comprador não sabia a quem pedir ajuda naquela hora.",
+              "explicacao": "Saber a quem pedir não resolve se ninguém pode aprovar. Falta o substituto."
+            }
+          ]
+        },
+        {
+          "pergunta": "Causa encontrada! Qual melhoria resolve de verdade?",
+          "melhoria": true,
+          "certa": "Definir no processo de compras um aprovador substituto para quando o gestor estiver fora.",
+          "erradas": [
+            {
+              "texto": "Pedir ao gestor que olhe os e-mails mesmo quando estiver fora.",
+              "explicacao": "Isso depende da pessoa e não funciona numa folga ou numa reunião longa."
+            },
+            {
+              "texto": "Ligar para o gestor sempre que surgir uma compra urgente.",
+              "explicacao": "Resolve uma vez, mas continua dependendo de uma pessoa só."
+            },
+            {
+              "texto": "Manter um estoque maior de material para não depender da compra.",
+              "explicacao": "Isso vira custo e esconde o problema. A aprovação continua travada."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "tipo": "Escritório",
+      "problema": "Pela terceira vez no mês, uma conta foi paga depois do vencimento e a empresa pagou juros.",
+      "pistas": [
+        "As notas dos fornecedores chegam em papel pela portaria.",
+        "As três notas atrasadas ficaram dias numa caixa na portaria.",
+        "A portaria não sabe quem do financeiro deve receber as notas.",
+        "Não existe horário definido para recolher as notas.",
+        "Quando a nota chega ao financeiro, o pagamento sai no mesmo dia."
+      ],
+      "passos": [
+        {
+          "pergunta": "Por que a conta foi paga depois do vencimento?",
+          "melhoria": false,
+          "certa": "A nota chegou ao financeiro só depois do vencimento.",
+          "erradas": [
+            {
+              "texto": "O financeiro demorou para fazer o pagamento da nota.",
+              "explicacao": "Veja as pistas: quando a nota chega ao financeiro, o pagamento sai no mesmo dia."
+            },
+            {
+              "texto": "O fornecedor mandou a nota com a data de vencimento errada.",
+              "explicacao": "Nenhuma pista fala de vencimento errado. Siga os fatos do caso."
+            },
+            {
+              "texto": "Faltou dinheiro em caixa para pagar a conta no dia.",
+              "explicacao": "Nenhuma pista fala de falta de dinheiro. O pagamento sai assim que a nota chega."
+            }
+          ]
+        },
+        {
+          "pergunta": "Por que a nota chegou atrasada ao financeiro?",
+          "melhoria": false,
+          "certa": "Ela ficou dias parada numa caixa na portaria.",
+          "erradas": [
+            {
+              "texto": "O fornecedor demorou para mandar a nota para a empresa.",
+              "explicacao": "A nota chegou à empresa a tempo. Ela travou na portaria."
+            },
+            {
+              "texto": "A nota se perdeu no caminho entre os setores.",
+              "explicacao": "Ela não se perdeu: estava na caixa da portaria."
+            },
+            {
+              "texto": "O financeiro não confere a caixa de e-mails todos os dias.",
+              "explicacao": "As notas chegam em papel, pela portaria, e não por e-mail."
+            }
+          ]
+        },
+        {
+          "pergunta": "Por que a nota ficou parada na portaria?",
+          "melhoria": false,
+          "certa": "Não existe responsável nem horário definido para levar as notas ao financeiro.",
+          "erradas": [
+            {
+              "texto": "O porteiro esqueceu de entregar as notas ao financeiro.",
+              "explicacao": "Se depende de alguém lembrar, vai falhar de novo. O que falta no processo?"
+            },
+            {
+              "texto": "A portaria estava com muito trabalho naqueles dias.",
+              "explicacao": "Aconteceu três vezes no mês. Não é um dia corrido, é falta de regra."
+            },
+            {
+              "texto": "A caixa das notas fica num lugar escondido da portaria.",
+              "explicacao": "Nenhuma pista fala disso. O problema é que ninguém sabe quem deve recolher."
+            }
+          ]
+        },
+        {
+          "pergunta": "Causa encontrada! Qual melhoria resolve de verdade?",
+          "melhoria": true,
+          "certa": "Definir um responsável e um horário diário para levar as notas da portaria ao financeiro.",
+          "erradas": [
+            {
+              "texto": "Pedir aos fornecedores que mandem as notas com mais antecedência.",
+              "explicacao": "A nota chegou a tempo. O atraso está dentro da empresa."
+            },
+            {
+              "texto": "Pedir ao porteiro que preste mais atenção às notas que chegam.",
+              "explicacao": "Atenção ajuda, mas não define quem leva e quando. A causa continua lá."
+            },
+            {
+              "texto": "Pagar os juros e avisar o fornecedor sobre o atraso.",
+              "explicacao": "Isso só aceita o problema. Na próxima nota, o atraso se repete."
+            }
+          ]
+        }
       ]
     }
   ],
-  "melhoria": {
-    "pergunta": "Você achou a causa! Qual melhoria resolve de verdade?",
-    "opcoes": [
-      {"texto": "Pedir para todos prestarem mais atenção.", "pontos": 0, "tipo": "no", "explicacao": "Isso não muda nada no local. O erro volta."},
-      {"texto": "Colocar um aviso de cuidado.", "pontos": 15, "tipo": "part", "explicacao": "Ajuda um pouco, mas com o tempo ninguém mais repara no aviso."},
-      {"texto": "Definir lugar e etiqueta para cada material, sempre que chegar um novo.", "pontos": 40, "tipo": "ok", "explicacao": "Isso acaba com a causa: ninguém mais precisa adivinhar."}
-    ]
-  },
   "faixas": [
-    {"minimo": 85, "titulo": "Caçador de causas", "texto": "Você foi até a raiz e escolheu a melhoria que resolve de vez."},
-    {"minimo": 55, "titulo": "Bom investigador", "texto": "Você chegou perto da causa. Lembre: a melhor melhoria muda o processo."},
-    {"minimo": 0, "titulo": "Vá mais fundo", "texto": "Antes de corrigir, pergunte “por quê?” até achar o que realmente causa o problema."}
+    {
+      "minimo": 87.5,
+      "titulo": "Caçador de causas",
+      "texto": "Você foi até a raiz nos dois casos e escolheu melhorias que resolvem de vez."
+    },
+    {
+      "minimo": 62.5,
+      "titulo": "Bom investigador",
+      "texto": "Você chegou perto. Lembre: siga as pistas e escolha a melhoria que muda o processo."
+    },
+    {
+      "minimo": 0,
+      "titulo": "Vá mais fundo",
+      "texto": "Antes de corrigir, pergunte “por quê?” e confira as pistas. A causa quase nunca é “a pessoa”."
+    }
   ]
 }

@@ -6,6 +6,7 @@ import { ConfirmarSaida } from '@/componentes/ConfirmarSaida'
 import { FormularioSugestao } from '@/componentes/FormularioSugestao'
 import { InicioCaminhos } from '@/componentes/jogos/CaminhosDaDecisao'
 import { InicioRelogio } from '@/componentes/jogos/ContraORelogio'
+import { InicioCadeia } from '@/componentes/jogos/MelhoriaEmCadeia'
 import { useJogoDaEstacao, type Visivel } from '@/componentes/jogos/controle'
 import { JogoDaEstacao, TIPOS_DE_JOGO } from '@/componentes/jogos/JogoDaEstacao'
 import { QuizDaEstacao } from '@/componentes/QuizDaEstacao'
@@ -259,24 +260,14 @@ export default function Desafio() {
                 />
               </div>
             ) : (
-              <>
-                <h2 className="mt-3 text-xl font-bold text-azul-900">Por quê, por quê?</h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Um problema se repete. Pergunte “por quê?” até achar a causa e escolha a
-                  melhoria certa. Até 100 pontos; uma tentativa só, cerca de 3 minutos.
-                </p>
-                <div className="mt-4">
-                  <Botao
-                    variante="secundario"
-                    carregando={comecar.isPending}
-                    disabled={!dados.estado.aceita_resposta}
-                    onClick={() => comecar.mutate()}
-                    iconeEsquerda={<Play className="h-4 w-4" aria-hidden />}
-                  >
-                    Começar
-                  </Botao>
-                </div>
-              </>
+              // A tela de início do original (08/12/2026): a frase, os quatro
+              // cartões com as regras e o Começar.
+              <InicioCadeia
+                carregando={comecar.isPending}
+                desabilitado={!dados.estado.aceita_resposta}
+                tempoSegundos={dados.tempo_limite_segundos}
+                aoComecar={() => comecar.mutate()}
+              />
             )}
           </Cartao>
           {dados.estado.aceita_resposta && (
